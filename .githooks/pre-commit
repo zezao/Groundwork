@@ -1,0 +1,38 @@
+#!/bin/sh
+# Guard commit attribution so agent work is always authored/committed by the
+# founder, never by a local tool identity. Install with: make hooks
+#
+# The repository owner (founder) identity is the single source of truth. Any
+# author or committer that does not match it is rejected, which stops a stale
+# or tool-set local identity (for example an agent name with a non-account
+# email) from ever reaching history.
+
+owner_name=$(git config --get owner.name 2>/dev/null || true)
+owner_email=$(git config --get owner.email 2>/dev/null || true)
+
+if [ -z "$owner_email" ]; then
+  printf 'error: owner.email is not configured for this repository.\n' >&2
+  printf '  run: make hooks\n' >&2
+  exit 1
+fi
+
+author_name=${GIT_AUTHOR_NAME:-$(git config --get user.name)}
+author_email=${GIT_AUTHOR_EMAIL:-$(git config --get user.email)}
+committer_name=${GIT_COMMITTER_NAME:-$(git config --get user.name)}
+committer_email=${GIT_COMMITTER_EMAIL:-$(git config --get user.email)}
+
+check_identity() {
+  label=$1
+  name=$2
+  email=$3
+  if [ "$email" != "$owner_email" ] || [ "$name" != "$owner_name" ]; then
+    printf 'error: %s identity must be the repository owner.\n' "$label" >&2
+    printf '  expected: %s <%s>\n' "$owner_name" "$owner_email" >&2
+    printf '  got:      %s <%s>\n' "$name" "$email" >&2
+    printf '  set user.name/user.email to the owner; see AGENTS.md (Commit attribution).\n' >&2
+    exit 1
+  fi
+}
+
+check_identity "author" "$author_name" "$author_email"
+check_identity "committer" "$committer_name" "$committer_email"
