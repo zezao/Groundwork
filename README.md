@@ -4,29 +4,38 @@ Practice system design interviews against an interviewer that reads your actual 
 
 Groundwork is a local-first, bring-your-own-key web app. You work through a problem in four phases (scoping, entities and API, high-level design, evaluation). Along the way an adaptive interviewer asks follow-up questions grounded in the architecture you drew, and at the end you get a scorecard where every judgment links back to evidence in your own work.
 
-> **Status: pre-alpha.** The specification and design are complete; implementation is just starting. There is nothing to run yet.
+> **Status: pre-alpha.** The specification (v3.7) and design are complete; implementation is starting. There is nothing to run yet.
+
+## Portfolio scope
+
+The portfolio deliverable is **Milestones 0–2** of the specification: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — with the LLM mocked first and a real calibration run after. The remaining milestones (the full three-problem catalog, export/restore, settings, hardening) are V1 roadmap, not acceptance criteria for the portfolio demo.
 
 ## How it works
 
 - **Structured work, not a chat.** Requirements, entities, APIs, and an architecture canvas are first-class artifacts. The interviewer and the judge read those artifacts, not a transcript alone.
-- **Deterministic where it can be.** Gates, validation, persistence, and state transitions are ordinary code. A model is used only where judgment is needed, and its output is treated as untrusted.
-- **Measured judge.** The evaluator is checked against hand-written calibration designs, and the scorecard says whether the model that produced it has been verified.
+- **Deterministic where it can be.** Gates, validation, persistence, state transitions, and evidence anchoring are ordinary code. A model is used only where judgment is needed, and its output is treated as untrusted.
+- **Measured judge.** The evaluator is checked against hand-written calibration designs, and every scorecard names the evaluating model and whether it has been verified against that set — `verified` or `unverified` — so a result is never presented as more authoritative than it is.
 - **Local and private.** Everything runs in one Docker container on your machine. You bring your own API key for the provider you choose; content is sent only to that provider, and only when you use an LLM feature.
 - **Desktop only**, with light and dark themes.
+- **Single-user by design.** No accounts, no hosted backend, no telemetry.
 
 ## How this repository is built
 
-Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team.
+Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team. That experiment is itself part of the portfolio: coordination cost is a measured variable, and the team is kept as small as the work allows.
+
+## Repository layout
 
 | Path | What it is |
 |---|---|
-| `docs/spec/spec.md` | The product and engineering specification |
+| `docs/spec/spec.md` | The product and engineering specification (v3.7) |
 | `docs/design/` | Design system and Stitch reference screens (light and dark) |
+| `docs/walkthrough/` | Walkthrough material for Milestone 0 contract checks; seed for the URL Shortener calibration fixtures |
+| `docs/deferred-static-analysis.md` | Static analysis deferred from V1, with permanent non-goals |
 | `AGENTS.md` | Instructions for AI agents working in this repository |
 
 ## Running it
 
-Setup instructions will be added when the foundation milestone is complete.
+Setup instructions will be added when the foundation milestone (Milestone 0) is complete.
 
 ## License
 
