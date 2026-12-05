@@ -1,0 +1,574 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Groundwork — Evaluation Dashboard (Unverified Model)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#0369A1',
+        'on-info': '#FFFFFF',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#0C4A6E',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#495C95',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#ACBFFF',
+        'light-on-secondary-container': '#394C84',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#BC4800',
+        'light-on-tertiary-container': '#FFEDE6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF8FC',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#FBF8FC',
+        'light-surface-dim': '#DCD9DD',
+        'light-surface-bright': '#FBF8FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2F7',
+        'light-surface-container': '#F0EDF1',
+        'light-surface-container-high': '#EAE7EB',
+        'light-surface-container-highest': '#E4E1E6',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#303033',
+        'light-inverse-on-surface': '#F3F0F4',
+        'light-inverse-primary': '#B4C5FF',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#182D63',
+        'dark-secondary-container': '#33467E',
+        'dark-on-secondary-container': '#A4B6F5',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#581E00',
+        'dark-tertiary-container': '#BC4800',
+        'dark-on-tertiary-container': '#FFEDE6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131316',
+        'dark-on-background': '#E4E1E6',
+        'dark-surface': '#131316',
+        'dark-surface-dim': '#131316',
+        'dark-surface-bright': '#39393C',
+        'dark-surface-container-lowest': '#0E0E11',
+        'dark-surface-container-low': '#1B1B1E',
+        'dark-surface-container': '#1F1F22',
+        'dark-surface-container-high': '#2A2A2D',
+        'dark-surface-container-highest': '#353438',
+        'dark-on-surface': '#E4E1E6',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E4E1E6',
+        'dark-inverse-on-surface': '#303033',
+        'dark-inverse-primary': '#0053DB',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'headline-sm': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '90ms',
+        'surface-enter': '160ms',
+        'surface-exit': '110ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .drafting-grid {
+      background-image: radial-gradient(#C3C6D7 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP COMMAND BAR -->
+    <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-6xl mx-auto w-full px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md flex-wrap">
+
+        <!-- Left: Groundwork Logo + Problem + Completion -->
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <div class="flex items-center gap-gutter-xs shrink-0">
+            <svg width="24" height="24" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect width="40" height="40" rx="10" fill="#004AC6"></rect>
+              <path d="M27 13H15C12.7909 13 11 14.7909 11 17V23C11 25.2091 12.7909 27 15 27H25C27.2091 27 29 25.2091 29 23V20H21" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="27" cy="13" r="3.3" fill="#ACBFFF"></circle>
+              <circle cx="21" cy="20" r="3.3" fill="#FFFFFF"></circle>
+            </svg>
+            <span class="font-headline text-title-md text-light-on-surface">Groundwork</span>
+          </div>
+          <span class="text-light-outline-variant" aria-hidden="true">/</span>
+          <h1 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">
+            Real-Time Chat Service
+          </h1>
+          <span data-component-id="badge-info" data-component-type="badge" data-component-variant="info" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container border border-info/30 font-mono text-mono-sm">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">task_alt</span>
+            <span>EVALUATION COMPLETED</span>
+          </span>
+        </div>
+
+        <!-- Right: Elapsed Time & Actions -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button type="button" aria-label="Switch to dark theme" title="Switch to dark theme" class="w-7 h-7 rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant hover:text-light-on-surface hover:border-light-primary flex items-center justify-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">dark_mode</span>
+          </button>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant tabular-nums">
+            <span class="material-symbols-outlined text-title-sm text-light-on-surface-variant" aria-hidden="true">timer</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">28:42 elapsed</span>
+          </div>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Edit in workbench</span>
+          </button>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">download</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Export scorecard</span>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-6xl mx-auto w-full px-gutter-lg py-section flex flex-col gap-gutter-lg">
+
+      <!-- UNVERIFIED MODEL BANNER -->
+      <div role="note" class="px-gutter-lg py-gutter-sm rounded-xl bg-warning-container/60 border border-warning flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-md text-on-warning-container shrink-0" aria-hidden="true">warning</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-warning-container">
+          This model hasn&#39;t been checked against Groundwork&#39;s calibration set. Treat the scorecard as indicative.
+        </span>
+      </div>
+
+      <!-- SCORECARD HERO BANNER & 3 DIMENSION CARDS -->
+      <section class="flex flex-col gap-gutter-lg">
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-xl flex flex-row items-center justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs max-w-2xl">
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="px-gutter-sm py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-mono text-mono-sm">
+                PHASE 4 · EVALUATION COMPLETED
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                Snapshot rev_9c4e12
+              </span>
+            </div>
+            <div class="flex items-center gap-gutter-sm flex-wrap py-0.5">
+              <span class="font-body text-body-sm text-light-on-surface-variant">
+                Evaluated by <span class="text-light-on-surface font-medium">DeepSeek · default model</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container border border-warning font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">warning</span>
+                <span>Unverified</span>
+              </span>
+              <a href="#verified-info" class="font-body text-body-sm text-light-on-surface-variant underline decoration-light-outline-variant hover:text-light-primary transition-colors duration-state-change">
+                What does verified mean?
+              </a>
+            </div>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface text-balance">
+              Strong Architectural Baseline — 8 of 9 Criteria Passed
+            </h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Your scoping math, idempotent message API, and WebSocket-to-Event-Broker topology align with production SLAs. One trade-off gap remains on hot-group fan-out backpressure.
+            </p>
+          </div>
+
+          <!-- Overall Metric & Outcome Breakdown -->
+          <div class="flex items-center gap-gutter-lg shrink-0 bg-light-surface-container-low border border-light-outline-variant rounded-xl px-gutter-xl py-gutter-md">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">OVERALL SCORE</span>
+              <span data-design-text-token="display-lg" class="font-display text-display-lg text-light-primary tabular-nums">8.6</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">out of 10.0</span>
+            </div>
+            <div class="h-14 w-px bg-light-outline-variant"></div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">OUTCOME</span>
+              <div class="flex items-center gap-gutter-xs">
+                <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">8 PASS</span>
+              </div>
+              <div class="flex items-center gap-gutter-xs">
+                <span class="inline-block w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+                <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">1 PARTIAL</span>
+              </div>
+              <div class="flex items-center gap-gutter-xs">
+                <span class="inline-block w-2 h-2 rounded-full bg-light-outline-variant" aria-hidden="true"></span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">0 FAIL</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Dimension Summary Cards (No 4th dimension) -->
+        <div class="grid grid-cols-3 gap-gutter-lg items-stretch">
+
+          <!-- Dimension 1 -->
+          <div class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">1. Scoping &amp; NFRs</span>
+              <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">PASS</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              3/3 criteria verified · 2/5 clarification questions used · QPS &amp; storage math grounded.
+            </p>
+          </div>
+
+          <!-- Dimension 2 -->
+          <div class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">2. Data Model &amp; APIs</span>
+              <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">PASS</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              3/3 criteria verified · Snowflake IDs, partition keys, and idempotent write contracts defined.
+            </p>
+          </div>
+
+          <!-- Dimension 3: Updated Title Covering Architecture + Deep Dives + Trade-offs -->
+          <div class="h-full bg-light-surface-container-lowest border border-warning rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">3. Architecture, Deep Dives &amp; Trade-offs</span>
+              <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container border border-warning font-mono text-mono-sm shrink-0">PARTIAL</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              2/3 criteria verified · Component responsibilities, data flows &amp; Deep Dive reasoning sound; backpressure trade-off partial.
+            </p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- TWO-COLUMN EVIDENCE RUBRIC & REFERENCE SOLUTION -->
+      <section class="grid grid-cols-12 gap-gutter-xl items-start">
+
+        <!-- LEFT: Evidence-Linked Rubric Breakdown (7 cols) -->
+        <div class="col-span-7 flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md flex-wrap">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+              Evidence-Linked Rubric
+            </h2>
+
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" role="tablist" aria-label="Filter rubric by dimension" class="flex items-center gap-gutter-xs flex-wrap">
+              <button type="button" role="tab" aria-selected="true" onclick="filterRubric(&#39;all&#39;, this)" class="rubric-tab px-gutter-md py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">All (5)</button>
+              <button type="button" role="tab" aria-selected="false" onclick="filterRubric(&#39;scoping&#39;, this)" class="rubric-tab px-gutter-md py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:border-light-primary font-label text-label-sm">Scoping</button>
+              <button type="button" role="tab" aria-selected="false" onclick="filterRubric(&#39;api&#39;, this)" class="rubric-tab px-gutter-md py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:border-light-primary font-label text-label-sm">Data &amp; APIs</button>
+              <button type="button" role="tab" aria-selected="false" onclick="filterRubric(&#39;design&#39;, this)" class="rubric-tab px-gutter-md py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:border-light-primary font-label text-label-sm">Architecture &amp; Deep Dives</button>
+            </div>
+          </div>
+
+          <div id="rubric-list" class="flex flex-col gap-gutter-md">
+
+            <!-- Criterion 1 (PARTIAL - Dim 3: Bottlenecks, Scalability & Trade-offs) -->
+            <article data-dim="design" class="rubric-item bg-light-surface-container-lowest border border-warning rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container border border-warning font-mono text-mono-sm">PARTIAL</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">
+                    Bottlenecks, Scalability &amp; Fan-Out Trade-offs
+                  </h3>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant shrink-0">Dim 3</span>
+              </div>
+
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                Your Event Broker (<span class="font-mono text-mono-sm text-light-on-surface">Message Bus</span>) cleanly decouples asynchronous fan-out, and your Deep Dive reasoning introduced a Regional Router for shard isolation. However, pushing every message to 10K+ online members synchronously will saturate gateway egress buffers.
+              </p>
+
+              <div class="p-gutter-sm rounded-lg bg-warning-container/40 border border-warning/40 flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-sm text-warning shrink-0 mt-0.5" aria-hidden="true">lightbulb</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface">
+                  <strong>Improvement:</strong> Annotate a hybrid pull-on-read threshold (&gt;500 members) on the Delivery Worker edge or document batch coalescing trade-offs.
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs pt-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">EVIDENCE</span>
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">node: message_bus · field: annotations</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Distributes persisted messages to delivery workers”</blockquote>
+                  </div>
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">deep_dive: 1 · field: response</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Added Regional Router for shard isolation; kept Message Bus push.”</blockquote>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Criterion 2 (PASS - Dim 3: Component Responsibilities, Data Flows & Failure Handling) -->
+            <article data-dim="design" class="rubric-item bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">PASS</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">
+                    Component Responsibilities, Data Flows &amp; Reliability
+                  </h3>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant shrink-0">Dim 3</span>
+              </div>
+
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                Clear separation between synchronous persistence (<span class="font-mono text-mono-sm text-light-on-surface">Chat Service → Message Store</span>), asynchronous fan-out (<span class="font-mono text-mono-sm text-light-on-surface">Kafka</span>), and ephemeral presence (<span class="font-mono text-mono-sm text-light-on-surface">Redis 30s TTL</span>). Deep Dive #2 &amp; #3 changes coherently added shard isolation and causal ordering per channel.
+              </p>
+
+              <div class="flex flex-col gap-gutter-xs pt-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">EVIDENCE</span>
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">edge: publish_message · field: label</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Async · at-least-once delivery to topic chat.messages”</blockquote>
+                  </div>
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">node: regional_router · field: subtitle</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Shard-isolated routing by channel_id”</blockquote>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Criterion 3 (PASS - Dim 1) -->
+            <article data-dim="scoping" class="rubric-item bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">PASS</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">
+                    Quantified NFRs &amp; Back-of-the-Envelope Math
+                  </h3>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant shrink-0">Dim 1</span>
+              </div>
+
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                Clarification questions established 10K-member group channels, 500K concurrent WebSocket connections, and per-channel causal ordering.
+              </p>
+
+              <div class="flex flex-col gap-gutter-xs pt-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">EVIDENCE</span>
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">spec: nfr_targets · field: latency_p99</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Fan-out p99 &lt; 120 ms · 500K concurrent WS”</blockquote>
+                  </div>
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">spec: sizing_notes · field: throughput</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“~2,778 msg/s avg · 10x peak burst”</blockquote>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Criterion 4 (PASS - Dim 2) -->
+            <article data-dim="api" class="rubric-item bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">PASS</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">
+                    Idempotent Message Write &amp; Cursor Pagination
+                  </h3>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant shrink-0">Dim 2</span>
+              </div>
+
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                Client-generated UUID idempotency keys prevent duplicate sends on reconnects, and monotonic Snowflake IDs support gap-free cursor sync.
+              </p>
+
+              <div class="flex flex-col gap-gutter-xs pt-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">EVIDENCE</span>
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">api: send_message · field: endpoint</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“POST /v1/channels/{id}/messages · Idempotency-Key: uuid_v4”</blockquote>
+                  </div>
+                  <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex flex-col gap-1">
+                    <span class="font-mono text-mono-sm text-light-primary">schema: messages · field: msg_id</span>
+                    <blockquote class="pl-gutter-sm border-l-2 border-light-outline-variant font-body text-body-sm text-light-on-surface">“Snowflake 64-bit monotonic · partition (channel_id, msg_id)”</blockquote>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+          </div>
+        </div>
+
+        <!-- RIGHT: Unlocked Reference Solution & Immutable Revision Policy (5 cols) -->
+        <aside class="col-span-5 flex flex-col gap-gutter-lg">
+
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl overflow-hidden flex flex-col">
+            <div class="px-gutter-lg py-gutter-md bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-md text-success" aria-hidden="true">lock_open</span>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">
+                  Reference Solution
+                </h2>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm">
+                UNLOCKED
+              </span>
+            </div>
+
+            <div class="p-gutter-lg drafting-grid border-b border-light-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <div class="px-gutter-sm py-gutter-xs rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">api</span>
+                  <span class="font-title text-title-sm text-light-on-surface">API Gateway</span>
+                </div>
+                <span class="material-symbols-outlined text-title-sm text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                <div class="px-gutter-sm py-gutter-xs rounded-lg bg-light-surface-container-lowest border border-light-primary flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">alt_route</span>
+                  <span class="font-title text-title-sm text-light-on-surface">Hybrid Router</span>
+                </div>
+                <span class="material-symbols-outlined text-title-sm text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                <div class="px-gutter-sm py-gutter-xs rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-title-sm text-success" aria-hidden="true">database</span>
+                  <span class="font-title text-title-sm text-light-on-surface">Message Store</span>
+                </div>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+                Reference uses a <strong>Hybrid Push/Pull Router</strong>: push via Event Broker for channels ≤500 members; inbox-pull on reconnect for broadcast channels.
+              </p>
+            </div>
+
+            <div class="p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Key Trade-offs vs. Your Draft</span>
+                <ul class="flex flex-col gap-gutter-xs text-body-sm text-light-on-surface-variant list-disc pl-gutter-lg">
+                  <li>Your draft routes all groups through Message Bus; reference forks at 500 members.</li>
+                  <li>Both designs partition message history by <span class="font-mono text-mono-sm text-light-on-surface">(channel_id, msg_id)</span>.</li>
+                </ul>
+              </div>
+
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-primary border border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">compare_arrows</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Inspect full reference diff</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-light-surface-container-low border border-light-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">verified_user</span>
+              <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">
+                Immutable Revision Policy
+              </h3>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+              This scorecard is bound to <span class="font-mono text-mono-sm text-light-on-surface">rev_9c4e12</span>. Modifying any requirement, API contract, or canvas node in the workbench will preserve this scorecard as <span class="font-mono text-mono-sm text-warning">STALE</span> until you submit a new snapshot.
+            </p>
+          </div>
+
+        </aside>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    function filterRubric(dim, btn) {
+      document.querySelectorAll('.rubric-tab').forEach((t) => {
+        t.className = 'rubric-tab px-gutter-md py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:border-light-primary font-label text-label-sm';
+        t.setAttribute('aria-selected', 'false');
+      });
+      btn.className = 'rubric-tab px-gutter-md py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+      btn.setAttribute('aria-selected', 'true');
+
+      document.querySelectorAll('.rubric-item').forEach((item) => {
+        const itemDim = item.getAttribute('data-dim');
+        item.classList.toggle('hidden', dim !== 'all' && itemDim !== dim);
+      });
+    }
+  </script>
+
+
+</body></html>

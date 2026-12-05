@@ -1,0 +1,30 @@
+# Secrets and local data: never commit
+.env
+.env.*
+!.env.example
+/secrets/
+*.key
+/data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Held-out calibration fixtures must never be committed (spec 10.11)
+**/heldout/
+
+# Dependencies and build output
+node_modules/
+__pycache__/
+.venv/
+venv/
+dist/
+build/
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS and editor
+.DS_Store
+.idea/
+.vscode/

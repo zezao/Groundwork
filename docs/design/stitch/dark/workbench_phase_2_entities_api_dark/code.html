@@ -1,0 +1,582 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Groundwork — Phase 2 (Entities &amp; API) (Dark)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#0369A1',
+        'on-info': '#FFFFFF',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#0C4A6E',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#495C95',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#ACBFFF',
+        'light-on-secondary-container': '#394C84',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#BC4800',
+        'light-on-tertiary-container': '#FFEDE6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF8FC',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#FBF8FC',
+        'light-surface-dim': '#DCD9DD',
+        'light-surface-bright': '#FBF8FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2F7',
+        'light-surface-container': '#F0EDF1',
+        'light-surface-container-high': '#EAE7EB',
+        'light-surface-container-highest': '#E4E1E6',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#303033',
+        'light-inverse-on-surface': '#F3F0F4',
+        'light-inverse-primary': '#B4C5FF',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#182D63',
+        'dark-secondary-container': '#33467E',
+        'dark-on-secondary-container': '#A4B6F5',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#581E00',
+        'dark-tertiary-container': '#BC4800',
+        'dark-on-tertiary-container': '#FFEDE6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131316',
+        'dark-on-background': '#E4E1E6',
+        'dark-surface': '#131316',
+        'dark-surface-dim': '#131316',
+        'dark-surface-bright': '#39393C',
+        'dark-surface-container-lowest': '#0E0E11',
+        'dark-surface-container-low': '#1B1B1E',
+        'dark-surface-container': '#1F1F22',
+        'dark-surface-container-high': '#2A2A2D',
+        'dark-surface-container-highest': '#353438',
+        'dark-on-surface': '#E4E1E6',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E4E1E6',
+        'dark-inverse-on-surface': '#303033',
+        'dark-inverse-primary': '#0053DB',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'headline-sm': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '90ms',
+        'surface-enter': '160ms',
+        'surface-exit': '110ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .drafting-grid {
+      background-image: radial-gradient(#2E313D 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP COMMAND BAR -->
+    <header class="sticky top-0 z-40 bg-dark-surface-container-lowest border-b border-dark-outline-variant">
+      <div class="px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md flex-wrap">
+
+        <!-- Left: Groundwork Node-Graph G Mark + Wordmark + Problem Context -->
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <div class="flex items-center gap-gutter-xs shrink-0">
+            <svg width="24" height="24" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect width="40" height="40" rx="10" fill="#B4C5FF"></rect>
+              <path d="M27 13H15C12.7909 13 11 14.7909 11 17V23C11 25.2091 12.7909 27 15 27H25C27.2091 27 29 25.2091 29 23V20H21" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="27" cy="13" r="3.3" fill="#ACBFFF"></circle>
+              <circle cx="21" cy="20" r="3.3" fill="#1B1B1E"></circle>
+            </svg>
+            <span class="font-headline text-title-md text-dark-on-surface">Groundwork</span>
+          </div>
+          <span class="text-dark-outline-variant" aria-hidden="true">/</span>
+          <h1 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">
+            Real-Time Chat Service
+          </h1>
+          <span class="font-mono text-mono-sm text-dark-primary px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant">
+            Phase 2 · Entities &amp; API
+          </span>
+        </div>
+
+        <!-- Center: Command Palette Trigger -->
+        <button type="button" class="hidden lg:inline-flex items-center gap-gutter-md px-gutter-lg py-gutter-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">terminal</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm">Add role, component, or connection…</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">⌘K</span>
+        </button>
+
+        <!-- Right: Timer & Explicit Snapshot Submit -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button type="button" aria-label="Switch to light theme" title="Switch to light theme" class="w-7 h-7 rounded-full border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-primary flex items-center justify-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">light_mode</span>
+          </button>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant tabular-nums">
+            <span class="material-symbols-outlined text-body-md text-dark-on-surface-variant" aria-hidden="true">timer</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface">24:18</span>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Review &amp; finish</span>
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">arrow_forward</span>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- UNIFIED SPLIT-PANE WORKBENCH -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 items-stretch">
+
+      <!-- LEFT: COLLAPSIBLE RFC SPEC DRAWER (Phase 2: Entities & API) -->
+      <aside id="spec-drawer" class="col-span-4 bg-dark-surface-container-lowest border-r border-dark-outline-variant flex flex-col">
+
+        <!-- Spec Drawer Tabs -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex-1 flex flex-col">
+          <div role="tablist" aria-label="Spec drawer sections" class="flex items-center justify-between border-b border-dark-outline-variant px-gutter-lg bg-dark-surface-container-low">
+            <div class="flex items-center gap-gutter-lg">
+              <button role="tab" id="tab-scope" aria-selected="false" aria-controls="panel-scope" tabindex="-1" class="py-gutter-sm border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Scope</span>
+              </button>
+              <button role="tab" id="tab-schema" aria-selected="true" aria-controls="panel-schema" tabindex="0" class="py-gutter-sm border-b-2 border-dark-primary text-dark-primary">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Schema &amp; API</span>
+              </button>
+            </div>
+            <button type="button" aria-label="Collapse spec drawer" class="p-1 rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">dock_to_left</span>
+            </button>
+          </div>
+
+          <div role="tabpanel" id="panel-schema" aria-labelledby="tab-schema" tabindex="0" class="p-gutter-lg flex flex-col gap-gutter-lg">
+
+            <!-- ENTITIES SECTION -->
+            <section class="flex flex-col gap-gutter-sm pb-gutter-md border-b border-dark-outline-variant">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">ENTITIES</h2>
+                <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                  <span>Add entity</span>
+                </button>
+              </div>
+
+              <!-- Entity Card: Message -->
+              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-baseline justify-between gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-dark-on-surface">Message</span>
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant">3 fields</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
+                  Immutable chat message record partitioned by channel for ordered history sync.
+                </p>
+
+                <div class="border border-dark-outline-variant rounded-lg bg-dark-surface-container-lowest overflow-hidden">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-dark-surface-container-low border-b border-dark-outline-variant">
+                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">FIELD</th>
+                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">TYPE</th>
+                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">CONSTRAINTS</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-dark-surface-variant">
+                      <tr>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">msg_id</td>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">bigint</td>
+                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">PK, Snowflake</td>
+                      </tr>
+                      <tr>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">channel_id</td>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">uuid</td>
+                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">Partition key</td>
+                      </tr>
+                      <tr>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">client_msg_id</td>
+                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">uuid</td>
+                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">Unique/channel</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="font-body text-body-sm text-dark-on-surface-variant">
+                  <span class="font-label text-label-sm text-dark-on-surface">Relationships:</span>
+                  Belongs to <span class="font-mono text-mono-sm text-dark-primary">Channel</span> (N:1) · Authored by <span class="font-mono text-mono-sm text-dark-primary">User</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- API OPERATIONS SECTION -->
+            <section class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">API CONTRACTS</h2>
+                <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                  <span>Add operation</span>
+                </button>
+              </div>
+
+              <!-- Operation 1: POST -->
+              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-mono-sm shrink-0">POST</span>
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate">/v1/channels/{id}/messages</span>
+                  </div>
+                  <span class="px-gutter-xs py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-mono-sm text-dark-primary shrink-0">FR-1</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-gutter-xs pt-1">
+                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
+                    <div class="font-label text-label-sm text-dark-on-surface-variant">REQUEST</div>
+                    <div class="font-mono text-mono-sm text-dark-on-surface">{ body, client_msg_id }</div>
+                  </div>
+                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
+                    <div class="font-label text-label-sm text-dark-on-surface-variant">RESPONSE · 201</div>
+                    <div class="font-mono text-mono-sm text-dark-on-surface">{ msg_id, sent_at }</div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-gutter-xs pt-1 font-mono text-mono-sm text-dark-on-surface-variant">
+                  <span>Auth: Bearer JWT</span>
+                  <span>Idempotency-Key: uuid_v4</span>
+                </div>
+              </div>
+
+              <!-- Operation 2: GET -->
+              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span class="px-1.5 py-0.5 rounded-sm bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono text-mono-sm shrink-0">GET</span>
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate">/v1/channels/{id}/messages</span>
+                  </div>
+                  <span class="px-gutter-xs py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-mono-sm text-dark-primary shrink-0">FR-2</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-gutter-xs pt-1">
+                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
+                    <div class="font-label text-label-sm text-dark-on-surface-variant">QUERY</div>
+                    <div class="font-mono text-mono-sm text-dark-on-surface">?cursor={msg_id}&amp;limit=50</div>
+                  </div>
+                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
+                    <div class="font-label text-label-sm text-dark-on-surface-variant">RESPONSE · 200</div>
+                    <div class="font-mono text-mono-sm text-dark-on-surface">{ items[], next_cursor }</div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-gutter-xs pt-1 font-mono text-mono-sm text-dark-on-surface-variant">
+                  <span>Auth: Bearer JWT</span>
+                  <span>Idempotent (read-only)</span>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT: SPATIAL ARCHITECTURE DRAFTING CANVAS (Phase 3) -->
+      <section id="canvas-pane" class="lg:col-span-8 xl:col-span-8 bg-dark-surface-container-low drafting-grid relative flex flex-col justify-between p-gutter-lg min-h-[720px]">
+
+        <!-- Top Role-First Component Palette & Stats -->
+        <div class="flex items-center justify-between gap-gutter-md flex-wrap z-10">
+          <div class="inline-flex items-center gap-1 p-1 rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">devices</span>
+              <span>Client</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">api</span>
+              <span>API Gateway</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">dns</span>
+              <span>Service</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-sky-400" aria-hidden="true">hub</span>
+              <span>Event Broker</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-emerald-400" aria-hidden="true">storage</span>
+              <span>Database</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-amber-300" aria-hidden="true">bolt</span>
+              <span>Cache</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full bg-dark-surface-container text-dark-primary border border-dark-primary/30 font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
+              <span>All Roles / Custom</span>
+            </button>
+          </div>
+
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-lowest px-gutter-md py-gutter-xs rounded-full border border-dark-outline-variant">
+            7 nodes · 7 edges
+          </span>
+        </div>
+
+        <!-- Architecture Canvas SVG + Role-First Nodes -->
+        <div id="diagram-canvas" class="relative w-full min-h-[580px] flex-1 overflow-hidden select-none my-gutter-sm">
+          <svg id="diagram-svg" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+            <defs>
+              <marker id="arrow-sync" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#E4E1E6"></polygon>
+              </marker>
+              <marker id="arrow-async" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#B4C5FF"></polygon>
+              </marker>
+              <marker id="arrow-stream" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#38BDF8"></polygon>
+              </marker>
+            </defs>
+            <g id="diagram-edges"></g>
+          </svg>
+          <div id="diagram-nodes" class="absolute inset-0"></div>
+        </div>
+
+        <!-- Bottom Canvas Controls + Compact Edge Legend -->
+        <div class="flex items-end justify-between gap-gutter-md flex-wrap z-10">
+          <!-- Compact Edge-Style Legend -->
+          <div class="inline-flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
+            <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-on-surface">
+              <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                <line x1="0" y1="5" x2="18" y2="5" stroke="#E4E1E6" stroke-width="1.8"></line>
+                <polygon points="18,2 24,5 18,8" fill="#E4E1E6"></polygon>
+              </svg>
+              <span>Sync</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-primary">
+              <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                <line x1="0" y1="5" x2="18" y2="5" stroke="#B4C5FF" stroke-width="1.8" stroke-dasharray="4 3"></line>
+                <polygon points="18,2 24,5 18,8" fill="#B4C5FF"></polygon>
+              </svg>
+              <span>Async</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-sky-400">
+              <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                <line x1="0" y1="5" x2="18" y2="5" stroke="#38BDF8" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"></line>
+                <polygon points="18,2 24,5 18,8" fill="#38BDF8"></polygon>
+              </svg>
+              <span>Streaming</span>
+            </span>
+          </div>
+
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+            <button type="button" aria-label="Zoom out" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">−</button>
+            <span class="font-mono text-mono-sm text-dark-on-surface tabular-nums px-gutter-xs">100%</span>
+            <button type="button" aria-label="Zoom in" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">+</button>
+            <span class="text-dark-outline-variant" aria-hidden="true">|</span>
+            <button type="button" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm">Fit</button>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- BOTTOM DETERMINISTIC GATE STRIP -->
+    <footer class="bg-dark-surface-container-lowest border-t border-dark-outline-variant px-gutter-lg py-gutter-xs flex items-center justify-between gap-gutter-md flex-wrap">
+      <div class="flex items-center gap-gutter-sm font-mono text-mono-sm text-dark-on-surface-variant">
+        <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Draft saved" class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>Saved 1s ago · rev_9c4e12</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm font-mono text-mono-sm text-emerald-300 flex-wrap">
+        <span>Phase 2 gate: 1 entity ✓ · 1 API operation ✓</span>
+      </div>
+
+      <span class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">
+        <span>Click any node or edge to inspect</span>
+      </span>
+    </footer>
+
+  </div>
+
+  <script>
+    const nodes = [
+      { id: 'client', role: 'Client', title: 'Web & Mobile', tech: '', sub: '500K concurrent', icon: 'devices', x: 16, y: 100, color: 'text-dark-primary' },
+      { id: 'gateway', role: 'API Gateway', title: 'Edge Gateway', tech: '', sub: 'TLS · Auth · WS', icon: 'api', x: 16, y: 330, color: 'text-dark-primary' },
+      { id: 'chat', role: 'Service', title: 'Chat Service', tech: '', sub: 'Idempotent writes', icon: 'dns', x: 285, y: 100, color: 'text-dark-primary' },
+      { id: 'cache', role: 'Cache', title: 'Presence Store', tech: 'Redis', sub: '30s heartbeat TTL', icon: 'bolt', x: 285, y: 330, color: 'text-amber-300' },
+      { id: 'db', role: 'Database', title: 'Message Store', tech: 'PostgreSQL', sub: 'Partitioned by channel', icon: 'storage', x: 285, y: 475, color: 'text-emerald-400' },
+      { id: 'broker', role: 'Event Broker', title: 'Message Bus', tech: 'Kafka', sub: '3 brokers · RF=3', icon: 'hub', x: 565, y: 100, color: 'text-sky-400' },
+      { id: 'worker', role: 'Worker', title: 'Delivery Worker', tech: '', sub: 'Fan-out consumer', icon: 'memory', x: 565, y: 330, color: 'text-dark-secondary' }
+    ];
+
+    const edges = [
+      { from: 'client', to: 'gateway', label: 'Stream events', pattern: 'streaming' },
+      { from: 'client', to: 'chat', label: 'Send message', pattern: 'synchronous' },
+      { from: 'gateway', to: 'chat', label: '', pattern: 'synchronous' },
+      { from: 'chat', to: 'broker', label: 'Publish', pattern: 'asynchronous' },
+      { from: 'chat', to: 'cache', label: '', pattern: 'synchronous' },
+      { from: 'chat', to: 'db', label: 'Persist', pattern: 'synchronous', curve: -70 },
+      { from: 'broker', to: 'worker', label: 'Fan-out', pattern: 'asynchronous' }
+    ];
+
+    function renderDiagram() {
+      const nodesLayer = document.getElementById('diagram-nodes');
+      const edgesLayer = document.getElementById('diagram-edges');
+      nodesLayer.innerHTML = '';
+      nodes.forEach((n) => {
+        const el = document.createElement('div');
+        el.style.left = n.x + 'px';
+        el.style.top = n.y + 'px';
+        el.className = 'absolute w-44 p-gutter-sm rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm';
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="font-mono text-[10px] uppercase tracking-wide text-dark-on-surface-variant truncate">${n.role}</span>
+            ${n.tech ? `<span class="px-1.5 py-0.5 rounded bg-dark-surface-container-low border border-dark-outline-variant font-mono text-[10px] text-dark-on-surface">${n.tech}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-md ${n.color} shrink-0" aria-hidden="true">${n.icon}</span>
+            <span class="font-title text-title-sm text-dark-on-surface truncate">${n.title}</span>
+          </div>
+          <div class="mt-0.5 font-mono text-[11px] text-dark-on-surface-variant truncate">${n.sub}</div>
+        `;
+        nodesLayer.appendChild(el);
+      });
+
+      edgesLayer.innerHTML = '';
+      edges.forEach((e) => {
+        const a = nodes.find((n) => n.id === e.from);
+        const b = nodes.find((n) => n.id === e.to);
+        if (!a || !b) return;
+        const x1 = a.x + 88, y1 = a.y + 40;
+        const x2 = b.x + 88, y2 = b.y + 40;
+        const mx = (x1 + x2) / 2 + (e.curve || 0), my = (y1 + y2) / 2 - 14;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`);
+        path.setAttribute('fill', 'none');
+        if (e.pattern === 'asynchronous') {
+          path.setAttribute('stroke', '#B4C5FF');
+          path.setAttribute('stroke-width', '2');
+          path.setAttribute('stroke-dasharray', '6 4');
+          path.setAttribute('marker-end', 'url(#arrow-async)');
+        } else if (e.pattern === 'streaming') {
+          path.setAttribute('stroke', '#38BDF8');
+          path.setAttribute('stroke-width', '2.2');
+          path.setAttribute('stroke-dasharray', '2 4');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('marker-end', 'url(#arrow-stream)');
+        } else {
+          path.setAttribute('stroke', '#E4E1E6');
+          path.setAttribute('stroke-width', '1.8');
+          path.setAttribute('marker-end', 'url(#arrow-sync)');
+        }
+        edgesLayer.appendChild(path);
+
+        if (e.label) {
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', mx);
+          text.setAttribute('y', my - 4);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', e.pattern === 'asynchronous' ? '#B4C5FF' : (e.pattern === 'streaming' ? '#38BDF8' : '#8D90A0'));
+          text.setAttribute('font-family', '"Space Mono", monospace');
+          text.setAttribute('font-size', '11');
+          text.textContent = e.label;
+          edgesLayer.appendChild(text);
+        }
+      });
+    }
+
+    renderDiagram();
+  </script>
+
+
+</body></html>
