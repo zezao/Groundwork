@@ -66,6 +66,7 @@ statistics for their links.
 - response: `201 {code, short_url}`
 - auth: none
 - idempotency: not specified
+- supports: FR1
 
 **GET /{code}** — redirect to the original URL.
 - response: `302 Location: long_url; 404 unknown code`
@@ -73,6 +74,7 @@ statistics for their links.
 
 **GET /links/{code}/stats** — return click totals.
 - response: `200 {total, daily: [{day, count}]}`
+- supports: FR3
 
 ## Phase 3 — Architecture
 
@@ -109,4 +111,5 @@ scorecard:
 - `POST /links` has no idempotency mechanism;
 - "click" is never defined, so FR3 and NFR3 are under-specified;
 - no rate limit on public link creation;
-- no partitioning or growth note for `link` or `click_daily`.
+- no partitioning or growth note for `link` or `click_daily`;
+- `GET /{code}` records no `supports` link, so no operation is listed as supporting FR2. An expected `requirements.unlinked_api` static finding, even though the redirect is plainly present: the finding is about the recorded link, not about coverage.

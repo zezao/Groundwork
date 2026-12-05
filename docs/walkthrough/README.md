@@ -24,7 +24,7 @@ It is deferred to Checkpoint B (§16.1) and recorded there.
 
 ## Committing
 
-Commit `README.md`, `example.md`, `walkthrough.md`.
+Commit `README.md`, `example.md`, `walkthrough.md`, and `workload-probe.md` (written by the owner during Milestone 0; see spec §16.1).
 
 ## Relationship to calibration fixtures
 

@@ -8,13 +8,13 @@ Groundwork is a local-first, desktop-only web app for practicing system design i
 
 Read these before starting any task, in this order:
 
-1. `docs/spec/spec.md` — the authoritative product and engineering specification. Section 0 says which section owns each cross-cutting rule; link to that section instead of restating it. **Only the human owner edits the spec.** If you find a gap, ambiguity, or contradiction, say so in your issue and stop on that point. Do not silently pick an interpretation and do not "fix" the spec.
+1. `docs/spec/spec.md` — the authoritative product and engineering specification. Section 0 says which section owns each cross-cutting rule; link to that section instead of restating it. Read §0 and the sections your issue lists under `Spec sections:` (the slice map is spec §17.6), not the whole file; if your issue has no such line, or you need a rule outside your slice, say so in the issue. **Only the human owner edits the spec.** If you find a gap, ambiguity, or contradiction, say so in your issue and stop on that point. Do not silently pick an interpretation and do not "fix" the spec.
 2. `docs/design/design-system.md` and `docs/design/stitch/` — visual reference. Read `docs/design/stitch/README.md` first. The Stitch HTML is reference only: rebuild it as idiomatic React, never copy it.
 3. `docs/` — architecture notes, contracts, and ADRs as they are created.
 
 ## Hard rules
 
-1. **Graph contract.** `GraphDocument`, `GraphLayout`, and `GraphContextProjection` are defined in spec §8.3. React Flow is used only through the explicit adapter. Node and edge fields are independent dimensions, as §8.3 states.
+1. **Graph contract.** `GraphDocument`, `GraphLayout`, and `GraphContextProjection` are defined in spec §8.3, and `DesignContextProjection` in §8.5. The interviewer and the judge read the design only through the projection; never build model input from raw artifact rows or React Flow objects. React Flow is used only through the explicit adapter. Node and edge fields are independent dimensions, and edges point from the initiator or publisher to the callee or consumer, as §8.3 states.
 2. **Interviewer and judge are separate** (§10.6). The interviewer never grades. The judge counts only candidate-authored text as evidence.
 3. **Model output is untrusted.** Backend code owns validation and state transitions. Use the validation tiers in §10.10, and never describe a semantic check as deterministic.
 4. **LLM calls go only through `llm_gateway`** (§10.1). Only the transport module may import LiteLLM or a provider SDK. No telemetry. Do not add or upgrade LiteLLM, or any dependency that runs with access to credentials, without human approval.
@@ -36,6 +36,12 @@ Modular monolith: React frontend, FastAPI backend, SQLite, one Docker container.
 - Frozen contracts, migrations, shared schemas, dependency upgrades, and security-sensitive changes need explicit review (§17.5).
 - Wake other agents by assigning an issue or commenting on an issue assigned to them. An @-mention alone does not wake an agent.
 - Prefer small, reversible choices. When you make one, record what you chose and why in the issue.
+
+## Commits
+
+- Message format: `<type>: <lowercase summary>`, where `<type>` is `doc`, `feat`, or `fix`, with no trailing period. The `.githooks/commit-msg` hook enforces it.
+- Attribution: Paperclip agents have no git identity configured, so every commit is authored and committed under the repository owner identity (`owner.name` and `owner.email` in git config). The `.githooks/pre-commit` hook rejects any other author or committer. Do not set your own `user.name` or `user.email`, and do not edit or bypass the hooks.
+- Install the hooks with `make hooks`. The target is created in Milestone 0; until it exists, ask in the issue rather than inventing a substitute.
 
 ## Commands
 

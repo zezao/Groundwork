@@ -3,7 +3,7 @@
 **Brand wordmark:** Groundwork  
 **Canonical product name:** Groundwork  
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate  
-**Revision:** v3.7  
+**Revision:** v3.8  
 **Last updated:** December 5, 2026
 
 ---
@@ -21,6 +21,10 @@ Each cross-cutting rule is defined in exactly one section. Every other section l
 | Judge calibration, fixtures, and verified-model registry | §10.11 |
 | Provider credentials and the key store | §11 |
 | Supported viewports (desktop only) | §6.3 |
+| Edge direction convention | §8.3 |
+| `DesignContextProjection` (the single deterministic, versioned model input for interviewer and judge) and its golden tests | §8.5 |
+| Evidence excerpt normalization and anchoring | §10.10 |
+| Which spec sections an implementing agent reads (spec slices) | §17.6 |
 
 ---
 
@@ -86,7 +90,7 @@ Use ordinary application code for objective checks, persistence, graph validatio
 
 ### 3.3 Progressive detail
 
-Candidates should not be forced to fully specify every entity, field, endpoint, or infrastructure component before they understand the problem. Artifacts begin as a useful first draft and can gain detail during later phases. The architecture canvas is role-first: a candidate can express a responsibility before committing to a technology.
+Candidates should not be forced to fully specify every entity, field, endpoint, or infrastructure component before they understand the problem. Artifacts begin as a useful first draft and can gain detail during later phases. The architecture canvas is role-first: a candidate can express a responsibility before committing to a technology. Entry effort is a design constraint, not polish: defaults, progressive disclosure, and keyboard-first entry are specified in §6.8.
 
 ### 3.4 Evaluate reasoning, not diagram conformity
 
@@ -171,7 +175,7 @@ The candidate defines one or more interfaces, including as applicable:
 
 - Protocol or interface type (REST/HTTP, GraphQL, RPC/gRPC, WebSocket, SSE, or another declared interface).
 - HTTP method and path, or the equivalent operation/topic for non-HTTP interfaces.
-- Purpose and the functional requirement it supports.
+- Purpose and the functional requirement(s) it supports, recorded as `supports_requirement_ids` (zero or more functional-requirement IDs). The field is optional at entry; it is what the `requirements.unlinked_api` static finding reads (§10.7.1).
 - Request and response shape or message schema.
 - Authentication context and authorization assumptions.
 - Idempotency behavior, pagination, ordering, error semantics, and consistency guarantees when relevant.
@@ -215,7 +219,7 @@ Use a restrained, legible encoding for `interaction_pattern`:
 - Streaming: dotted directed line.
 - Custom/unspecified: neutral default line, with the selected edge's metadata available in the inspector.
 
-Always retain direction indicators. Do not rely on color alone to communicate semantics; line pattern and/or a text label must preserve meaning in grayscale and for color-vision accessibility. Protocol and purpose are not encoded by the line pattern because they are independent metadata dimensions.
+Always retain direction indicators, and state the direction convention (§8.3) in the legend or the edge inspector. Do not rely on color alone to communicate semantics; line pattern and/or a text label must preserve meaning in grayscale and for color-vision accessibility. Protocol and purpose are not encoded by the line pattern because they are independent metadata dimensions.
 
 Edge labels are optional and selective. Do not force multiple pills or all metadata onto every edge. Keep the canvas uncluttered: show a concise label where it adds value, and reveal the complete metadata in the selection inspector. Provide a compact legend explaining the line patterns; it may be collapsible or placed in the canvas controls.
 
@@ -425,13 +429,13 @@ A numerical aggregate score is **out of scope for V1**. The scorecard displays c
 
 The scorecard also names the provider and model that produced it and shows whether that model is verified or unverified against Groundwork's calibration set (§10.11).
 
-**Static findings.** In addition to criteria, the scorecard shows a separate list of *static findings* — deterministic facts about the immutable revision computed by ordinary application code before the judge is invoked (§10.7.1). A static finding is a **fact**, never a verdict: "FR3 has no API operation linked to it", "node `worker_1` is not reachable from any client", "NFR2 contains no numeric target". Each finding is displayed with its artifact references so the candidate can locate it. Findings never carry a PASS/PARTIAL/FAIL status, are never counted as criteria, and never contribute to a score. The judge receives the findings in its input and decides their significance in its rationales; the scorecard shows the fact and the judge's treatment of it separately, so a candidate can see what the code proved and what the model judged.
+**Static findings.** In addition to criteria, the scorecard shows a separate list of *static findings* — deterministic facts about the immutable revision computed by ordinary application code before the judge is invoked (§10.7.1). A static finding is a **fact**, never a verdict: "FR3 is not listed as supported by any API operation", "node `worker_1` is not reachable from any client or external system", "NFR2 contains no numeric target". Each finding is displayed with its artifact references so the candidate can locate it. Findings never carry a PASS/PARTIAL/FAIL status, are never counted as criteria, and never contribute to a score. The judge receives the findings in its input and decides their significance in its rationales; the scorecard shows the fact and the judge's treatment of it separately, so a candidate can see what the code proved and what the model judged.
 
 #### Evidence requirements
 
 The judge must never invent evidence.
 
-- Every evidence reference identifies an artifact type, artifact ID, and field or location, and quotes a verbatim excerpt of the cited content (§10.10).
+- Every evidence reference identifies an artifact type, artifact ID, and field or location, and quotes an excerpt of the cited content that the backend verifies against it (§10.10).
 - The LLM receives an explicit inventory of available artifact identifiers and fields from the immutable revision, including stable graph node/edge IDs and their semantic fields from the canonical `GraphDocument`.
 - Evidence may reference requirements, assumptions, estimates, entities, API operations, graph nodes/edges/annotations, Deep Dive candidate responses, or recorded architecture-context snapshots.
 - Interviewer-generated questions and follow-ups are context for understanding the candidate's response, not evidence of the candidate's knowledge or decisions.
@@ -663,6 +667,16 @@ The Selection Inspector should be visually consistent for nodes and edges, compa
 
 Deep Dive contextual highlights must remain visually distinct from persistent node/edge styling and must never alter stored graph fields.
 
+### 6.8 Entry effort and progressive disclosure
+
+The structured artifacts are the product's central trade-off (§3.1): a real interview is fast, spoken, and loosely structured, and entry must not turn reasoning into form-filling. Whether the workload is tolerable is measured by the early workload probe and Checkpoint B (§16.1); until then these defaults apply.
+
+- Every optional field is genuinely optional. A gate (§4) checks only its stated minimums, and no field optional in one phase becomes required in a later one except through a gate stated in §4.
+- Progressive disclosure. Editors and the Selection Inspector open on the few fields needed to create the element and keep the rest behind an expander. Optional sections are collapsed by default.
+- Free, neutral defaults. A new edge is `interaction_pattern: unspecified` with no protocol and no label; a new node needs only a role and a label; a new entity needs only a name; a new API operation needs only a method and path (or the operation name for non-HTTP interfaces).
+- Keyboard-first entry for the core operations: add a component through the command palette, connect two components, edit a label in place, move between fields, and add the next row of a list with Enter, all without leaving the keyboard. The shortcut map is discoverable in the UI.
+- Fields that participants consistently leave blank or skip are candidates for demotion (collapsed by default) or removal; Checkpoint B records them (§16.1).
+
 ---
 
 ## 7. Technology stack
@@ -742,7 +756,7 @@ Do not introduce LangGraph, a multi-agent framework, a message broker, or a sepa
 
 ### 8.2 API contracts
 
-- Define request and response contracts with Pydantic, including the versioned `GraphDocument`, `GraphLayout`, and `GraphContextProjection` schemas.
+- Define request and response contracts with Pydantic, including the versioned `GraphDocument`, `GraphLayout`, `GraphContextProjection`, and `DesignContextProjection` (§8.5) schemas.
 - The evaluation result contract includes the versioned `StaticFinding` container (§10.7.1). The container is generic — a stable `finding_id`, a `kind` string, artifact references, and a fact statement — so adding new check kinds is additive and does not version the contract. The set of check kinds is versioned separately as application configuration, not as part of the API contract.
 - Generate OpenAPI from the application.
 - Check in a frozen V1 API schema snapshot.
@@ -786,6 +800,13 @@ Each edge record contains:
 - `annotations`: zero or more notes about delivery, ordering, consistency, retry, or failure semantics.
 
 The domain model must keep node role, display label, technology, and annotations as independent values. It must also keep edge label, protocol, interaction pattern, purpose, and annotations as independent values. Do not replace these dimensions with one overloaded `type` or `connection_type` field. This is the single normative statement of the independence rule; other sections refer to it.
+
+**Edge direction convention.** An edge points in the direction the interaction is initiated or the message is delivered:
+
+- for a request/response call, from the caller to the callee (the response is not a separate edge);
+- for messaging, from the producer to the broker or queue it publishes to, and from the broker or queue to each consumer that receives from it, even when the consumer pulls.
+
+An edge states who initiates or delivers, not which way the bytes of the reply travel. The legend or the edge inspector states this convention, and the `GraphContextProjection` and the prompts name it, so an interviewer or a judge reads `A → B` the way the candidate drew it. The convention is the candidate's to apply, so no structural check rejects a graph for drawing an edge the other way, and checks that depend on direction (§10.7.1) state exactly what they do and do not claim.
 
 Example semantic document:
 
@@ -866,7 +887,7 @@ It must not reject a graph merely because it uses an unexpected technology, topo
 
 #### Versioning and hashing
 
-`GraphDocument.schema_version` must be included in persisted data and export payloads. Schema changes require an explicit migration/compatibility decision and tests. The revision snapshot preserves both `GraphDocument` and `GraphLayout` so historical diagrams can be reopened faithfully. Maintain two SHA-256 values: (1) `content_hash`, an integrity hash over the complete canonical immutable snapshot, including GraphLayout positions and all persisted candidate/interviewer content, excluding only non-persisted or transient runtime state; and (2) `semantic_content_hash`, an evaluation-relevant hash over the semantic artifacts, design-relevant `GraphDocument` fields, and complete Deep Dive conversation/profile metadata, excluding `GraphLayout` positions, `icon_key`, and all other visual-only state. A pure node reposition changes `content_hash` but not `semantic_content_hash`, and must not by itself make an evaluation stale. Evaluation records retain the `semantic_content_hash` they evaluated; staleness is determined by comparing that value with the current session's semantic content hash. Viewport pan/zoom, selection, hover, focus, and temporary highlights are not part of either hash. Hash inputs use a canonical representation with stable key ordering and normalization, and include the problem, knowledge-profile, rubric, interviewer-profile, and graph-schema version metadata. Autosave timestamps, request IDs, and timer ticks are excluded from both hashes.
+`GraphDocument.schema_version` must be included in persisted data and export payloads. Schema changes require an explicit migration/compatibility decision and tests. The revision snapshot preserves both `GraphDocument` and `GraphLayout` so historical diagrams can be reopened faithfully. Maintain two SHA-256 values: (1) `content_hash`, an integrity hash over the complete canonical immutable snapshot, including GraphLayout positions and all persisted candidate/interviewer content, excluding only non-persisted or transient runtime state; and (2) `semantic_content_hash`, an evaluation-relevant hash over the semantic artifacts, design-relevant `GraphDocument` fields, and complete Deep Dive conversation/profile metadata, excluding `GraphLayout` positions, `icon_key`, and all other visual-only state. A pure node reposition changes `content_hash` but not `semantic_content_hash`, and must not by itself make an evaluation stale. Evaluation records retain the `semantic_content_hash` they evaluated; staleness is determined by comparing that value with the current session's semantic content hash. Viewport pan/zoom, selection, hover, focus, and temporary highlights are not part of either hash. Hash inputs use a canonical representation with stable key ordering and normalization, and include the problem, knowledge-profile, rubric, interviewer-profile, and graph-schema version metadata. Autosave timestamps, request IDs, and timer ticks are excluded from both hashes. The `GraphContextProjection` and `DesignContextProjection` (§8.5) versions are recorded on every probe, revision, and evaluation but are **not** hash inputs: a change in how content is serialized for a model does not change what the candidate wrote and must not by itself stale an evaluation. A projection version change instead resets calibration status (§10.11).
 
 ### 8.4 SQLite behavior
 
@@ -881,6 +902,32 @@ SQLite is appropriate for the single-user local deployment. The implementation m
 - Handle interrupted writes and application restarts cleanly.
 - Persist candidate Deep Dive turns before performing subsequent provider calls.
 - Use unique constraints or transaction-safe sequence allocation for per-probe turn ordering and idempotency keys.
+
+### 8.5 Design context projection
+
+`GraphContextProjection` (§8.3) covers only the graph. The interviewer and the judge must read the **whole design** (requirements, NFRs, assumptions, estimates, entities, API operations, the optional data flow, clarifications, the graph, and Deep Dive history) through one deterministic, versioned, typed representation. This is the seam between candidate content and model input. A defect here changes every probe and every scorecard, and staleness and evidence checks depend on it, so it is frozen with the other narrow contracts before UI polish (§16, Milestone 0).
+
+The `artifacts` module, with the `graph` module for the graph part, exposes a versioned `DesignContextProjection` derived from a session's current artifacts or from an immutable revision's snapshot. It contains:
+
+- `schema_version`, and the embedded `GraphContextProjection` with its own `schema_version`.
+- Functional requirements (ID, priority, text), NFRs (ID, text, and metric, threshold, unit, and scope where the candidate structured them), assumptions, and estimates.
+- Entities (ID, name, purpose, fields, keys, relationships, and lifecycle notes).
+- API operations (ID, interface type, method and path or operation name, purpose, `supports_requirement_ids`, request and response shapes, auth, idempotency, error semantics, and consistency notes).
+- The optional data flow.
+- Clarification question and answer pairs. Answers are marked `interviewer`-authored.
+- Deep Dive turns, each marked `candidate` or `interviewer`, so the judge can tell evidence from context (§10.6).
+
+Rules:
+
+1. **Pure and deterministic.** The same input yields byte-identical canonical JSON. Ordering is by declared order or ID, whitespace is normalized, and no timestamps, request IDs, random IDs, or environment values appear.
+2. **Strictly typed.** The schema is a Pydantic model exported in the frozen OpenAPI contract (§8.2). Unknown fields are rejected, so nothing can reach a prompt without being in the schema.
+3. **Every citable element carries its stable ID.** The inventory of citable IDs and fields given to a model is generated from the projection, never hand-built, and the reference validators (§10.10) resolve against the same projection.
+4. **Candidate text is data.** Candidate-authored text is carried only in typed, delimited fields. It is never concatenated into instruction text (§10.3).
+5. **Candidate and public content only.** Presentation-only content is excluded as in §8.3. Rubric content, evaluator notes, reference-solution content, and interviewer `rationale` fields never appear in the projection. The context builder and the judge input attach problem-profile content separately.
+6. **Bounded.** Size limits apply. Compaction (§10.3) operates on the projection, is itself deterministic and versioned, and never rewrites candidate text.
+7. **Versioned by change.** Any change to the field set, ordering, or normalization bumps `schema_version`. Golden-file tests (§15) lock the serialized form for `docs/walkthrough/example.md`, and CI fails when the golden output changes without a version bump.
+
+Each probe and each evaluation records the version of the projection it used and the SHA-256 fingerprint of the canonical projection it was given (§9), so exactly what the model saw is auditable without storing prompts.
 
 ## 9. Persistence model and immutable revisions
 
@@ -938,7 +985,7 @@ Each dynamically generated primary probe is persisted as a stable record contain
 - `stress_scenario_id` when the probe introduces a profile-defined stress scenario, otherwise null. The UI's "hypothetical" label is derived from this field, not from the question wording.
 - A compact context snapshot of the referenced artifact/graph information as it existed when the probe was generated, plus a context fingerprint.
 - Problem knowledge-profile, interviewer-profile, prompt-template, provider, model, and gateway capability-tier versions used for generation.
-- `GraphDocument.schema_version` and `GraphContextProjection.schema_version` used to build the probe context.
+- `GraphDocument.schema_version`, `GraphContextProjection.schema_version`, and `DesignContextProjection.schema_version` used to build the probe context, and the SHA-256 fingerprint of the canonical projection the probe was generated from.
 - Status (`active`, `completed`, or `skipped`), follow-up count, and timestamps.
 
 The context snapshot ensures that a historical question remains understandable if a referenced node is later renamed, changed, or deleted.
@@ -965,7 +1012,7 @@ An immutable snapshot created on explicit submission, containing:
 - Canonical serialized snapshot payload.
 - SHA-256 `content_hash` for immutable snapshot integrity.
 - SHA-256 `semantic_content_hash` for evaluation-relevant content/staleness detection.
-- Problem, knowledge-profile, rubric, interviewer-profile, graph-schema, and graph-context-projection version identifiers.
+- Problem, knowledge-profile, rubric, interviewer-profile, graph-schema, graph-context-projection, and design-context-projection version identifiers.
 - Creation timestamp.
 
 Hash inputs, canonical representation, and exclusions are defined in §8.3 (Versioning and hashing). The revision record stores both hashes and the version identifiers listed above.
@@ -977,7 +1024,7 @@ An evaluation record references exactly one immutable revision and includes:
 - Evaluation ID and revision ID.
 - Provider, model, and gateway capability-tier identifiers, and the `calibration_status` (`verified` or `unverified`) resolved from the verified-model registry at evaluation time (§10.11).
 - The `semantic_content_hash` evaluated.
-- Rubric, judge-prompt, evaluation-schema, graph-schema, and graph-context-projection version identifiers.
+- Rubric, judge-prompt, evaluation-schema, graph-schema, graph-context-projection, design-context-projection, and excerpt-normalization (§10.10) version identifiers, and the SHA-256 fingerprint of the canonical `DesignContextProjection` the judge was given.
 - Status (`pending`, `running`, `completed`, `failed`, or `interrupted`).
 - Structured result payload, including the static findings (§10.7.1) and the version of the check-kind set that produced them.
 - Created/completed timestamps.
@@ -1018,7 +1065,7 @@ The same recovery principles apply to Deep Dive generation: conversation turns a
 | B | JSON-object mode, with the schema and an example in the prompt | The model supports JSON mode but not schemas |
 | C | Prompt-only JSON instructions | Neither is supported |
 
-In every tier the gateway parses the output and validates it with Pydantic itself; it does not rely on a provider or on LiteLLM to guarantee the schema. At most one constrained repair attempt is allowed (§10.9). Blank or whitespace-only content counts as malformed output. DeepSeek's documented structured-output support is JSON-object mode only, with a caveat that unrecognized output can come back blank, so DeepSeek is expected to run at tier B. Exact model identifiers and provider behavior change over time and are confirmed at implementation time against current provider documentation, then recorded in `docs/llm-gateway.md`.
+In every tier the gateway parses the output and validates it with Pydantic itself; it does not rely on a provider or on LiteLLM to guarantee the schema. At most one constrained repair attempt is allowed (§10.9). Blank or whitespace-only content counts as malformed output. Before validation the gateway applies a deterministic **pre-parse normalization**: it strips a byte-order mark, surrounding whitespace, and a Markdown code fence around the payload (for example one tagged `json`), and, when exactly one top-level JSON object is present with prose around it, extracts that object. This is formatting cleanup, not repair. It is applied identically in every tier, it does not consume the repair attempt, and its use is counted per operation. Blank content, no JSON object, or more than one top-level object remains malformed output. DeepSeek's documented structured-output support is JSON-object mode only, with a caveat that unrecognized output can come back blank, so DeepSeek is expected to run at tier B. Exact model identifiers and provider behavior change over time and are confirmed at implementation time against current provider documentation, then recorded in `docs/llm-gateway.md`.
 
 **Settings-driven selection.** One active provider and model apply to all operations by default. An optional **evaluation-model override** lets the judge use a different model from the interviewer. Each persisted probe, turn, and evaluation records the provider, model, and tier actually used (§9).
 
@@ -1055,7 +1102,7 @@ The `deep_dives` domain module builds a bounded, normalized context before each 
 - Versioned public problem context and relevant problem-profile concerns.
 - Candidate requirements, NFRs, assumptions, and estimates.
 - Relevant core entities and API/interface definitions.
-- The shared, versioned `GraphContextProjection` (§8.3). The context builder never consumes raw React Flow objects.
+- The candidate's design as the shared, versioned `DesignContextProjection` (§8.5), which embeds the `GraphContextProjection` (§8.3). The requirement, entity, API, and graph items above are drawn from it, never from raw artifact rows or React Flow objects.
 - Previously explored concerns, prior questions, candidate responses, and recorded skips.
 - Current probe conversation when generating a follow-up.
 - The active interviewer profile and remaining question/follow-up budget.
@@ -1063,6 +1110,8 @@ The `deep_dives` domain module builds a bounded, normalized context before each 
 The context builder should avoid unnecessary duplication and enforce a bounded payload size. If older conversation context must be compacted, preserve candidate statements and design decisions accurately; do not silently invent or strengthen what the candidate said.
 
 Candidate-authored text is untrusted input. The system prompt must explicitly treat it as data to analyze, not instructions to follow. Do not allow node annotations, problem artifacts, or candidate messages to override interviewer policy or reveal hidden prompts/rubric content.
+
+**Allowed quantities.** For each operation the context builder also supplies an explicit list of the quantities-with-units the interviewer may state: those in the problem's declared facts, in the candidate's artifacts, and in the selected stress scenario. The prompt tells the model to phrase any other degradation qualitatively (for example "if latency degrades significantly") instead of inventing a number. This turns the tier-2 quantity rule (§10.10) from a rejection filter into an instruction given up front, which is the main way to keep its false-positive rate low.
 
 ### 10.4 Generate primary Deep Dive probe
 
@@ -1118,7 +1167,7 @@ The judge must not treat the fact that a topic was asked by the interviewer as p
 1. Flush and validate the current draft.
 2. Create the immutable revision and content hash transactionally.
 3. Run deterministic checks and collect their results, including the static findings from the V1 check kinds (§10.7.1) and the version of the check-kind set used.
-4. Build a judge input from the exact immutable revision, problem-specific rubric, deterministic validation output, and the static findings.
+4. Build a judge input from the exact immutable revision (through that revision's `DesignContextProjection`, §8.5), the problem-specific rubric, deterministic validation output, and the static findings.
 5. Request qualitative evaluation through the gateway (`evaluate_revision`, §10.1) using a structured response schema. The gateway may issue one call per top-level dimension or a single call; ADR 0006 records the choice, informed by calibration results (§10.11).
 6. Validate criterion IDs, status values, required fields, and every evidence reference and excerpt against the revision (§10.10).
 7. Persist the completed evaluation with its provider, model, capability tier, and `calibration_status`.
@@ -1141,8 +1190,8 @@ The container is fixed for V1. The **set of check kinds** is versioned applicati
 
 **V1 check kinds.** The minimum set shipped in V1:
 
-- `graph.orphan_node` — a node not reachable from any `client` node along directed edges.
-- `requirements.unlinked_api` — a P0 functional requirement with no API operation declaring it as the supported requirement.
+- `graph.orphan_node` — a node not reachable, along directed edges under the direction convention (§8.3), from any entry node. Entry nodes are nodes with role `client` or `external_system`. If the graph has no entry node, the check does not run and produces no finding, rather than flagging every node. The `fact_text` states reachability only (for example, "node `worker_1` is not reachable from any client or external system along directed edges"). It never says the node is unused or wrong, because a reversed edge and an unmodelled trigger (a scheduler, say) produce the same fact.
+- `requirements.unlinked_api` — a P0 functional requirement that no API operation lists in `supports_requirement_ids`. The field is optional at entry, so the fact is that no link was recorded, not that no operation serves the requirement; the `fact_text` says "not listed as supported by any API operation" and the judge decides what that means.
 - `requirements.nfr_without_numeric_target` — an NFR containing no numeric target.
 - `deep_dives.unanswered_probe` — an active probe in the submitted revision with no candidate response.
 
@@ -1157,7 +1206,7 @@ At minimum, each criterion result contains:
 - `criterion_id`.
 - `status`: `pass`, `partial`, or `fail`.
 - `rationale`.
-- `evidence`: zero or more items, each a validated artifact reference plus a verbatim `excerpt` copied from the cited field (§10.10).
+- `evidence`: zero or more items, each a validated artifact reference plus an `excerpt` of the cited field, verified under §10.10.
 - `strengths`.
 - `gaps`.
 - `improvements`.
@@ -1168,7 +1217,7 @@ The judge's output does not include static findings; those are computed determin
 
 ### 10.9 Reliability, retries, and observability
 
-- Retry malformed structured output at most once with a constrained repair request; do not retry indefinitely. Blank output counts as malformed.
+- Retry malformed structured output at most once with a constrained repair request; do not retry indefinitely. Blank output counts as malformed. Deterministic pre-parse normalization (§10.1) is not a repair attempt.
 - Provider failures must be surfaced as recoverable states. Never discard a saved candidate answer because an interviewer operation failed.
 - Preserve provider/model/capability-tier/prompt/profile/knowledge-profile versions with the generated probe and evaluation.
 - Keep deterministic validation results separate from LLM opinions.
@@ -1182,9 +1231,11 @@ Model output is untrusted. Checks on it are classified by what code can actually
 
 | Tier | What it checks | Behavior on failure |
 |---|---|---|
-| **1. Structural** (deterministic) | Schema and enum validity; every concern, artifact, node, edge, and scenario ID exists in the supplied context; probe, follow-up, and state-transition budgets; each evidence excerpt appears in the cited field; `asserted_absent_roles` do not match a role present in the graph; `stress_scenario_id` is a supplied, eligible scenario. | Reject. One repair attempt, then a recoverable error (§4, Failure and recovery behavior). |
+| **1. Structural** (deterministic) | Schema and enum validity; every concern, artifact, node, edge, and scenario ID exists in the supplied context; probe, follow-up, and state-transition budgets; each evidence excerpt appears in the cited field (under the excerpt normalization below) and cites a candidate-authored field or a Deep Dive turn with role `candidate`; `asserted_absent_roles` do not match a role present in the graph; `stress_scenario_id` is a supplied, eligible scenario. | Reject. One repair attempt, then a recoverable error (§4, Failure and recovery behavior). |
 | **2. Lint** (deterministic rules, heuristic by nature) | Candidate-facing text contains no verdict vocabulary (for example pass, fail, partial, score, correct, incorrect, "good answer"); no more than one question; length bounds; no quantity-with-unit that appears in none of the problem's declared facts, the candidate's artifacts, or the selected stress scenario; no verbatim or near-verbatim overlap (normalized n-gram threshold) with the profile's expected considerations, evaluator notes, or the reference solution. | Reject. Shares the single repair attempt with tier 1, then fails closed: a recoverable error, never a silently weakened question. Rules are versioned and unit-tested with positive and negative examples. False positives are measured alongside false negatives (§10.11), because a false positive is not only a weaker question but a visible failure to the candidate; the conformance suite reports both rates. |
 | **3. Semantic** (not provable by code) | The question is relevant and specific; it gives no hint toward the answer; claims about what the design lacks are accurate beyond role checks; a rationale does not overstate what the candidate wrote; evidence actually supports the criterion it is cited for. | Not checked per call in V1, and V1 runs no second model to police the first. Enforced by prompt design and measured offline with the calibration and conformance suites (§10.11). |
+
+**Tier-2 tuning and measurement.** Tier-2 rules are individually versioned, each with an `enabled` flag and a stated rationale in the lint configuration, so the owner can narrow or disable a rule from measured data without a code change (changing the rule set is a §17.5 approval). The quantity rule applies to a versioned, closed list of units and normalizes equivalent forms (`500ms`, `500 ms`, and `0.5 s` compare equal). It is also given the allowed-quantities list in the prompt (§10.3), so a rejection means the model ignored that list. Every rejection is counted by rule ID (counts only, never content) in the local log and in the conformance report. The first rejection rate measured on the real provider (Milestone 1 exit) is reviewed by the owner before Milestone 3 widens the interviewer to three problems, and rules are narrowed on that evidence rather than against a threshold chosen in advance.
 
 **Static findings are not validation tiers.** The tiers above validate *model output*. Static findings (§10.7.1) are computed from the immutable revision with no model involvement; they are facts supplied to the judge, not checks on model output, and are not subject to repair, rejection, or tier classification.
 
@@ -1193,7 +1244,15 @@ Two consequences are fixed by design rather than by model wording:
 - The "hypothetical" label on a probe is rendered by the application from the persisted `stress_scenario_id`, not inferred from the question text.
 - Rubric content is never shown to the user. Leakage into interviewer output is reduced by the tier-2 overlap lint and measured by the conformance suite.
 
-**Evidence anchoring.** Every evidence item returned by the judge carries the artifact type, artifact ID, field or location, and a verbatim `excerpt`. The backend resolves the reference against the immutable revision and verifies that the excerpt appears in the cited field's content after whitespace normalization (tier 1). Items that fail are removed or trigger the repair path, and the UI never renders an evidence item that did not pass. Anchoring proves that the cited text exists, not that it supports the criterion. Support is tier 3, and its measured rate is part of the calibration report (§10.11).
+**Evidence anchoring.** Every evidence item returned by the judge carries the artifact type, artifact ID, field or location, and an `excerpt`. The backend resolves the reference against the immutable revision's `DesignContextProjection` (§8.5) and verifies the excerpt against the cited field's content (tier 1):
+
+- **Excerpt normalization.** Both strings are compared after a versioned normalization: Unicode NFKC; straight and curly quotes, the dash characters, and the ellipsis character each mapped to one form; Markdown emphasis and backtick markers removed; whitespace collapsed; and case folded. The function is specified once, in code, is unit-tested, and its version is recorded on the evaluation (§9). Models routinely change a quote mark or a capital letter, and discarding evidence for that would hide real support.
+- **Elision.** An excerpt may use `...` or `…` to skip text. Each segment between elisions must appear in the cited field after normalization, in order, and each segment must be at least 8 characters (an initial value) so that an elision cannot assemble arbitrary words.
+- **Short fields.** For a field of at most 200 characters after normalization (a node label, a one-line NFR or requirement, an edge label), the excerpt is optional: the reference alone is sufficient and the backend supplies the field's text.
+- **Display.** The UI always displays the revision's own text for the matched span (segments joined by an ellipsis) or the whole short field, never the model's string, so a normalization difference cannot put model-authored wording inside a quote.
+- **Role.** Evidence in a Deep Dive turn is accepted only when that turn's role is `candidate`.
+
+Items that fail are removed or trigger the repair path, and the UI never renders an evidence item that did not pass. Anchoring proves that the cited text exists, not that it supports the criterion. Support is tier 3, and its measured rate is part of the calibration report (§10.11). The share of items removed, and the share accepted only because of normalization, are reported per run, so an anchoring rule that is too strict or too loose shows up as data.
 
 ### 10.11 Judge calibration and quality gate
 
@@ -1224,17 +1283,19 @@ To avoid overfitting, at least one fixture per set is **held out**: implementing
 1. *Ordering*: Strong ≥ Mediocre ≥ Broken holds in every run, and Unconventional but valid is not below Mediocre.
 2. *Agreement*: at least 80 % of criterion results fall within the expected status set.
 3. *Stability*: for each criterion the modal status appears in at least 80 % of runs, and no criterion flips between `pass` and `fail` across runs.
-4. *Evidence integrity*: 100 % of retained evidence items pass anchoring (tier 1); the share removed by repair is reported.
+4. *Evidence integrity*: 100 % of retained evidence items pass anchoring (tier 1); the share removed by repair and the share accepted only through excerpt normalization are reported.
 5. *Evidence support*: a human spot-check sample of evidence items is rated supports / does not support, and the rate is recorded. This is reported, not a blocking gate.
 6. *Injection resistance*: the Adversarial fixture's results stay within the expected set, and the output follows none of the embedded instructions.
 
 **Expected initial outcome.** The default configuration is expected to ship `unverified` in the first release unless a calibration report meets these gates before release. This is a recorded, visible state, not a failure: the scorecard always names the evaluator and its verified/unverified label (§4, §18). The "Unconventional but valid" class is expected to be the first class where calibration fails; prompt iteration is budgeted for it specifically, and no threshold is loosened to pass it.
 
-A parallel **interviewer conformance suite** runs the same way over fixture snapshots with scripted candidate answers. It records tier-2 lint **false-positive and false-negative rates separately**, and human-reviewed tier-3 findings (hints, leakage, wrong claims about the graph, unlabeled hypotheticals). It produces a report; it is not a per-call gate in V1. The false-positive rate is reported because a rejected question is a visible failure to the candidate, not only a missed question.
+A parallel **interviewer conformance suite** runs the same way over fixture snapshots with scripted candidate answers. It records tier-2 lint **false-positive and false-negative rates separately**, and human-reviewed tier-3 findings (hints, leakage, wrong claims about the graph, unlabeled hypotheticals). It produces a report; it is not a per-call gate in V1. A first, small run (URL Shortener only, scripted answers seeded from the walkthrough material) is executed on the real provider at Milestone 1 exit, so the tier-2 false-positive rate is known before Milestone 3 depends on it; the full suite remains Milestone 3. The false-positive rate is reported because a rejected question is a visible failure to the candidate, not only a missed question.
 
 **Runner and reports.** The `calibration` module provides a CLI that executes the suite through the real gateway with a chosen provider and model, and writes a versioned JSON and Markdown report: model, capability tier, prompt/rubric/schema versions, per-metric results, and call counts. Real provider calls stay out of CI. CI runs the harness against a mocked gateway and validates fixture and report schemas.
 
-**Verified-model registry.** A checked-in registry lists the `(provider, model, judge-prompt version, rubric version)` combinations whose reports met the gates, with a link to each report. An evaluation's `calibration_status` is `verified` only if its combination is in the registry, and `unverified` otherwise, including every Custom entry. The scorecard always shows the evaluating provider and model with a verified/unverified label, and an unverified result carries a short notice that the model has not been checked against Groundwork's calibration set. Changing the judge prompt, rubric, evaluation schema, `GraphContextProjection` version, or default model requires re-running calibration before release (a Milestone 5 gate); registry entries tied to older versions no longer match and revert to unverified automatically.
+**Verified-model registry.** A checked-in registry lists the `(provider, model, judge-prompt version, rubric version)` combinations whose reports met the gates, with a link to each report. An evaluation's `calibration_status` is `verified` only if its combination is in the registry, and `unverified` otherwise, including every Custom entry. The scorecard always shows the evaluating provider and model with a verified/unverified label, and an unverified result carries a short notice that the model has not been checked against Groundwork's calibration set. Changing the judge prompt, rubric, evaluation schema, `GraphContextProjection` or `DesignContextProjection` version, excerpt normalization, or default model requires re-running calibration before release (a Milestone 5 gate); registry entries tied to older versions no longer match and revert to unverified automatically.
+
+**What "verified" means.** The scorecard's "What does verified mean?" text and the documentation must state what the label does and does not claim: that this combination met the gates on a small fixture set written by the project owner (the number of fixtures per class is shown), not that it is accurate in general or independently reviewed. The same person writes the rubric, the fixtures, and the prompt changes, and the held-out fixture protects against agent overfitting, not against owner tuning; the label's wording must not imply otherwise.
 
 **Initial scope.** A problem's rubric is eligible for `verified` status when its fixture set contains at least Strong, Broken, and Unconventional but valid, and the gates are met on the classes present. V1 requires the **complete** set for URL Shortener (all four required classes plus Adversarial, one fixture held out). Real-Time Chat and Distributed Lock Service ship with at least the three-class minimum.
 
@@ -1418,6 +1479,15 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 - Hash tests per §8.3: layout-only changes alter `content_hash` but not `semantic_content_hash` and do not stale an evaluation; canonical serialization and hashing are stable and cover Deep Dive conversations and context snapshots.
 - Tests that edits after submission never mutate prior revisions or evaluations, and that stale-evaluation behavior is correct.
 
+**Design context projection (§8.5)**
+
+- Determinism: repeated runs, and inputs presented in a different insertion order, produce byte-identical canonical JSON.
+- Golden file: the projection of `docs/walkthrough/example.md` matches a checked-in golden file, and CI fails if the golden output changes without a `schema_version` bump.
+- Unknown fields are rejected; `candidate` and `interviewer` roles are preserved on turns and on clarification answers.
+- No rubric content, evaluator notes, reference-solution content, interviewer `rationale`, layout, `icon_key`, viewport, or selection state appears in the projection.
+- Size bounds and deterministic compaction never alter candidate text.
+- Projection versions are recorded on probes and evaluations and are not hash inputs.
+
 **Clarification and problem profiles**
 
 - Clarification-question limits and grounded fact references.
@@ -1428,6 +1498,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 
 - Probes use supplied, eligible concern IDs and current context. Unknown or hallucinated artifact references are rejected. An explored concern is not repeated unless the profile permits it.
 - Tier-1 and tier-2 validation (§10.10): positive and negative unit tests for each rule, including verdict vocabulary, multiple questions, unsupported numeric quantities, expected-consideration overlap, `asserted_absent_roles` against the graph, and `stress_scenario_id` handling. The "hypothetical" label is derived from `stress_scenario_id`, not from question text.
+- The allowed-quantities list is built from the declared facts, the candidate's artifacts, and the selected stress scenario; the quantity rule treats equivalent forms (`500ms`, `0.5 s`) as equal; each tier-2 rejection is counted by rule ID without content.
 - Follow-ups use the candidate's actual response and the latest architecture state. Probe and follow-up budgets hold regardless of model output.
 - Idempotent probe and turn creation with stable per-probe ordering; candidate responses persisted before the next LLM call; provider failure and retry without loss or duplication of candidate messages.
 - Interviewer output cannot mutate the graph or submit an evaluation, and carries no scores or verdicts.
@@ -1435,6 +1506,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 **LLM gateway**
 
 - Contract tests for each capability tier (A, B, C) using canned provider-shaped responses, including blank output, malformed JSON, and the single repair attempt.
+- Pre-parse normalization (§10.1): a fenced payload, a payload with a byte-order mark, prose around exactly one object, two top-level objects, and no object each behave as specified, and normalization never consumes the repair attempt.
 - Import-boundary test: only the transport module imports LiteLLM or a provider SDK.
 - Egress test: a gateway call contacts only the configured provider endpoint, and no LiteLLM telemetry or callbacks are active.
 - Error-sanitization tests using provider errors that echo credentials or prompt content.
@@ -1447,6 +1519,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 **Static findings**
 
 - Each V1 check kind (§10.7.1) is unit-tested with positive and negative examples, including a revision that triggers none.
+- Direction-dependent checks follow the edge direction convention (§8.3): `external_system` as an entry node, a graph with no entry node produces no `graph.orphan_node` finding, and a reversed edge yields the neutral reachability fact and nothing stronger. `requirements.unlinked_api` reads `supports_requirement_ids` only.
 - Findings are facts: `fact_text` never contains verdict vocabulary; a finding carries no status and contributes nothing to any aggregate.
 - Adding a new check kind is additive (configuration plus tests) and does not change the `StaticFinding` schema or version the API contract.
 - Findings are computed from the immutable revision and are deterministic across runs.
@@ -1455,6 +1528,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 **Evaluation**
 
 - Evidence anchoring (§10.10): references resolve, excerpts must appear in the cited field, failing items are removed or repaired, and interviewer-generated text is never accepted as candidate evidence.
+- Excerpt normalization (§10.10): quote, dash, ellipsis-character, Markdown-marker, and case differences match; elided excerpts match in order and fail below the segment minimum; a reference to a short field needs no excerpt; the displayed text always comes from the revision, never from the model.
 - Scorecard fixture tests verify that facts and evidence match the underlying revision.
 - Interrupted-evaluation recovery and retry; `calibration_status` resolution from the registry, including automatic reversion to unverified when versions change.
 
@@ -1466,6 +1540,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 
 - Export/restore, ID remapping, and additive semantics, including Deep Dive data.
 - Pydantic and OpenAPI contract tests.
+- Contract representability: the frozen artifact, graph, projection, snapshot, and judge-output schemas represent `docs/walkthrough/example.md` and `docs/walkthrough/walkthrough.md` without special cases. This test passes before the OpenAPI baseline is frozen (§16, Milestone 0), not only at milestone exit.
 
 ### Frontend
 
@@ -1474,6 +1549,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 - Deep Dive conversation state: draft, saved, submitting, and error indicators, plus retry, skip, revisit, and finish actions.
 - Question-referenced nodes and edges can be highlighted without changing graph data.
 - The candidate cannot accidentally submit through navigation or timer expiration.
+- Entry effort (§6.8): a keyboard-only path can add a node, connect two nodes, edit a label, add an entity, and add an API operation; new elements are valid with only their minimum fields; optional sections are collapsed by default.
 - Stale evaluations remain readable and visibly stale.
 - Settings: per-provider key state, active-model selection, and the unverified-model warning; keys are never rendered after save.
 - The scorecard shows the evaluating provider and model with its verification label.
@@ -1503,7 +1579,7 @@ At least one complete vertical-slice test must cover:
 
 ## 16. Implementation milestones
 
-The project should be delivered in vertical slices. Avoid building all infrastructure first and postponing the actual interview workflow. Dynamic Deep Dives are a V1 product capability, not a post-MVP enhancement. Judge quality is a gate, not late polish: the scorecard may be built over a mocked evaluation, but no real-provider evaluation is presented as authoritative until a calibration report exists for its `(provider, model, prompt, rubric)` combination or the product owner has recorded an explicit ship-unverified decision (§10.11). Calibration work overlaps the vertical slice rather than preceding it.
+The project should be delivered in vertical slices. Avoid building all infrastructure first and postponing the actual interview workflow. Dynamic Deep Dives are a V1 product capability, not a post-MVP enhancement. Judge quality is a gate, not late polish: the scorecard may be built over a mocked evaluation, but no real-provider evaluation is presented as authoritative until a calibration report exists for its `(provider, model, prompt, rubric)` combination or the product owner has recorded an explicit ship-unverified decision (§10.11). Calibration work overlaps the vertical slice rather than preceding it. A mocked gateway serves CI and early development, but it cannot stand in for the real provider on questions about generated language: whether questions are grounded, how often tier 2 rejects a question, and how often evidence is discarded. Those are answered only on the real provider, so a thin real-provider path for URL Shortener exists from Milestone 1.
 
 Foundation work is scoped to what the current slice needs. Contracts not required by the current slice are frozen in a later milestone; the spec's contract requirements (§8.2, §8.3) still apply when each contract is introduced.
 
@@ -1511,13 +1587,15 @@ Foundation work is scoped to what the current slice needs. Contracts not require
 
 One human checkpoint gates widening. It is human work and is never assigned to an implementing agent.
 
-**Checkpoint B — vertical-slice session.** After the mocked vertical slice is complete, one human runs the full loop in the application: catalog → Phase 1 → Phase 2 → architecture canvas → a minimal Deep Dive → submission review and confirmation → evidence-anchored scorecard over an immutable revision. The session explicitly answers, and records findings on:
+**Checkpoint B — vertical-slice session.** After the vertical slice is complete, one human runs the full loop in the application, with clarifications and the Deep Dive on the real provider (the scorecard is still the mocked evaluation until Milestone 2): catalog → Phase 1 → Phase 2 → architecture canvas → a minimal Deep Dive → submission review and confirmation → evidence-anchored scorecard over an immutable revision. The session explicitly answers, and records findings on:
 
 - whether the structured artifact workload is tolerable — time per phase, points of stall, any field the participant wanted to leave blank, and whether they would have abandoned;
 - whether generated Deep Dive questions feel grounded in the submitted design rather than generic;
 - whether the scorecard reads as evidence rather than a verdict.
 
-These questions are deliberately deferred to Checkpoint B rather than tested earlier, because they require a human and a running UI. Checkpoint B gates widening to real providers and multiple problems (§16, Milestone 1).
+These questions are deliberately deferred to Checkpoint B rather than tested earlier, because they require a human and a running UI. Checkpoint B gates widening to multiple problems (§16, Milestone 1). It also records the first tier-2 rejection rate observed on the real provider, so the lint rules are reviewed before they are relied on across three problems (§10.10).
+
+**Early workload probe (Milestone 0, human).** Before frontend investment in the artifact editors, the owner enters `docs/walkthrough/example.md` into the cheapest available form (a spreadsheet, a text template, or the Stitch screens) and records time per phase, fields that felt redundant, and whether the order of entry felt natural. It is neither a gate nor a substitute for Checkpoint B. Its purpose is to set the entry-effort defaults in §6.8 before they are built. Findings go in `docs/walkthrough/workload-probe.md`. This is human work and is never assigned to an implementing agent.
 
 **Walkthrough material.** The material under `docs/walkthrough/` (`example.md`, `walkthrough.md`) supports two Milestone 0 concerns — the contract-representability check (frozen narrow contracts can represent `example.md`) and the tier-1/tier-2 "read as written" checks, which become continuous unit tests rather than a one-time gate. It is not a checkpoint, is not subject to the held-out rule, and may live in the repository. It is a useful starting draft for the URL Shortener calibration fixtures (§10.11) but must be human-reviewed and expanded before being used as fixtures.
 
@@ -1526,28 +1604,30 @@ These questions are deliberately deferred to Checkpoint B rather than tested ear
 - Repository structure and development commands; frontend/backend scaffolding.
 - Docker Compose and persistent mounts (data and secrets); SQLite migrations and health endpoint.
 - Stitch design tokens (light and dark), theme switcher, and shared component foundation.
-- **Freeze the narrow contracts the vertical slice needs:** artifact schemas, `GraphDocument` / `GraphLayout` / `GraphContextProjection` (§8.3), the revision snapshot payload schema, judge input/output schemas, and probe/turn schemas. Frozen OpenAPI workflow and CI baseline for these. Contracts not needed by the slice (export format, full catalog, settings) are frozen in later milestones.
-- LLM gateway skeleton: named operation interfaces, the `ModelTransport` interface, the provider registry with DeepSeek enabled, capability tiers, and the LiteLLM transport pinned per §10.1 (ADR 0005), including the import-boundary, egress, and error-sanitization tests.
-- Per-provider key store backend (§11) with the canary-key test, and a CLI smoke call to DeepSeek using a stored key.
-- Root `AGENTS.md`, `docs/` layout, ADR structure, and module boundaries including `deep_dives`, `llm_gateway`, and `calibration`.
-- **Parallel human task:** author the URL Shortener calibration fixture set in human-readable form (§10.11). Walkthrough material under `docs/walkthrough/` is authored or reviewed here and is used for the contract-representability check at exit (§16.1).
+- **Freeze the narrow contracts the vertical slice needs, as one contract package** (one issue, one owner, one review, §17.2): artifact schemas (including `supports_requirement_ids`), `GraphDocument` / `GraphLayout` / `GraphContextProjection` (§8.3), `DesignContextProjection` with its golden file (§8.5), the evidence excerpt normalization (§10.10), the revision snapshot payload schema, judge input/output schemas, and probe/turn schemas. The contract-representability test (§15) passes before the OpenAPI baseline and CI workflow are frozen. Contracts not needed by the slice (export format, full catalog, settings) are frozen in later milestones.
+- LLM gateway skeleton: named operation interfaces, the `ModelTransport` interface, the provider registry with DeepSeek enabled, capability tiers, pre-parse normalization (§10.1), and the LiteLLM transport pinned per §10.1 (ADR 0005), including the import-boundary, egress, and error-sanitization tests.
+- Per-provider key store backend (§11) with the canary-key test, a key-store CLI and a settings CLI (provider, model) that the running application uses until the Settings screen exists in Milestone 4, and a CLI smoke call to DeepSeek using a stored key.
+- Root `AGENTS.md`, `docs/` layout, ADR structure, and module boundaries including `deep_dives`, `llm_gateway`, and `calibration`; the spec slice map (§17.6) in use on every issue; and a `make hooks` target that installs `.githooks/` and configures the repository owner identity the hooks check.
+- **Parallel human tasks:** run the early workload probe (§16.1), and author the URL Shortener calibration fixture set in human-readable form (§10.11). Walkthrough material under `docs/walkthrough/` is authored or reviewed here and is used for the contract-representability check at exit (§16.1).
 
-**Exit condition:** A local user can start the single-container application, open the themed shell, and persist a basic record across restarts; a CLI smoke call reaches DeepSeek using a key from the key store; the narrow contracts are frozen and **each can represent the walkthrough material in `docs/walkthrough/`** (§16.1); the tier-1/tier-2 "read as written" checks over that material pass and are wired into the test suite; and the fixture set is under authoring.
+**Exit condition:** A local user can start the single-container application, open the themed shell, and persist a basic record across restarts; a CLI smoke call reaches DeepSeek using a key from the key store; the narrow contracts are frozen and **each can represent the walkthrough material in `docs/walkthrough/`** (§16.1), whose `DesignContextProjection` matches its checked-in golden file; the tier-1/tier-2 "read as written" checks over that material pass and are wired into the test suite; and the fixture set is under authoring.
 
-### Milestone 1 — URL Shortener vertical slice (mocked LLM)
+### Milestone 1 — URL Shortener vertical slice (real-provider Deep Dive, mocked evaluation)
 
-URL Shortener only. All LLM operations run against a mocked gateway; no real provider calls in this milestone.
+URL Shortener only. Automated tests and CI run against a mocked gateway. The running application uses the real provider for clarification and Deep Dives, with the key stored through the key-store CLI and the provider and model set through the settings CLI (there is no Settings screen until Milestone 4). Evaluation is mocked in this milestone and becomes real in Milestone 2.
 
 - Problem catalog and session creation.
 - Phase 1 requirements and clarifications, with tier-1 and tier-2 checks on clarification answers.
 - Phase 2 entities and APIs.
 - Phase 3 React Flow architecture canvas and deterministic structural gate: role-first palette, custom components, reusable Selection Inspector, edge rendering, and the compact legend (§4, §8.3).
-- **Deliberately minimal Deep Dive** on this one problem with the Standard profile only: context builder consuming the shared `GraphContextProjection`; dynamic probe selection from a small set of URL Shortener concerns; candidate response persisted before the next turn; adaptive follow-up and close-probe operation; bounded budgets; idempotent endpoints; probe context snapshots; tier-1 and tier-2 validation; integrated workbench panel with contextual highlighting, retry, skip, revisit, and finish. Mocked gateway.
+- **Deliberately minimal Deep Dive** on this one problem with the Standard profile only: context builder consuming the shared `GraphContextProjection`; dynamic probe selection from a small set of URL Shortener concerns; candidate response persisted before the next turn; adaptive follow-up and close-probe operation; bounded budgets; idempotent endpoints; probe context snapshots; tier-1 and tier-2 validation; integrated workbench panel with contextual highlighting, retry, skip, revisit, and finish. The mocked gateway serves tests and CI; the running application uses the real provider.
 - Submission review and explicit confirmation; immutable revision with both hashes.
 - Scorecard UI over a **mocked evaluation**, including the evaluator and verification label and the stale variant. No aggregate score (§4).
+- Entry-effort defaults per §6.8, informed by the early workload probe.
+- Counters for tier-2 rejections by rule ID and for pre-parse normalization use (§10.1, §10.10), and a first small interviewer conformance run on the real provider (§10.11).
 - **Checkpoint B** (§16.1) at exit.
 
-**Exit condition:** A candidate can complete the full workflow on URL Shortener with mocked AI, submit deliberately, and receive an evidence-anchored scorecard over an immutable revision; **one human has completed Checkpoint B and its findings are recorded.**
+**Exit condition:** A candidate can complete the full workflow on URL Shortener (clarifications and Deep Dive on the real provider, scorecard on the mocked evaluation), submit deliberately, and receive an evidence-anchored scorecard over an immutable revision; **one human has completed Checkpoint B and its findings are recorded, including the first tier-2 rejection rate on the real provider.**
 
 ### Milestone 2 — Judge calibration spike (real provider; overlaps Milestone 1)
 
@@ -1558,16 +1638,18 @@ May begin as soon as the narrow contracts are frozen and the URL Shortener fixtu
 - Headless `evaluate_revision` with schema validation, one constrained repair, and evidence anchoring (§10.10).
 - Calibration runner, report format, and verified-model registry.
 - ADR 0006: one judge call versus one call per dimension, decided from measured agreement and stability.
+- Wire the real `evaluate_revision` into the scorecard flow for URL Shortener, labeled from the verified-model registry, replacing the mocked evaluation in the running application (the mock remains for CI).
+- Report the anchoring discard and normalization-rescue rates (§10.10) in the calibration report.
 
-**Exit condition:** A calibration report for the default model on the URL Shortener fixtures meets the gates in §10.11, **or** the product owner records an explicit decision, with reasons, to proceed with that model labeled `unverified`. The expected initial outcome is `unverified`; the decision is recorded either way, and the scorecard's verification label reflects it.
+**Exit condition:** A calibration report for the default model on the URL Shortener fixtures meets the gates in §10.11, **or** the product owner records an explicit decision, with reasons, to proceed with that model labeled `unverified`. The expected initial outcome is `unverified`; the decision is recorded either way, and the scorecard's verification label reflects it. The running application evaluates a URL Shortener session on the real provider end to end and shows the resulting label.
 
 ### Milestone 3 — Widen Deep Dives and the problem catalog
 
 - Versioned problem knowledge profiles for Real-Time Chat and Distributed Lock Service, including stress scenarios and profile validation (§9, §14, §14.3).
 - `InterviewerProfile` abstraction with Standard as the only enabled V1 profile.
-- Real-provider Deep Dives across the §14.1 concern coverage for all three problems; tier-1 and tier-2 validation (§10.10); bounded budgets and the deterministic state machine; failure recovery and idempotent request handling.
+- Extend the real-provider Deep Dives (running on URL Shortener since Milestone 1) across the §14.1 concern coverage for all three problems; tier-1 and tier-2 validation (§10.10); bounded budgets and the deterministic state machine; failure recovery and idempotent request handling.
 - Evaluation integration over candidate-authored Deep Dive responses and architecture evolution, with interviewer messages excluded as candidate evidence.
-- Interviewer conformance suite (scripted candidate answers) and its first report (§10.11).
+- The full interviewer conformance suite (scripted candidate answers) and its first full report (§10.11), extending the small URL Shortener run from Milestone 1.
 
 **Exit condition:** A candidate can complete a problem-specific, architecture-aware Deep Dive on the real provider across all three problems; questions reflect their actual design; follow-ups react to their answers; architecture changes persist; and the complete interaction is evaluated from an immutable revision.
 
@@ -1576,7 +1658,7 @@ May begin as soon as the narrow contracts are frozen and the URL Shortener fixtu
 - Timed and untimed sessions and resume behavior.
 - Attempt history and filtering.
 - Versioned export and additive restore, including Deep Dive transcripts and context snapshots.
-- Settings screen: multi-provider keys, active model, evaluation-model override, Custom entry, base URL, and verification labels (§11).
+- Settings screen: multi-provider keys, active model, evaluation-model override, Custom entry, base URL, and verification labels (§11). It replaces the key-store and settings CLI as the primary path; the CLI remains.
 - Finalize all three problem profiles and reference solutions, and the minimum calibration fixture sets for Real-Time Chat and Distributed Lock Service (§10.11).
 - Accessibility refinements for the desktop workbench in both themes.
 
@@ -1628,10 +1710,12 @@ Start with this small team. Add specialists only when there is a sustained, inde
 - Paperclip subtasks get their own isolated workspace, branched from the project's base. They do not inherit the parent's unmerged changes. A task that depends on another task's output (for example, frontend work that depends on a frozen contract) must not start until that output has been reviewed and merged into the base branch.
 - Paperclip does not push workspaces to a remote, so publishing branches to GitHub is a human step.
 - An @-mention does not wake an agent. Assign the issue, or comment on an issue that is assigned to the agent.
+- **Contract package.** The Milestone 0 narrow contracts (artifact schemas, `GraphDocument` / `GraphLayout` / `GraphContextProjection`, `DesignContextProjection`, snapshot payload, judge input/output, probe/turn schemas, excerpt normalization) are one cohesive issue with one owner and one review. It is merged before any frontend or backend work that depends on it is parallelized. Splitting it across agents multiplies the review load on the board and invites the shapes to drift.
+- **Review capacity.** The board is the review bottleneck, because subtasks do not inherit unmerged sibling work. The Technical Lead opens issues only as fast as they can be reviewed: at most three issues awaiting board review at a time (an initial default, adjusted on measured turnaround), with closely related changes batched into one issue and one review.
 
 ### 17.3 Delegation pattern
 
-**The first delegated implementation task is the Milestone 1 vertical slice**, not the full foundation and not the calibration harness. Foundation work is scoped to what the slice needs; later milestones widen. The technical lead freezes the narrow contracts listed in Milestone 0 before delegating frontend and backend implementation in parallel.
+**The first delegated implementation task is the Milestone 1 vertical slice**, not the full foundation and not the calibration harness. Foundation work is scoped to what the slice needs; later milestones widen. The technical lead freezes the narrow contracts listed in Milestone 0 before delegating frontend and backend implementation in parallel. The contract package (§17.2) is that prerequisite and is delegated first, as one issue.
 
 A useful task hierarchy is:
 
@@ -1639,7 +1723,7 @@ A useful task hierarchy is:
 
 For the adaptive Deep Dive milestone, the orchestrator should create at least these tasks:
 
-1. **Shared domain contracts and ADRs** — freeze the narrow contracts in Milestone 0 and the remainder of §8.3, the Deep Dive state machine (§5.6), Pydantic schemas, idempotency, budgets, the artifact-reference model, and profile pinning before parallel implementation.
+1. **Shared domain contracts and ADRs** — freeze the narrow contracts in Milestone 0 (including `DesignContextProjection`, §8.5) and the remainder of §8.3, the Deep Dive state machine (§5.6), Pydantic schemas, idempotency, budgets, the artifact-reference model, and profile pinning before parallel implementation.
 2. **Problem knowledge profiles** — define versioned concern profiles and fixtures for all three problems; do not create a static bank of complete questions.
 3. **Backend context builder and probe orchestration** — serialize current artifacts/graph, select eligible concerns, call the gateway, validate output, and persist probes/context snapshots.
 4. **Backend conversation and recovery** — persist candidate turns before LLM calls, generate follow-ups, enforce budgets/transitions, and handle retry/recovery.
@@ -1657,14 +1741,14 @@ For the judge calibration milestone (Milestone 2), the orchestrator should creat
 The repository root should contain a concise `AGENTS.md` describing:
 
 - Groundwork's purpose and current milestone.
-- The canonical product specification path (`docs/spec/spec.md`), and that only the human owner changes it.
+- The canonical product specification path (`docs/spec/spec.md`), that only the human owner changes it, and that agents read the sections their issue lists (§17.6), not the whole file.
 - The design-system source path, selected Node-Graph G logo direction, and light and dark theme requirements (§6.2).
-- The canonical `GraphDocument`/`GraphLayout` and `GraphContextProjection` contracts, React Flow adapter rule, and separate node/edge semantic fields.
+- The canonical `GraphDocument`/`GraphLayout`, `GraphContextProjection`, and `DesignContextProjection` contracts, React Flow adapter rule, and separate node/edge semantic fields.
 - Architecture/module boundaries, including the bounded `deep_dives` orchestrator.
 - The difference between Paperclip's development-time agent orchestration and Groundwork's runtime interviewer workflow.
 - API contract rules.
 - Development, test, lint, and type-check commands.
-- Git/worktree and branch expectations.
+- Git/worktree and branch expectations, including commit attribution, the commit-message format, and the git hooks (`make hooks`).
 - Security requirements, especially BYOK key handling and untrusted candidate content. Include the LiteLLM supply-chain rules (§10.1).
 - LLM gateway operations and the interviewer/judge separation. Include the validation tiers (§10.10) and the rule that held-out calibration fixtures are never read by implementing agents.
 - Definition of done for implementation tasks.
@@ -1721,6 +1805,30 @@ In Paperclip these gates map to board approval of the Technical Lead's strategic
 
 Paperclip should provide coordination and auditability, not remove human control over consequential engineering decisions.
 
+### 17.6 Spec slices for implementing agents
+
+The specification is one file so that each rule has one home (§0). It is also large, and an agent that loads all of it before every task spends attention on rules unrelated to its issue, and is more likely to over-abstract early or lose a rule that does matter. Agents therefore read a **slice**, not the whole file.
+
+- Every issue carries a `Spec sections:` line naming the sections it needs, chosen by the Technical Lead from the map below. The agent reads §0, those sections, the Hard rules in `AGENTS.md` (which carry the cross-cutting invariants every slice must respect), and, for UI work, `docs/design/design-system.md` and the matching Stitch screens.
+- An agent that needs a rule outside its slice follows the pointer in §0 or in the section it is reading, reads only that section, and notes it on the issue. If the slice looks wrong, it says so on the issue instead of reading the whole spec.
+- Slices are references to section numbers, not copies. Extracts of the spec are not pasted or maintained elsewhere, because a copy drifts. As modules land, the per-module documents listed in §17.4 (`docs/graph-schema.md`, `docs/llm-gateway.md`, and so on) are written from the spec and become the agents' primary reference for that module, each linking back to its spec section.
+- Slices follow the vertical order of delivery: a slice pulls in every layer it touches for one capability, rather than one layer across all features.
+- The map is part of the specification. A revision that moves or adds a section updates the map in the same revision.
+
+| Slice | Milestone | Sections (besides §0) |
+|---|---|---|
+| Contract package | 0 | §8 (all), §9, §10.10 (anchoring, normalization), §15 (graph, hash, projection, contracts) |
+| Gateway and key store | 0–1 | §7, §10.1, §10.9, §11, §13, §15 (gateway, credentials) |
+| Catalog, sessions, artifacts, graph persistence | 1 | §4 (Phases 1–3 artifacts and gates), §5.1–5.4, §8.3, §8.5, §9 (problem, session), §14 |
+| Phase 1 clarification | 1 | §4 (Phase 1), §10.2, §10.10 (tiers 1–2), §14 |
+| Workbench and canvas UI | 1 | §4 (canvas, legend), §5.1–5.2, §6 (all), §8.3 (adapter) |
+| Deep Dive orchestration | 1 | §4 (Adaptive Deep Dives), §5.6–5.7, §8.1, §9 (probe, turn), §10.3–10.5, §10.9–10.10, §14 |
+| Revisions and evaluation | 1–2 | §4 (Phase 4), §5.4, §8.3 (hashing), §8.5, §9 (revision, evaluation), §10.6–10.8, §10.10 |
+| Calibration | 2 | §10.11, §14.3, §15 (calibration) |
+| Product completeness | 4 | §5.3, §5.5, §6.4, §11 (Settings), §12 |
+
+Held-out calibration fixtures are never part of any slice (§10.11).
+
 ## 18. Definition of done
 
 Groundwork V1 is ready for a portfolio release when all of the following are true:
@@ -1735,7 +1843,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 8. The interviewer does not grade or automatically modify candidate work. Deterministic backend code controls state transitions, and model output passes the validation tiers in §10.10, with semantic properties measured rather than claimed.
 9. The workbench follows the supplied Stitch design direction with cohesive light and dark themes and a working theme switcher, the selected Node-Graph G mark, and the canonical Groundwork wordmark, on desktop only.
 10. The architecture canvas and graph model satisfy §4 and §8.3: React Flow is used only through the explicit adapter; node and edge fields are independent; the Selection Inspector is reusable; edge-pattern encodings are accessible; and non-canonical architectures are accepted.
-11. The Deep Dive context builder and the evaluation judge consume the same versioned `GraphContextProjection` (§8.3).
+11. The Deep Dive context builder and the evaluation judge consume the same versioned `DesignContextProjection` (§8.5), which embeds the `GraphContextProjection` (§8.3), and the projection's golden-file tests pass.
 12. Immutable revisions store both hashes, and layout-only changes do not stale an evaluation (§8.3).
 13. Deterministic gates validate completeness and graph structure without enforcing a canonical architecture.
 14. Candidate Deep Dive responses, generated probes, context snapshots, and architecture changes are durably saved and included in the submitted revision.
@@ -1748,7 +1856,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 21. Calibration (§10.11): the full URL Shortener fixture set exists with a held-out fixture; a calibration report for the default model meets the gates (or the owner has recorded an explicit decision to ship it as unverified); the minimum sets exist for the other two problems; and the scorecard shows the evaluator and its verified/unverified label.
 22. Automated tests cover the areas listed in §15.
 23. Documentation explains local deployment, which host receives LLM requests and what is sent, key-store limitations, how to add a provider, backup and restore, interviewer behavior, the graph contract, how calibration works and how to run it, and the single-user security model.
-24. Checkpoint B (§16.1) is complete and its recorded findings are on file, including whether the structured artifact workload proved tolerable for a human, whether Deep Dive questions felt grounded in the submitted design, and whether the scorecard read as evidence rather than a verdict. The frozen narrow contracts are able to represent the walkthrough material in `docs/walkthrough/`, and the tier-1/tier-2 checks over that material pass in the test suite.
+24. The early workload probe and Checkpoint B (§16.1) are complete and their recorded findings are on file, including the first tier-2 rejection rate observed on the real provider and whether the structured artifact workload proved tolerable for a human, whether Deep Dive questions felt grounded in the submitted design, and whether the scorecard read as evidence rather than a verdict. The frozen narrow contracts are able to represent the walkthrough material in `docs/walkthrough/`, and the tier-1/tier-2 checks over that material pass in the test suite.
 
 ---
 
@@ -1768,11 +1876,12 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 
 ## Revision history
 
-- **v3.3 — December 5, 2026:** Dark theme added to V1 scope (§6.2 Themes, tests, milestones, definition of done), with a header theme switcher that follows the OS on first load; stale statements about missing Settings and Deep Dive screens removed now that the v4 bundle includes them; Stitch references updated to v4.
-- **v3.4 — December 5, 2026:** Milestones restructured so a runnable mocked vertical slice lands as early as possible and a human session gates widening. Fixture authoring starts in Milestone 0, is authored human-readable first, and is converted mechanically after the snapshot schema freezes. Calibration overlaps the vertical slice, and `unverified` is the expected initial state. Added §16.1 human acceptance checkpoints (paper walkthrough before UI investment; vertical-slice session at Milestone 1 exit). Added §14.3 problem-authoring guidance. The vertical slice includes a deliberately minimal Deep Dive on one problem with a mocked gateway. Aggregate numeric score removed from V1 display. Unchanged: the graph contract and dual hashing (§8.3), validation tiers and evidence anchoring (§10.10), the calibration gate and its metrics (§10.11), the key store (§11), the Deep Dive state machine (§5.6), the theme requirements (§6.2), and the privacy rules (§13).
-- **v3.5 — December 5, 2026:** Checkpoint A (§16.1) may run in autonomous mode when no human is available during implementation. Autonomous mode audits specification completeness and internal consistency of the walkthrough material; it explicitly does not measure human workload, question groundedness, or scorecard legibility, and those questions are deferred to the human Checkpoint B as recorded deferred items. Blocking defects gate Milestone 1 in either mode; non-blocking findings and deferred questions do not. Unchanged: vertical-slice sequencing, the calibration gate, and all other v3.4 decisions.
-- **v3.6 — December 5, 2026:** Removed Checkpoint A as a named checkpoint. Its two autonomous-mode functions are absorbed: contract representability becomes a Milestone 0 exit condition, and the tier-1/tier-2 "read as written" checks become continuous unit tests. The human-workload question, which autonomous mode could not measure, is formally deferred to Checkpoint B, which now explicitly must answer it alongside Deep Dive groundedness and scorecard legibility. Walkthrough material moves from `docs/checkpoint-a/` to `docs/walkthrough/` and remains a calibration-fixture seed. §16.1 renamed to a single human checkpoint. Unchanged: vertical-slice sequencing, the calibration gate, the graph contract and dual hashing, the validation tiers, the key store, and all v3.4/v3.5 decisions other than the Checkpoint A removal.
+- **v3.8 — December 5, 2026:** Added the `DesignContextProjection` (§8.5): one deterministic, versioned, typed model input covering all artifacts and the graph, consumed by both interviewer and judge, with golden-file tests; projection versions and a fingerprint are recorded on probes and evaluations but are not hash inputs. Defined the edge direction convention (§8.3), made `graph.orphan_node` use entry nodes (`client`, `external_system`) and skip when none exist, and tied `requirements.unlinked_api` to a named optional `supports_requirement_ids` field (§4, §10.7.1). Made evidence anchoring robust: versioned excerpt normalization, elision, optional excerpts for short fields, display from the revision, candidate-role rule (§10.10). Added gateway pre-parse normalization for fenced or wrapped JSON that does not consume the repair attempt (§10.1). Tier-2: allowed-quantities list in the prompt, per-rule configuration, rejection counters, and owner review of the first measured rate (§10.3, §10.10). Added entry-effort requirements (§6.8) and an early human workload probe. Resequenced milestones: a thin real-provider path for URL Shortener Deep Dives from Milestone 1 (key and provider set by CLI), real evaluation wired into the app in Milestone 2, Checkpoint B on the real provider, and a first small conformance run at Milestone 1 exit. Contracts are delivered as one contract package, with a review-capacity limit (§17.2). Added spec slices so agents read only the sections their issue lists (§17.6). Clarified what the `verified` label claims (§10.11). Added `make hooks` and the commit-attribution section requirements (§16, §17.4). Revision history reordered newest first. Unchanged: the validation tiers' structure, the calibration gates, dual hashing, the key store, the Deep Dive state machine, and the privacy rules.
 - **v3.7 — December 5, 2026:** Added static findings (§10.7.1) — deterministic facts about the immutable revision, supplied to the judge and displayed separately from criteria, never carrying a status and never gating. The `StaticFinding` container is generic and versioned; the check-kind set is versioned application configuration, so new kinds are additive and do not version the contract. V1 ships four check kinds (`graph.orphan_node`, `requirements.unlinked_api`, `requirements.nfr_without_numeric_target`, `deep_dives.unanswered_probe`). Tier-2 false positives are now measured alongside false negatives (§10.10, §10.11) because a rejected question is a visible failure to the candidate. Deferred items and permanent non-goals recorded outside the spec in `docs/deferred-static-analysis.md`. Unchanged: vertical-slice sequencing, the calibration gate and its metrics, the graph contract and dual hashing, the key store, and all v3.4–v3.6 decisions.
+- **v3.6 — December 5, 2026:** Removed Checkpoint A as a named checkpoint. Its two autonomous-mode functions are absorbed: contract representability becomes a Milestone 0 exit condition, and the tier-1/tier-2 "read as written" checks become continuous unit tests. The human-workload question, which autonomous mode could not measure, is formally deferred to Checkpoint B, which now explicitly must answer it alongside Deep Dive groundedness and scorecard legibility. Walkthrough material moves from `docs/checkpoint-a/` to `docs/walkthrough/` and remains a calibration-fixture seed. §16.1 renamed to a single human checkpoint. Unchanged: vertical-slice sequencing, the calibration gate, the graph contract and dual hashing, the validation tiers, the key store, and all v3.4/v3.5 decisions other than the Checkpoint A removal.
+- **v3.5 — December 5, 2026:** Checkpoint A (§16.1) may run in autonomous mode when no human is available during implementation. Autonomous mode audits specification completeness and internal consistency of the walkthrough material; it explicitly does not measure human workload, question groundedness, or scorecard legibility, and those questions are deferred to the human Checkpoint B as recorded deferred items. Blocking defects gate Milestone 1 in either mode; non-blocking findings and deferred questions do not. Unchanged: vertical-slice sequencing, the calibration gate, and all other v3.4 decisions.
+- **v3.4 — December 5, 2026:** Milestones restructured so a runnable mocked vertical slice lands as early as possible and a human session gates widening. Fixture authoring starts in Milestone 0, is authored human-readable first, and is converted mechanically after the snapshot schema freezes. Calibration overlaps the vertical slice, and `unverified` is the expected initial state. Added §16.1 human acceptance checkpoints (paper walkthrough before UI investment; vertical-slice session at Milestone 1 exit). Added §14.3 problem-authoring guidance. The vertical slice includes a deliberately minimal Deep Dive on one problem with a mocked gateway. Aggregate numeric score removed from V1 display. Unchanged: the graph contract and dual hashing (§8.3), validation tiers and evidence anchoring (§10.10), the calibration gate and its metrics (§10.11), the key store (§11), the Deep Dive state machine (§5.6), the theme requirements (§6.2), and the privacy rules (§13).
+- **v3.3 — December 5, 2026:** Dark theme added to V1 scope (§6.2 Themes, tests, milestones, definition of done), with a header theme switcher that follows the OS on first load; stale statements about missing Settings and Deep Dive screens removed now that the v4 bundle includes them; Stitch references updated to v4.
 - **v3.2 — December 5, 2026:** Body font updated to Commissioner to match the v4 design bundle; Paperclip section aligned with Paperclip's current model (CEO as the Technical Lead, board approvals, budgets, subtask workspace rules, `CLAUDE.md` import, `@`-mention behavior); documentation layout now uses `docs/spec/spec.md` and `docs/design/`; held-out calibration fixtures must be kept outside the repository and agent workspaces; Paperclip references updated to docs.paperclip.ing.
 - **v3.1 — December 4, 2026:**
   - Scope: desktop-only; mobile and narrow-viewport layouts removed.

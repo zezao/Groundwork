@@ -4,11 +4,11 @@ Practice system design interviews against an interviewer that reads your actual 
 
 Groundwork is a local-first, bring-your-own-key web app. You work through a problem in four phases (scoping, entities and API, high-level design, evaluation). Along the way an adaptive interviewer asks follow-up questions grounded in the architecture you drew, and at the end you get a scorecard where every judgment links back to evidence in your own work.
 
-> **Status: pre-alpha.** The specification (v3.7) and design are complete; implementation is starting. There is nothing to run yet.
+> **Status: pre-alpha.** The specification (v3.8) and design are complete; implementation is starting. There is nothing to run yet.
 
 ## Portfolio scope
 
-The portfolio deliverable is **Milestones 0–2** of the specification: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — with the LLM mocked first and a real calibration run after. The remaining milestones (the full three-problem catalog, export/restore, settings, hardening) are V1 roadmap, not acceptance criteria for the portfolio demo.
+The portfolio deliverable is **Milestones 0–2** of the specification: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — running on a real provider (the key is stored and the model is chosen through a small CLI; there is no Settings screen until Milestone 4), with the evaluation either calibrated or explicitly labeled `unverified`. Automated tests use a mocked LLM. The remaining milestones (the full three-problem catalog, export/restore, settings, hardening) are V1 roadmap, not acceptance criteria for the portfolio demo.
 
 ## How it works
 
@@ -27,7 +27,7 @@ Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://g
 
 | Path | What it is |
 |---|---|
-| `docs/spec/spec.md` | The product and engineering specification (v3.7) |
+| `docs/spec/spec.md` | The product and engineering specification (v3.8) |
 | `docs/design/` | Design system and Stitch reference screens (light and dark) |
 | `docs/walkthrough/` | Walkthrough material for Milestone 0 contract checks; seed for the URL Shortener calibration fixtures |
 | `docs/deferred-static-analysis.md` | Static analysis deferred from V1, with permanent non-goals |

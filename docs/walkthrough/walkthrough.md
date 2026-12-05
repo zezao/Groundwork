@@ -2,7 +2,7 @@
 
 > Walkthrough material for `docs/walkthrough/`. Not a calibration fixture.
 > Read in order. Every evidence excerpt below must appear **verbatim** in
-> `example.md`; one that does not is a defect in this document, not in the example.
+> `example.md` (Deep Dive evidence: in the candidate answer printed below); one that does not is a defect in this document, not in the example.
 
 ## How to read this
 
@@ -47,7 +47,7 @@ outside declared facts.
 
 ## Scorecard
 
-Criteria, statuses, evidence only. No aggregate number (§4).
+Criteria, statuses, evidence, and static findings. No aggregate number (§4).
 
 ### Scoping & NFRs
 
@@ -70,8 +70,19 @@ Criteria, statuses, evidence only. No aggregate number (§4).
 | Criterion | Status | Evidence (verbatim) | Gaps → improvement |
 |---|---|---|---|
 | `arch.requirement_support` | PASS | edge `e_redirect` "Redirect" synchronous; edge `e_cache` "Lookup code" | Redirect path is explicit and cache-first. |
-| `arch.bottleneck_scaling` | PARTIAL | node `redirect_cache` "Redis"; no CDN node in the graph | Cache-first but no read-concentration handling → describe per-key protection or request collapsing. |
+| `arch.bottleneck_scaling` | PARTIAL | node `redirect_cache` technology: "Redis" | Cache-first, but the graph shows no CDN and no per-key protection or request collapsing for a hot code → describe how a single hot code is protected. |
 | `arch.deep_dive_reasoning` | PARTIAL | candidate answer: "Postgres can serve 5k reads/s with a primary key index, so it should hold, and we'd re-warm the cache on the first miss." | Identifies the fallback but not the thundering herd, and asserts headroom without a coalescing mechanism → say how concurrent misses for one code are collapsed. |
+
+### Static findings (§10.7.1)
+
+Computed by code before the judge runs; facts, not criteria, with no status. Assume the candidate submitted with Probe 2 unanswered.
+
+| Kind | `fact_text` | Artifact refs |
+|---|---|---|
+| `requirements.unlinked_api` | FR2 is not listed as supported by any API operation. | FR2 |
+| `deep_dives.unanswered_probe` | Probe 2 has no candidate response in this revision. | probe 2 |
+
+No `graph.orphan_node` finding: all six nodes are reachable from `browser` along directed edges, and every edge direction follows the convention in §8.3. No `requirements.nfr_without_numeric_target` finding: NFR1, NFR2, and NFR3 each contain a numeric target.
 
 Evaluator: `deepseek / <model>` — `UNVERIFIED` (no calibration report for this
 combination, §10.11).
@@ -83,7 +94,7 @@ deferred items go to Checkpoint B.
 
 **Anchoring (must be 100%)**
 - [ ] For every row of the scorecard, the quoted excerpt appears **verbatim** in
-      `example.md` after whitespace normalization.
+      `example.md` (for the Deep Dive row, in the candidate answer printed above) after excerpt normalization (§10.10).
 - [ ] For every probe, each referenced artifact ID (`redirect_cache`, `link_store`,
       etc.) exists in `example.md`.
 - [ ] The `HYPOTHETICAL` probe's `stress_scenario_id` references a scenario declared
@@ -101,6 +112,8 @@ deferred items go to Checkpoint B.
 - [ ] The artifact shapes in `example.md` are representable by the frozen narrow
       contracts (artifact schemas, `GraphDocument`, revision snapshot payload).
 - [ ] The scorecard's shape is representable by the frozen judge output schema.
+- [ ] The `DesignContextProjection` of `example.md` (§8.5) matches its checked-in golden file, and every edge in `example.md` follows the direction convention in §8.3.
+- [ ] The static findings listed above are exactly those the deterministic checks produce over `example.md`, and no `fact_text` contains verdict vocabulary.
 - [ ] Every field the agent had to invent a convention for while filling the artifact
       sheets is recorded as a **specification gap** — either a defect to fix before
       Milestone 1, or a clarification to add to the problem-authoring guide.

@@ -8,8 +8,8 @@ The spec (§10.7.1) defines `static_findings` as a generic container for determi
 
 ## In V1 (for reference)
 
-- `graph.orphan_node`
-- `requirements.unlinked_api` (P0 functional requirements only)
+- `graph.orphan_node` (entry nodes are `client` and `external_system`; the check does not run when the graph has neither)
+- `requirements.unlinked_api` (P0 functional requirements only; reads `supports_requirement_ids`, so it reports a missing recorded link, not missing coverage)
 - `requirements.nfr_without_numeric_target`
 - `deep_dives.unanswered_probe`
 
@@ -21,6 +21,7 @@ Findings are displayed separately from criteria, passed to the judge, never gate
 
 Candidates, not exhaustive:
 
+- `graph.no_entry_node` — the graph has no `client` or `external_system` node, so `graph.orphan_node` could not run.
 - `entity.without_primary_key` — an entity declaring no primary identifier.
 - `requirements.nfr_without_scope` — an NFR with a numeric target but no declared scope (endpoint, region, window).
 - `api.operation_without_error_semantics` — an operation declaring no error behavior.
