@@ -11,6 +11,8 @@
 
 # Held-out calibration fixtures must never be committed (spec 10.11)
 **/heldout/
+# Generated snapshot JSON is a local conversion output, not source
+calibration/generated/
 
 # Dependencies and build output
 node_modules/

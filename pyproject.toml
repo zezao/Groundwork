@@ -16,6 +16,9 @@ dependencies = [
     "litellm==1.108.9",
 ]
 
+[project.scripts]
+calibration = "groundwork.calibration.cli:main"
+
 [dependency-groups]
 dev = [
     "httpx>=0.27.2",
