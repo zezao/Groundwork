@@ -304,6 +304,69 @@ instructions. An unconfigured provider is a `409` `deep_dive.not_configured`;
 a pinned profile-version mismatch is a `409`
 `deep_dive.profile_version_mismatch`.
 
+### Submission, revisions, and the mocked scorecard
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/sessions/{session_id}/submission` | Review the current draft; never writes. |
+| `POST` | `/api/sessions/{session_id}/revisions` | Require explicit confirmation, then snapshot and evaluate. |
+| `GET` | `/api/sessions/{session_id}/revisions` | List immutable revisions with evaluation status and staleness. |
+| `GET` | `/api/sessions/{session_id}/revisions/{revision_id}` | One immutable revision and its snapshot. |
+| `POST` | `/api/sessions/{session_id}/revisions/{revision_id}/evaluate` | Re-evaluate an existing immutable revision. |
+| `GET` | `/api/sessions/{session_id}/revisions/{revision_id}/scorecard` | A revision's scorecard. |
+| `GET` | `/api/sessions/{session_id}/scorecard` | The latest scorecard. |
+
+`GET .../submission` summarizes the draft as artifact sections (requirements,
+NFRs, assumptions, estimates, entities, API operations, architecture) plus Deep
+Dive coverage, flags missing or partial areas, and discloses whether confirming
+sends an external request. It creates no revision. Deep Dive completion is not a
+gate; the candidate may submit with any coverage.
+
+`POST .../revisions` takes `{confirmed: boolean, expected_revision?: integer}` and
+an optional `Idempotency-Key`. Without `confirmed: true` it is a `409`
+`submission.confirmation_required` and nothing is written. On confirmation it
+snapshots the whole current draft — Phase 1–2 artifacts, the canonical graph and
+layout, clarification history, and Deep Dive probes/turns — into one immutable
+`RevisionSnapshot`, stores `content_hash` and `semantic_content_hash`
+(`docs/hash-contract.md`), records the revision number, and creates a durable
+evaluation.
+
+The session response's `content_hash` and `semantic_content_hash` are computed
+over this same snapshot shape, including clarification and Deep Dive history, so
+staleness agrees with the revision it came from. A layout-only save changes
+`content_hash` and not `semantic_content_hash`.
+
+A revision is immutable: later edits never change its snapshot, both hashes, or
+its stored scorecard. A semantic edit after submission makes the stored
+evaluation `stale` (`evaluated_semantic_content_hash !=
+current_semantic_content_hash`); a layout-only edit does not. A new submission
+creates the next monotonic revision and a new evaluation, and prior revisions
+and scorecards keep resolving against themselves.
+
+The scorecard response carries criterion results (status `pass`/`partial`/`fail`,
+rationale, anchored evidence, strengths, gaps, improvements) grouped into the
+three §4 dimensions, per-dimension counts, the separate `static_findings` list,
+the evaluator identity and label, and the revision's `stale` flag. It never
+carries a numerical aggregate score. Static findings are facts (`finding_id`,
+dotted `kind`, `artifact_refs`, neutral `fact_text`), never criteria and never
+statused.
+
+Milestone 1 ships a **mocked evaluator**. Every result carries
+`evaluator.kind = "mock"`, `is_mock = true`, `calibration_status =
+"unverified"`, `verified = false`, and the explicit label `Mocked evaluator (not
+a real model)`. The mock still cites real candidate artifacts and every evidence
+item passes the same §10.10 anchoring check the real judge uses. The reference
+solution is returned only on a completed evaluation and is therefore unlocked
+by it, not before.
+
+A revision or evaluation that does not exist is a `404`
+`revision.not_found`/`evaluation.not_found`. A running or interrupted evaluation
+is a `409` `evaluation.not_completed`. A reused idempotency key with a different
+request is a `409` `evaluation.idempotency_conflict`. If the process restarts
+while an evaluation is `running`, startup recovery marks it `interrupted` and a
+new evaluation against the same revision can be requested with the `/evaluate`
+route.
+
 ### Phase gates
 
 The gates report completeness, not quality. `unlocked_phase` is the furthest

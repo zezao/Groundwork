@@ -24,6 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from groundwork.catalog import UnknownProblemError, get_problem
 from groundwork.contracts import (
+    ClarificationExchange,
+    DeepDiveProbe,
+    DeepDiveTurn,
     GraphDocument,
     GraphLayout,
     InterviewerProfileRef,
@@ -37,6 +40,7 @@ from groundwork.contracts import (
     semantic_content_hash,
 )
 from groundwork.contracts.hashing import canonical_json, sha256_hex
+from groundwork.deep_dives import load_persisted_probes, load_persisted_turns
 from groundwork.graph import (
     MAX_GRAPH_PAYLOAD_BYTES,
     GraphTooLargeError,
@@ -44,6 +48,7 @@ from groundwork.graph import (
     graph_payload_size,
     save_validation_errors,
 )
+from groundwork.interview import load_clarification_exchanges
 from groundwork.models import IdempotencyRecord, InterviewSession, utcnow
 
 from .gates import GateSummary, evaluate_gates, unlocked_phase
@@ -126,11 +131,17 @@ def _build_snapshot(
     artifacts: SnapshotArtifacts,
     document: GraphDocument,
     layout: GraphLayout,
+    *,
+    clarifications: list[ClarificationExchange] | None = None,
+    probes: list[DeepDiveProbe] | None = None,
+    turns: list[DeepDiveTurn] | None = None,
 ) -> RevisionSnapshot:
     """Assemble the immutable-snapshot payload the dual hashes are computed over.
 
-    Submission (a later milestone) uses the same shape; the current session has
-    no clarifications or Deep Dive history yet, so those default to empty.
+    The same shape submission uses, including clarification history and the
+    Deep Dive conversation, so a session's reported ``semantic_content_hash``
+    matches the hash a revision would store and edit-after-submission staleness
+    is computed against the same content (spec §5.4, §8.3, §9).
     """
 
     return RevisionSnapshot(
@@ -150,7 +161,19 @@ def _build_snapshot(
         artifacts=artifacts,
         graph_document=document,
         graph_layout=layout,
+        clarifications=list(clarifications or ()),
+        deep_dive_probes=list(probes or ()),
+        deep_dive_turns=list(turns or ()),
     )
+
+
+async def _load_history(
+    db: AsyncSession, session_id: str
+) -> tuple[list[ClarificationExchange], list[DeepDiveProbe], list[DeepDiveTurn]]:
+    clarifications = await load_clarification_exchanges(db, session_id)
+    probes = await load_persisted_probes(db, session_id)
+    turns = await load_persisted_turns(db, session_id)
+    return clarifications, probes, turns
 
 
 def _session_hashes(
@@ -158,9 +181,42 @@ def _session_hashes(
     artifacts: SnapshotArtifacts,
     document: GraphDocument,
     layout: GraphLayout,
+    clarifications: list[ClarificationExchange],
+    probes: list[DeepDiveProbe],
+    turns: list[DeepDiveTurn],
 ) -> tuple[str, str]:
-    snapshot = _build_snapshot(session, artifacts, document, layout)
+    snapshot = _build_snapshot(
+        session,
+        artifacts,
+        document,
+        layout,
+        clarifications=clarifications,
+        probes=probes,
+        turns=turns,
+    )
     return content_hash(snapshot), semantic_content_hash(snapshot)
+
+
+async def build_current_snapshot(
+    db: AsyncSession, session: InterviewSession
+) -> RevisionSnapshot:
+    """Build the snapshot the current mutable draft would submit as.
+
+    The evaluation slice and the session response use this one builder so
+    staleness and revision hashes agree byte-for-byte (spec §5.4, §9).
+    """
+
+    document, layout = _load_graph(session)
+    clarifications, probes, turns = await _load_history(db, session.id)
+    return _build_snapshot(
+        session,
+        _load_artifacts(session),
+        document,
+        layout,
+        clarifications=clarifications,
+        probes=probes,
+        turns=turns,
+    )
 
 
 def _request_hash(payload: object) -> str:
@@ -186,7 +242,8 @@ def _versions(session: InterviewSession) -> SessionVersions:
     )
 
 
-def _build_response(
+async def _build_response(
+    db: AsyncSession,
     session: InterviewSession,
     artifacts: SnapshotArtifacts,
     document: GraphDocument,
@@ -195,7 +252,16 @@ def _build_response(
     gates: GateSummary | None = None,
 ) -> SessionResponse:
     gate_summary = gates or evaluate_gates(artifacts, document)
-    content, semantic = _session_hashes(session, artifacts, document, layout)
+    clarifications, probes, turns = await _load_history(db, session.id)
+    content, semantic = _session_hashes(
+        session,
+        artifacts,
+        document,
+        layout,
+        clarifications,
+        probes,
+        turns,
+    )
     return SessionResponse(
         id=session.id,
         problem_id=session.problem_id,
@@ -340,7 +406,7 @@ async def create_session(
     db.add(session)
     await db.flush()
 
-    response = _build_response(session, artifacts, document, layout)
+    response = await _build_response(db, session, artifacts, document, layout)
     _add_idempotency(
         db,
         idempotency_key,
@@ -377,7 +443,7 @@ async def get_session(db: AsyncSession, session_id: str) -> SessionResponse:
     if session is None:
         raise SessionNotFoundError(session_id)
     document, layout = _load_graph(session)
-    return _build_response(session, _load_artifacts(session), document, layout)
+    return await _build_response(db, session, _load_artifacts(session), document, layout)
 
 
 async def save_artifacts(
@@ -408,7 +474,7 @@ async def save_artifacts(
     session.updated_at = now
     await db.flush()
 
-    response = _build_response(session, request.artifacts, document, layout)
+    response = await _build_response(db, session, request.artifacts, document, layout)
     _add_idempotency(
         db,
         idempotency_key,
@@ -463,7 +529,7 @@ async def update_phase(
     session.updated_at = now
     await db.flush()
 
-    response = _build_response(session, artifacts, document, layout, gates=gates)
+    response = await _build_response(db, session, artifacts, document, layout, gates=gates)
     _add_idempotency(
         db,
         idempotency_key,
@@ -529,7 +595,7 @@ async def save_graph(
     session.updated_at = now
     await db.flush()
 
-    response = _build_response(session, artifacts, request.document, request.layout)
+    response = await _build_response(db, session, artifacts, request.document, request.layout)
     _add_idempotency(
         db,
         idempotency_key,

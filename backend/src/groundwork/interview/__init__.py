@@ -24,7 +24,7 @@ from .schemas import (
     ClarificationHistoryResponse,
     ClarificationRequest,
 )
-from .service import InterviewService
+from .service import InterviewService, load_clarification_exchanges
 
 __all__ = [
     "CLARIFICATION_PROMPT_VERSION",
@@ -42,4 +42,5 @@ __all__ = [
     "InterviewError",
     "InterviewService",
     "build_profile_view",
+    "load_clarification_exchanges",
 ]

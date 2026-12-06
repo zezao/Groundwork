@@ -151,16 +151,7 @@ class InterviewService:
     ) -> list[ClarificationExchange]:
         """Return the session's clarification history for a submitted snapshot."""
 
-        records = await _load_records(db, session_id)
-        return [
-            ClarificationExchange(
-                id=record.id,
-                question=record.question,
-                answer=record.answer,
-                supporting_fact_ids=_load_ids(record.supporting_fact_ids_json),
-            )
-            for record in records
-        ]
+        return await load_clarification_exchanges(db, session_id)
 
     def _profile_view(self, session: InterviewSession) -> ClarificationProfileView:
         try:
@@ -231,6 +222,28 @@ class InterviewService:
             )
             return _replay_response(body), status_code
         return response, 201
+
+
+async def load_clarification_exchanges(
+    db: AsyncSession, session_id: str
+) -> list[ClarificationExchange]:
+    """Load a session's clarification history for a submitted revision.
+
+    Exposed at module level so the submission/evaluation slice can assemble an
+    immutable ``RevisionSnapshot`` without constructing the provider-backed
+    interview service (spec §9).
+    """
+
+    records = await _load_records(db, session_id)
+    return [
+        ClarificationExchange(
+            id=record.id,
+            question=record.question,
+            answer=record.answer,
+            supporting_fact_ids=_load_ids(record.supporting_fact_ids_json),
+        )
+        for record in records
+    ]
 
 
 async def _count_clarifications(db: AsyncSession, session_id: str) -> int:

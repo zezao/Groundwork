@@ -413,6 +413,59 @@
         "title": "ClarificationAnswerResponse",
         "type": "object"
       },
+      "ClarificationExchange": {
+        "additionalProperties": false,
+        "description": "A candidate question and its interviewer answer.\n\nAnswers are marked ``interviewer`` because they are not candidate evidence.\nSupporting fact IDs are retained for grounding audits.",
+        "properties": {
+          "answer": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_author": {
+            "const": "interviewer",
+            "default": "interviewer",
+            "title": "Answer Author",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "question_author": {
+            "const": "candidate",
+            "default": "candidate",
+            "title": "Question Author",
+            "type": "string"
+          },
+          "supporting_fact_ids": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Supporting Fact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer"
+        ],
+        "title": "ClarificationExchange",
+        "type": "object"
+      },
       "ClarificationHistoryResponse": {
         "additionalProperties": false,
         "properties": {
@@ -458,6 +511,30 @@
         "title": "ClarificationRequest",
         "type": "object"
       },
+      "CreateRevisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "title": "CreateRevisionRequest",
+        "type": "object"
+      },
       "CreateSessionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -471,6 +548,15 @@
         },
         "title": "CreateSessionRequest",
         "type": "object"
+      },
+      "CriterionStatus": {
+        "enum": [
+          "pass",
+          "partial",
+          "fail"
+        ],
+        "title": "CriterionStatus",
+        "type": "string"
       },
       "DataFlow": {
         "additionalProperties": false,
@@ -508,6 +594,139 @@
           "description"
         ],
         "title": "DataFlowStep",
+        "type": "object"
+      },
+      "DeepDiveProbe": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "concern_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Concern Id",
+            "type": "string"
+          },
+          "context_snapshot": {
+            "$ref": "#/components/schemas/ProbeContextSnapshot"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "follow_up_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Follow Up Count",
+            "type": "integer"
+          },
+          "order": {
+            "minimum": 1.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "probe_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "question_text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Question Text",
+            "type": "string"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "maxItems": 500,
+            "title": "References",
+            "type": "array"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "session_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProbeStatus",
+            "default": "active"
+          },
+          "stress_scenario_id": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stress Scenario Id"
+          },
+          "title": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/ProbeVersionMetadata"
+          }
+        },
+        "required": [
+          "probe_id",
+          "session_id",
+          "order",
+          "concern_id",
+          "topic",
+          "category",
+          "title",
+          "question_text",
+          "context_snapshot",
+          "versions",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DeepDiveProbe",
         "type": "object"
       },
       "DeepDiveStateResponse": {
@@ -597,6 +816,257 @@
         "title": "DeepDiveStateResponse",
         "type": "object"
       },
+      "DeepDiveTurn": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "maxItems": 500,
+            "title": "Artifact Refs",
+            "type": "array"
+          },
+          "content": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/TurnOperation"
+          },
+          "probe_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "prompt_template_version": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Version"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "session_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "probe_id",
+          "session_id",
+          "sequence",
+          "role",
+          "content",
+          "created_at",
+          "operation"
+        ],
+        "title": "DeepDiveTurn",
+        "type": "object"
+      },
+      "DesignContextProjection": {
+        "additionalProperties": false,
+        "description": "The whole design, through one deterministic, versioned representation.",
+        "properties": {
+          "api_operations": {
+            "items": {
+              "$ref": "#/components/schemas/ApiOperation"
+            },
+            "maxItems": 500,
+            "title": "Api Operations",
+            "type": "array"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "maxItems": 500,
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "clarifications": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationExchange"
+            },
+            "maxItems": 500,
+            "title": "Clarifications",
+            "type": "array"
+          },
+          "data_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataFlow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deep_dive_turns": {
+            "items": {
+              "$ref": "#/components/schemas/DesignContextTurn"
+            },
+            "maxItems": 500,
+            "title": "Deep Dive Turns",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "maxItems": 500,
+            "title": "Entities",
+            "type": "array"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "maxItems": 500,
+            "title": "Estimates",
+            "type": "array"
+          },
+          "functional_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/FunctionalRequirement"
+            },
+            "maxItems": 500,
+            "title": "Functional Requirements",
+            "type": "array"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/GraphContextProjection"
+          },
+          "non_functional_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/NonFunctionalRequirement"
+            },
+            "maxItems": 500,
+            "title": "Non Functional Requirements",
+            "type": "array"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "title": "DesignContextProjection",
+        "type": "object"
+      },
+      "DesignContextTurn": {
+        "additionalProperties": false,
+        "description": "A Deep Dive turn as the interviewer and judge see it.\n\nTimestamps, provider metadata, and internal prompt-version fields are not\npart of the projection: they are not candidate content and would break\ndeterminism. The role is preserved so the judge can tell evidence from\ncontext (spec \u00a710.6).",
+        "properties": {
+          "artifact_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "maxItems": 500,
+            "title": "Artifact Refs",
+            "type": "array"
+          },
+          "content": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "probe_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "turn_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "probe_id",
+          "sequence",
+          "role",
+          "content"
+        ],
+        "title": "DesignContextTurn",
+        "type": "object"
+      },
       "Difficulty": {
         "enum": [
           "easy",
@@ -605,6 +1075,45 @@
         ],
         "title": "Difficulty",
         "type": "string"
+      },
+      "DimensionSummary": {
+        "additionalProperties": false,
+        "description": "Counts, not a score. Dimensions are the three \u00a74 top-level dimensions.",
+        "properties": {
+          "criteria_count": {
+            "minimum": 0.0,
+            "title": "Criteria Count",
+            "type": "integer"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "fail_count": {
+            "minimum": 0.0,
+            "title": "Fail Count",
+            "type": "integer"
+          },
+          "partial_count": {
+            "minimum": 0.0,
+            "title": "Partial Count",
+            "type": "integer"
+          },
+          "pass_count": {
+            "minimum": 0.0,
+            "title": "Pass Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dimension",
+          "criteria_count",
+          "pass_count",
+          "partial_count",
+          "fail_count"
+        ],
+        "title": "DimensionSummary",
+        "type": "object"
       },
       "EdgeProtocol": {
         "additionalProperties": false,
@@ -831,6 +1340,69 @@
         "title": "Estimate",
         "type": "object"
       },
+      "EvaluatorInfo": {
+        "additionalProperties": false,
+        "description": "Who produced the evaluation, and whether that is trustworthy.\n\nA mocked evaluation is never ``verified``. The explicit label is part of the\ncontract so the UI cannot accidentally present a mock as a real model.",
+        "properties": {
+          "calibration_status": {
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Calibration Status",
+            "type": "string"
+          },
+          "capability_tier": {
+            "title": "Capability Tier",
+            "type": "string"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "mock",
+              "model"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "provider",
+          "model",
+          "capability_tier",
+          "calibration_status",
+          "verified",
+          "is_mock",
+          "notice"
+        ],
+        "title": "EvaluatorInfo",
+        "type": "object"
+      },
       "FunctionalRequirement": {
         "additionalProperties": false,
         "properties": {
@@ -929,6 +1501,204 @@
           "phase_3"
         ],
         "title": "GateSummary",
+        "type": "object"
+      },
+      "GraphContextEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "annotations": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Annotations",
+            "type": "array"
+          },
+          "custom_interaction_name": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Interaction Name"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "interaction_pattern": {
+            "$ref": "#/components/schemas/InteractionPattern",
+            "default": "unspecified"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "protocol": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EdgeProtocol"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "source_node_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Source Node Id",
+            "type": "string"
+          },
+          "target_node_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Target Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_node_id",
+          "target_node_id"
+        ],
+        "title": "GraphContextEdge",
+        "type": "object"
+      },
+      "GraphContextNode": {
+        "additionalProperties": false,
+        "description": "Semantic node content. ``icon_key`` is deliberately absent.",
+        "properties": {
+          "annotations": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Annotations",
+            "type": "array"
+          },
+          "custom_role_name": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Role Name"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/NodeRole"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "technology": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technology"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "label"
+        ],
+        "title": "GraphContextNode",
+        "type": "object"
+      },
+      "GraphContextProjection": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphContextEdge"
+            },
+            "maxItems": 2000,
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphContextNode"
+            },
+            "maxItems": 500,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "title": "GraphContextProjection",
         "type": "object"
       },
       "GraphDocument": {
@@ -1401,6 +2171,36 @@
         "title": "Priority",
         "type": "string"
       },
+      "ProbeContextSnapshot": {
+        "additionalProperties": false,
+        "description": "The design as it stood when a probe was generated.\n\nThe full projection is retained because it is already deterministic and\ntyped; a deterministic compaction may be applied before storage, and it\nnever rewrites candidate text (spec \u00a78.5 rule 6).",
+        "properties": {
+          "design_context": {
+            "$ref": "#/components/schemas/DesignContextProjection"
+          },
+          "design_context_schema_version": {
+            "title": "Design Context Schema Version",
+            "type": "integer"
+          },
+          "fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "design_context_schema_version",
+          "design_context",
+          "fingerprint"
+        ],
+        "title": "ProbeContextSnapshot",
+        "type": "object"
+      },
       "ProbeDetailResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1435,6 +2235,105 @@
         ],
         "title": "ProbeStatus",
         "type": "string"
+      },
+      "ProbeVersionMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "design_context_projection_schema_version": {
+            "title": "Design Context Projection Schema Version",
+            "type": "integer"
+          },
+          "excerpt_normalization_version": {
+            "title": "Excerpt Normalization Version",
+            "type": "integer"
+          },
+          "gateway_capability_tier": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Gateway Capability Tier",
+            "type": "string"
+          },
+          "graph_context_projection_schema_version": {
+            "title": "Graph Context Projection Schema Version",
+            "type": "integer"
+          },
+          "graph_schema_version": {
+            "title": "Graph Schema Version",
+            "type": "integer"
+          },
+          "interviewer_profile_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Interviewer Profile Id",
+            "type": "string"
+          },
+          "interviewer_profile_version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Interviewer Profile Version",
+            "type": "string"
+          },
+          "knowledge_profile_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Knowledge Profile Id",
+            "type": "string"
+          },
+          "knowledge_profile_version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Knowledge Profile Version",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "problem_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "problem_version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Problem Version",
+            "type": "string"
+          },
+          "prompt_template_version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt Template Version",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "problem_id",
+          "problem_version",
+          "knowledge_profile_id",
+          "knowledge_profile_version",
+          "interviewer_profile_id",
+          "interviewer_profile_version",
+          "prompt_template_version",
+          "provider",
+          "model",
+          "gateway_capability_tier",
+          "graph_schema_version",
+          "graph_context_projection_schema_version",
+          "design_context_projection_schema_version",
+          "excerpt_normalization_version"
+        ],
+        "title": "ProbeVersionMetadata",
+        "type": "object"
       },
       "ProbeView": {
         "additionalProperties": false,
@@ -1573,6 +2472,347 @@
         "title": "ProtocolKind",
         "type": "string"
       },
+      "ReferenceAlternative": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Decision",
+            "type": "string"
+          },
+          "option_a": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Option A",
+            "type": "string"
+          },
+          "option_b": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Option B",
+            "type": "string"
+          },
+          "trade_off": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Trade Off",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "option_a",
+          "option_b",
+          "trade_off"
+        ],
+        "title": "ReferenceAlternative",
+        "type": "object"
+      },
+      "ReferenceSolution": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceAlternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "analytics_path": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Analytics Path",
+            "type": "string"
+          },
+          "availability_and_failure_handling": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Availability And Failure Handling",
+            "type": "string"
+          },
+          "capacity": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Capacity",
+            "type": "string"
+          },
+          "key_generation": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Key Generation",
+            "type": "string"
+          },
+          "redirect_path": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Redirect Path",
+            "type": "string"
+          },
+          "requirements_restated": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Requirements Restated",
+            "type": "string"
+          },
+          "storage": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Storage",
+            "type": "string"
+          },
+          "strong_deep_dive": {
+            "items": {
+              "maxLength": 20000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Strong Deep Dive",
+            "type": "array"
+          },
+          "write_path": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Write Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirements_restated",
+          "key_generation",
+          "storage",
+          "write_path",
+          "redirect_path",
+          "analytics_path",
+          "availability_and_failure_handling",
+          "capacity"
+        ],
+        "title": "ReferenceSolution",
+        "type": "object"
+      },
+      "RevisionDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Id"
+          },
+          "evaluation_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Status"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_number": {
+            "minimum": 1.0,
+            "title": "Revision Number",
+            "type": "integer"
+          },
+          "semantic_content_hash": {
+            "title": "Semantic Content Hash",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/RevisionSnapshot"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision_id",
+          "session_id",
+          "revision_number",
+          "content_hash",
+          "semantic_content_hash",
+          "created_at",
+          "snapshot"
+        ],
+        "title": "RevisionDetail",
+        "type": "object"
+      },
+      "RevisionSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "$ref": "#/components/schemas/SnapshotArtifacts"
+          },
+          "clarifications": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationExchange"
+            },
+            "maxItems": 500,
+            "title": "Clarifications",
+            "type": "array"
+          },
+          "deep_dive_probes": {
+            "items": {
+              "$ref": "#/components/schemas/DeepDiveProbe"
+            },
+            "maxItems": 500,
+            "title": "Deep Dive Probes",
+            "type": "array"
+          },
+          "deep_dive_turns": {
+            "items": {
+              "$ref": "#/components/schemas/DeepDiveTurn"
+            },
+            "maxItems": 500,
+            "title": "Deep Dive Turns",
+            "type": "array"
+          },
+          "graph_document": {
+            "$ref": "#/components/schemas/GraphDocument"
+          },
+          "graph_layout": {
+            "$ref": "#/components/schemas/GraphLayout"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/RevisionVersionRefs"
+          }
+        },
+        "required": [
+          "versions",
+          "graph_document"
+        ],
+        "title": "RevisionSnapshot",
+        "type": "object"
+      },
+      "RevisionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Id"
+          },
+          "evaluation_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Status"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_number": {
+            "minimum": 1.0,
+            "title": "Revision Number",
+            "type": "integer"
+          },
+          "semantic_content_hash": {
+            "title": "Semantic Content Hash",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision_id",
+          "session_id",
+          "revision_number",
+          "content_hash",
+          "semantic_content_hash",
+          "created_at"
+        ],
+        "title": "RevisionSummary",
+        "type": "object"
+      },
+      "RevisionVersionRefs": {
+        "additionalProperties": false,
+        "description": "The five version references that are hash inputs (spec \u00a78.3).",
+        "properties": {
+          "graph_schema_version": {
+            "title": "Graph Schema Version",
+            "type": "integer"
+          },
+          "interviewer_profile": {
+            "$ref": "#/components/schemas/InterviewerProfileRef"
+          },
+          "knowledge_profile": {
+            "$ref": "#/components/schemas/KnowledgeProfileRef"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ProblemRef"
+          },
+          "rubric": {
+            "$ref": "#/components/schemas/RubricRef"
+          }
+        },
+        "required": [
+          "problem",
+          "knowledge_profile",
+          "rubric",
+          "interviewer_profile",
+          "graph_schema_version"
+        ],
+        "title": "RevisionVersionRefs",
+        "type": "object"
+      },
       "RubricRef": {
         "additionalProperties": false,
         "properties": {
@@ -1649,6 +2889,214 @@
           "layout"
         ],
         "title": "SaveGraphRequest",
+        "type": "object"
+      },
+      "ScorecardCriterion": {
+        "additionalProperties": false,
+        "description": "A criterion result plus the rubric dimension it belongs to.\n\nThe dimension comes from the pinned rubric metadata; criterion guidance and\nstatus expectations are never exposed (spec \u00a710.10).",
+        "properties": {
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ScorecardEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "improvements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Improvements",
+            "type": "array"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CriterionStatus"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Strengths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "dimension",
+          "status",
+          "rationale",
+          "evidence",
+          "strengths",
+          "gaps",
+          "improvements"
+        ],
+        "title": "ScorecardCriterion",
+        "type": "object"
+      },
+      "ScorecardEvidence": {
+        "additionalProperties": false,
+        "description": "An anchored citation with the revision's own display text.\n\n``display_text`` is always resolved from the immutable revision, never the\nmodel's excerpt (spec \u00a710.10). The raw ``excerpt`` is retained for audit.",
+        "properties": {
+          "display_text": {
+            "title": "Display Text",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          }
+        },
+        "required": [
+          "reference",
+          "display_text"
+        ],
+        "title": "ScorecardEvidence",
+        "type": "object"
+      },
+      "ScorecardResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "check_kind_set_version": {
+            "title": "Check Kind Set Version",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/ScorecardCriterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "current_revision": {
+            "minimum": 0.0,
+            "title": "Current Revision",
+            "type": "integer"
+          },
+          "current_semantic_content_hash": {
+            "title": "Current Semantic Content Hash",
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/DimensionSummary"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "evaluated_semantic_content_hash": {
+            "title": "Evaluated Semantic Content Hash",
+            "type": "string"
+          },
+          "evaluation_id": {
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "evaluation_status": {
+            "title": "Evaluation Status",
+            "type": "string"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/EvaluatorInfo"
+          },
+          "reference_solution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference_solution_unlocked": {
+            "title": "Reference Solution Unlocked",
+            "type": "boolean"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_number": {
+            "minimum": 1.0,
+            "title": "Revision Number",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "static_findings": {
+            "items": {
+              "$ref": "#/components/schemas/StaticFinding"
+            },
+            "title": "Static Findings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evaluation_id",
+          "revision_id",
+          "revision_number",
+          "evaluation_status",
+          "stale",
+          "current_revision",
+          "evaluated_semantic_content_hash",
+          "current_semantic_content_hash",
+          "evaluator",
+          "check_kind_set_version",
+          "criteria",
+          "dimensions",
+          "static_findings",
+          "reference_solution_unlocked",
+          "created_at"
+        ],
+        "title": "ScorecardResponse",
         "type": "object"
       },
       "SessionResponse": {
@@ -1871,6 +3319,189 @@
           }
         },
         "title": "SnapshotArtifacts",
+        "type": "object"
+      },
+      "StaticFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "maxItems": 500,
+            "title": "Artifact Refs",
+            "type": "array"
+          },
+          "fact_text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Fact Text",
+            "type": "string"
+          },
+          "finding_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "kind",
+          "fact_text"
+        ],
+        "title": "StaticFinding",
+        "type": "object"
+      },
+      "SubmissionArtifactSection": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "included",
+              "skipped",
+              "incomplete"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "status",
+          "count",
+          "detail"
+        ],
+        "title": "SubmissionArtifactSection",
+        "type": "object"
+      },
+      "SubmissionDisclosure": {
+        "additionalProperties": false,
+        "description": "What happens when the candidate confirms, in plain terms.",
+        "properties": {
+          "external_request": {
+            "title": "External Request",
+            "type": "boolean"
+          },
+          "provider_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Host"
+          }
+        },
+        "required": [
+          "external_request"
+        ],
+        "title": "SubmissionDisclosure",
+        "type": "object"
+      },
+      "SubmissionReviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_sections": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionArtifactSection"
+            },
+            "title": "Artifact Sections",
+            "type": "array"
+          },
+          "can_submit": {
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "confirmation_required": {
+            "title": "Confirmation Required",
+            "type": "boolean"
+          },
+          "current_revision": {
+            "minimum": 0.0,
+            "title": "Current Revision",
+            "type": "integer"
+          },
+          "current_semantic_content_hash": {
+            "title": "Current Semantic Content Hash",
+            "type": "string"
+          },
+          "deep_dive_detail": {
+            "title": "Deep Dive Detail",
+            "type": "string"
+          },
+          "deep_dive_status": {
+            "title": "Deep Dive Status",
+            "type": "string"
+          },
+          "disclosure": {
+            "$ref": "#/components/schemas/SubmissionDisclosure"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/EvaluatorInfo"
+          },
+          "missing_or_partial": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Or Partial",
+            "type": "array"
+          },
+          "problem_id": {
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "problem_id",
+          "title",
+          "current_revision",
+          "current_semantic_content_hash",
+          "artifact_sections",
+          "deep_dive_status",
+          "deep_dive_detail",
+          "missing_or_partial",
+          "can_submit",
+          "confirmation_required",
+          "evaluator",
+          "disclosure"
+        ],
+        "title": "SubmissionReviewResponse",
         "type": "object"
       },
       "SubmitTurnRequest": {
@@ -2931,6 +4562,356 @@
         "summary": "Change Phase",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/revisions": {
+      "get": {
+        "operationId": "revisions_api_sessions__session_id__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionSummary"
+                  },
+                  "title": "Response Revisions Api Sessions  Session Id  Revisions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisions",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "post": {
+        "operationId": "submit_revision_api_sessions__session_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRevisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorecardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Revision",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/revisions/{revision_id}": {
+      "get": {
+        "operationId": "revision_detail_api_sessions__session_id__revisions__revision_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revision Detail",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/revisions/{revision_id}/evaluate": {
+      "post": {
+        "operationId": "reevaluate_revision_api_sessions__session_id__revisions__revision_id__evaluate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorecardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reevaluate Revision",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/revisions/{revision_id}/scorecard": {
+      "get": {
+        "operationId": "revision_scorecard_api_sessions__session_id__revisions__revision_id__scorecard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorecardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revision Scorecard",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/scorecard": {
+      "get": {
+        "operationId": "latest_scorecard_api_sessions__session_id__scorecard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorecardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest Scorecard",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/submission": {
+      "get": {
+        "operationId": "submission_review_api_sessions__session_id__submission_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submission Review",
+        "tags": [
+          "evaluation"
         ]
       }
     }
