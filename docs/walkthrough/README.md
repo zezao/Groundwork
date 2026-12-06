@@ -36,7 +36,8 @@ walkthrough material only.
 
 ## Before running
 
-Adjust `example.md` against your actual URL Shortener problem definition: declared
-facts, baseline workload numbers, concern IDs, and stress-scenario values must
-match what ships in the problem profile. The example here is illustrative; the
-profile is authoritative.
+`example.md` and `walkthrough.md` are checked against the shipped URL Shortener
+problem profile: declared facts, baseline workload numbers, concern IDs, and
+stress-scenario values must match it. The profile
+(`backend/src/groundwork/catalog/data/url_shortener.json`) is authoritative; the
+walkthrough references fact `F_POPULAR_LINK_RATE` and scenario `SS_HOT_LINK`.

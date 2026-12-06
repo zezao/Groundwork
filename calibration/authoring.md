@@ -210,7 +210,7 @@ contains one or more probes:
 - concern_id: hot_link_read_concentration
 - topic: Hot/viral short URLs
 - category: read_concentration
-- stress_scenario_id: viral_link_5000_rps
+- stress_scenario_id: SS_HOT_LINK
 - references: graph_node:redirect_cache; graph_node:link_store
 - status: completed
 

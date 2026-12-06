@@ -206,9 +206,9 @@ def test_probe_and_turn_contracts_represent_the_walkthrough(material):
         references=[
             ArtifactRef(artifact_type=ArtifactType.GRAPH_NODE, artifact_id="redirect_cache")
         ],
-        stress_scenario_id="viral_link_5000_rps",
+        stress_scenario_id="SS_HOT_LINK",
     )
-    assert stress_probe.stress_scenario_id == "viral_link_5000_rps"
+    assert stress_probe.stress_scenario_id == "SS_HOT_LINK"
 
     candidate_texts = {turn.content for turn in projection.deep_dive_turns}
     assert CANDIDATE_ANSWER_1 in candidate_texts

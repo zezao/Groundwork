@@ -219,8 +219,8 @@ class Quantity:
 class StressScenario:
     """A declared stress scenario: its own quantities are allowed sources.
 
-    The scenario is supplied by the problem profile in production. The
-    walkthrough harness supplies a stand-in until the catalog is authored (see
+    The scenario is supplied by the problem profile; the walkthrough harness
+    derives its fixture from the shipped URL Shortener profile (see
     ``docs/contracts.md``).
     """
 
