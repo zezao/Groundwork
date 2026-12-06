@@ -50,13 +50,23 @@ function EdgeLegend() {
 export interface CanvasPaneProps {
   drawerOpen: boolean;
   onOpenDrawer: () => void;
+  hasSession: boolean;
+  nodeCount: number;
+  edgeCount: number;
 }
 
 /**
- * The architecture canvas well. The React Flow editor arrives with the
- * workbench issue; this shell shows the drafting surface and empty state.
+ * The architecture canvas well. The interactive React Flow editor is the next
+ * frontend milestone; this shell shows the drafting surface, live counts, and
+ * the empty state without claiming an editor that is not there yet.
  */
-export function CanvasPane({ drawerOpen, onOpenDrawer }: CanvasPaneProps) {
+export function CanvasPane({
+  drawerOpen,
+  onOpenDrawer,
+  hasSession,
+  nodeCount,
+  edgeCount,
+}: CanvasPaneProps) {
   return (
     <section
       aria-label="Architecture canvas"
@@ -92,7 +102,8 @@ export function CanvasPane({ drawerOpen, onOpenDrawer }: CanvasPaneProps) {
           </span>
         </div>
         <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
-          0 nodes · 0 edges
+          {nodeCount} {nodeCount === 1 ? "node" : "nodes"} · {edgeCount}{" "}
+          {edgeCount === 1 ? "edge" : "edges"}
         </span>
       </div>
 
@@ -103,8 +114,9 @@ export function CanvasPane({ drawerOpen, onOpenDrawer }: CanvasPaneProps) {
             Your architecture canvas
           </h2>
           <p className="mt-1 font-body text-body-sm text-on-surface-variant">
-            Components, connections, and the Selection Inspector arrive with the
-            workbench.
+            {hasSession
+              ? "The interactive architecture editor arrives with the canvas milestone. Your saved graph will render here."
+              : "Start a session to work through the phases. The drafting surface fills as you design."}
           </p>
         </div>
       </div>

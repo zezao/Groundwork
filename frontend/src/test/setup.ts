@@ -42,3 +42,13 @@ if (!hasWorkingLocalStorage()) {
     value: storage,
   });
 }
+
+/*
+ * Component tests must not make real network calls. Tests that exercise the
+ * catalog/session/clarification API replace `globalThis.fetch` with a stub
+ * (see `src/test/fakeApi.ts`); everything else stays in the loading state.
+ */
+globalThis.fetch = (() =>
+  new Promise<Response>(() => {
+    /* never resolves: the default test surface makes no network progress */
+  })) as typeof fetch;
