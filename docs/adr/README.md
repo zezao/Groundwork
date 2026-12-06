@@ -10,7 +10,7 @@ cross-module architecture decisions (spec §17.5).
 | 0002 | Local secret files | Proposed |
 | 0003 | Immutable evaluation revisions | Accepted |
 | 0004 | Bounded Deep Dive orchestration | Accepted |
-| 0005 | LiteLLM transport and pinning | Proposed |
+| 0005 | LiteLLM transport and pinning | Accepted |
 | 0006 | Judge call structure | Proposed |
 
 Proposed records are placeholders created in Milestone 0; the owning issue fills

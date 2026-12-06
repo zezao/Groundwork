@@ -3,8 +3,8 @@
 Canonical rules: `docs/spec/spec.md` §10.1, §10.9, §11, §13, §15. This document
 is the module reference for `backend/src/groundwork/llm_gateway/`.
 
-Status: gateway and registry implemented; the exact LiteLLM pin is proposed in
-ADR 0005 and awaits board approval before it is added to the lockfile.
+Status: gateway and registry implemented. ADR 0005 is board-approved and pins
+`litellm==1.108.9` exactly in the hash-verified `uv.lock`.
 
 ## Boundary
 
@@ -120,9 +120,8 @@ retries, and error/secret sanitization. No test contacts a real provider.
 
 ## Pinning
 
-LiteLLM must be exact-pinned in the hash-verified `uv.lock` and installed with
-`uv sync --frozen`. ADR 0005 records the proposed version
-(`1.108.9`, 2026-11-14), the advisory review, excluded malicious releases, and
-the artifact hashes. It is intentionally not in `pyproject.toml` yet: adding a
-dependency that runs with access to credentials needs board approval (spec
-§17.5).
+LiteLLM is exact-pinned as `litellm==1.108.9` (2026-11-14) in `pyproject.toml`
+and the hash-verified `uv.lock`, and installed with `uv sync --frozen`. ADR 0005
+is board-approved and records the advisory review, excluded malicious releases
+(1.82.7, 1.82.8, 1.107.0), and artifact hashes. Any upgrade needs a fresh
+advisory review and board approval (spec §17.5).

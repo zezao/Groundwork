@@ -1,7 +1,8 @@
 # 0005 — LiteLLM transport and pinning
 
-- Status: **Proposed — awaiting board approval** (dependency / supply-chain gate,
-  spec §17.5)
+- Status: **Accepted** (board-approved 2026-12-06 through Paperclip interaction
+  `9a8b1a3f-703e-4db6-be21-2b66569b48dc`; dependency / supply-chain gate, spec
+  §17.5)
 - Date: 2026-12-06
 - Owner: Backend Engineer
 
@@ -35,12 +36,13 @@ Checked the PyPI release index and the OSV/`pypi` advisory database for
   SDK ships the proxy modules.
 - **Soak.** The proposed version has been public for more than two weeks.
 
-## Decision (pending approval)
+## Decision (approved 2026-12-06)
 
 Pin **`litellm==1.108.9`** (uploaded 2026-11-14, `requires_python >=3.10,<3.15`)
 exactly, in `pyproject.toml` and the hash-verified `uv.lock`, and install with
 `uv sync --frozen` so uv verifies distribution hashes from the lockfile. The
-Docker build must never install an unpinned "latest".
+Docker build must never install an unpinned "latest". The pin and its resolved
+transitive set are in `uv.lock`; artifact hashes match the table below.
 
 Recorded hashes for `1.108.9` (PyPI, 2026-12-06):
 
@@ -53,9 +55,8 @@ Recorded hashes for `1.108.9` (PyPI, 2026-12-06):
 | `litellm-1.108.9-cp310-abi3-macosx_10_12_x86_64.whl` | `c144726403d57863c324c6d1b261f4c91ce6f2ea19ad301d9bade9559056a970` |
 | `litellm-1.108.9-cp310-abi3-win_amd64.whl` | `af83994ecc61d47befbcf3780b43927a349ec262bacb2237e28d11bd843beb65` |
 
-The pin is **not** added to `pyproject.toml`/`uv.lock` until this record is
-accepted, so the dependency and its transitive resolution are reviewed as one
-unit.
+The dependency and its transitive resolution were reviewed as one unit before
+the pin was added.
 
 ## Consequences
 
