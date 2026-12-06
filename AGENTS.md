@@ -46,7 +46,23 @@ Modular monolith: React frontend, FastAPI backend, SQLite, one Docker container.
 
 ## Commands
 
-To be defined in Milestone 0. When they exist, list install, dev, test, lint, type-check, and build commands here and keep them current. Until then, do not invent commands.
+Run these from the repository root. CI uses the same targets, so keep them working.
+
+| Command | What it does |
+| --- | --- |
+| `make install` | Install backend and frontend dependencies from the lockfiles. |
+| `make dev` | Apply migrations, then run the FastAPI backend (with reload) and the Vite dev server. |
+| `make test` | Run the backend and frontend test suites. |
+| `make lint` | Lint backend and frontend sources. |
+| `make typecheck` | Type-check backend and frontend sources. |
+| `make build` | Build the frontend static assets. |
+| `make hooks` | Install `.githooks` and align the local commit identity with the owner. |
+| `make migrate` | Apply database migrations to the configured data directory. |
+| `make seed` | Apply migrations, then seed the foundation smoke record (idempotent). |
+| `make keys` | Manage per-provider API keys, for example `make keys ARGS="set deepseek"`. |
+| `make settings` | Show or change the active provider/model, for example `make settings ARGS="show"`. |
+| `make smoke-llm` | Make a manual real-provider smoke call using the stored key. |
+| `make clean` | Remove local build and cache output (keeps data and secrets). |
 
 ## Definition of done for a task
 
