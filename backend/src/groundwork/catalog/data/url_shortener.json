@@ -1,0 +1,747 @@
+{
+  "schema_version": 1,
+  "problem_id": "url-shortener",
+  "title": "URL Shortener",
+  "difficulty": "easy",
+  "public_prompt": "Design a service that turns long URLs into short links and redirects visitors from the short link to the original URL. Users should be able to see basic usage statistics for their links.",
+  "problem_version": "1.0-draft",
+  "knowledge_profile_id": "url-shortener-kp",
+  "knowledge_profile_version": "1.0-draft",
+  "rubric_id": "url-shortener-rubric",
+  "rubric_version": "1.0-draft",
+  "interviewer_profile_id": "standard",
+  "interviewer_profile_version": "1",
+  "source_draft": "GRO-7 url-shortener-problem-draft revision 1, board-approved",
+  "facts": [
+    {
+      "id": "F_CODE_FORMAT",
+      "text": "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+      "answerable": true
+    },
+    {
+      "id": "F_LINK_EXPIRY",
+      "text": "Links do not expire in V1.",
+      "answerable": true
+    },
+    {
+      "id": "F_CUSTOM_ALIAS",
+      "text": "Custom aliases and custom domains are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_EDIT_DELETE",
+      "text": "Editing and deleting links are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_ACCOUNTS",
+      "text": "There is no account or login system; link creation is anonymous. Ownership is not authenticated.",
+      "answerable": true
+    },
+    {
+      "id": "F_STATS_SCOPE",
+      "text": "Statistics are click counts only: a total and a per-day breakdown. Geographic, device, referrer, and unique-visitor analytics are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_REDIRECT_STATUS",
+      "text": "A successful redirect returns an HTTP 3xx response pointing at the original URL; an unknown code returns 404.",
+      "answerable": true
+    },
+    {
+      "id": "F_READ_AFTER_WRITE",
+      "text": "A newly created link must resolve immediately after the create call succeeds.",
+      "answerable": true
+    },
+    {
+      "id": "F_REDIRECT_LATENCY",
+      "text": "p99 redirect latency upper bound is 100 ms.",
+      "answerable": true,
+      "value": 100,
+      "unit": "ms"
+    },
+    {
+      "id": "F_REDIRECT_AVAILABILITY",
+      "text": "Redirect availability lower bound is 99.99 percent.",
+      "answerable": true,
+      "value": 99.99,
+      "unit": "percent"
+    },
+    {
+      "id": "F_ANALYTICS_LAG",
+      "text": "Maximum click-statistics lag is 5 minutes; analytics must not add redirect latency.",
+      "answerable": true,
+      "value": 5,
+      "unit": "minutes"
+    },
+    {
+      "id": "F_REDIRECT_VOLUME",
+      "text": "Baseline redirect volume is 100000000 redirects/day, about 1160 req/s average and 5800 req/s at 5x peak.",
+      "answerable": true,
+      "value": 100000000,
+      "unit": "redirects/day"
+    },
+    {
+      "id": "F_LINK_CREATION_RATE",
+      "text": "Baseline new-link creation rate is 1000000 links/day, about 12 writes/s average.",
+      "answerable": true,
+      "value": 1000000,
+      "unit": "links/day"
+    },
+    {
+      "id": "F_POPULAR_LINK_RATE",
+      "text": "Baseline peak rate for a single unusually popular link is 50 redirects/s.",
+      "answerable": true,
+      "value": 50,
+      "unit": "redirects/s"
+    },
+    {
+      "id": "F_LINK_RECORD_SIZE",
+      "text": "Average stored link record is 100 bytes.",
+      "answerable": true,
+      "value": 100,
+      "unit": "bytes"
+    },
+    {
+      "id": "F_CLICK_EVENT_RATE",
+      "text": "Baseline click-event rate is 1160 click_events/s, about 100000000 click events/day.",
+      "answerable": true,
+      "value": 1160,
+      "unit": "click_events/s"
+    }
+  ],
+  "unspecified_areas": [
+    {
+      "id": "U_CLICK_DEFINITION",
+      "text": "What counts as a click (bot filtering, repeats, deduplication, unique visitors)."
+    },
+    {
+      "id": "U_OWNERSHIP",
+      "text": "How links are associated with a user, and how statistics access is authorized."
+    },
+    {
+      "id": "U_RATE_LIMIT",
+      "text": "Rate limiting and abuse prevention for link creation."
+    },
+    {
+      "id": "U_RETENTION",
+      "text": "Whether links and click data are retained, archived, or purged (links do not expire, but retention is otherwise open)."
+    },
+    {
+      "id": "U_REGION",
+      "text": "Multi-region deployment, data residency, and failover geography."
+    },
+    {
+      "id": "U_ANALYTICS_STORAGE",
+      "text": "How aggregate statistics are stored or recomputed."
+    },
+    {
+      "id": "U_REDIRECT_CODE",
+      "text": "Which exact HTTP redirect status code (301, 302, 307, or 308) to return."
+    }
+  ],
+  "clarification_max_questions": 5,
+  "clarification_policy": [
+    "The clarification operation receives the public prompt, the answerable fact set, the candidate's question, and the remaining question budget; it does not receive the candidate's architecture or a task to recommend a design.",
+    "Every grounded answer cites one or more supporting fact IDs. Unsupported answers fall back to 'not specified'.",
+    "For any deliberately unspecified area, the answer is: 'That is not specified by the problem; you may state an assumption and defend it.' No architecture, technology, database, scaling, or implementation hint may appear.",
+    "The allowed fact-reference set is exactly the answerable fact IDs in this profile. Unspecified areas, stress scenarios, concerns, the rubric, and the reference solution are not in that set and must never be cited or revealed.",
+    "The five-question limit is enforced by the backend."
+  ],
+  "stress_scenarios": [
+    {
+      "id": "SS_HOT_LINK",
+      "baseline_fact_id": "F_POPULAR_LINK_RATE",
+      "stressed_value": 5000,
+      "unit": "redirects/s",
+      "min_multiplier": 10,
+      "expected_behavior": "One code becomes a hot key: cache stampede, request coalescing or single-flight, hot-key replication or local caching, fallthrough load on the link store, and isolation so other codes are unaffected.",
+      "related_concern_ids": [
+        "hot_link_read_concentration",
+        "redirect_latency_caching",
+        "storage_growth_partitioning"
+      ]
+    },
+    {
+      "id": "SS_CLICK_SURGE",
+      "baseline_fact_id": "F_CLICK_EVENT_RATE",
+      "stressed_value": 50000,
+      "unit": "click_events/s",
+      "min_multiplier": 10,
+      "expected_behavior": "Click ingestion rises sharply: buffering and backpressure, durable queuing, aggregation lag within the 5-minute anchor, duplicate tolerance, and no added redirect latency.",
+      "related_concern_ids": [
+        "analytics_off_critical_path",
+        "redirect_latency_caching"
+      ]
+    },
+    {
+      "id": "SS_LINK_CREATION_SURGE",
+      "baseline_fact_id": "F_LINK_CREATION_RATE",
+      "stressed_value": 100000000,
+      "unit": "links/day",
+      "min_multiplier": 10,
+      "expected_behavior": "Creation pressure: key-space use and collision retries, uniqueness under concurrency, write throughput, and storage growth of about 10 GB/day (about 3.65 TB/year) at 100 bytes per link, requiring partitioning or retention thinking.",
+      "related_concern_ids": [
+        "key_generation_collision",
+        "storage_growth_partitioning"
+      ]
+    }
+  ],
+  "functional_requirement_areas": [
+    "FR area A - Create: a user can submit a long URL and receive a short link.",
+    "FR area B - Redirect: a visitor opening a short link is redirected to the original URL.",
+    "FR area C - Stats: a user can see click totals for a short link (total and per day)."
+  ],
+  "nfr_dimensions": [
+    "Redirect latency (p99 < 100 ms) and availability (99.99%).",
+    "Analytics isolation: click statistics may lag up to 5 minutes and must not add redirect latency.",
+    "Durability of mappings and stats; read-after-write for newly created links.",
+    "Read/write ratio and scaling: about 100:1 redirects to creations; hot-key concentration.",
+    "Storage growth and partitioning (about 37 GB/year of link records baseline).",
+    "Security and abuse considerations, with rate limiting deliberately unspecified."
+  ],
+  "core_entity_guidance": [
+    "A link entity with code (primary key, unique, 7 chars), long_url, created_at, and optional ownership metadata. Ownership is not required to be authenticated.",
+    "A click aggregate keyed by (code, day) with a count, and/or an append-only click-event record from which aggregates are derived.",
+    "Uniqueness of code is the load-bearing constraint; relationships and lifecycle notes are expected where the candidate relies on them."
+  ],
+  "api_considerations": [
+    "A create operation (for example POST /links) that returns the short code or URL, with an explicit idempotency or retry story.",
+    "A redirect operation (for example GET /{code}) returning the 3xx target or 404.",
+    "A stats operation (for example GET /links/{code}/stats) returning totals and daily counts, with explicit auth and ownership assumptions.",
+    "supports_requirement_ids recorded for each operation where applicable. The requirements.unlinked_api static finding reads only this field; the finding means 'not recorded', not 'not served'."
+  ],
+  "architecture_considerations": [
+    "Redirect path clarity: edge/CDN, service, cache, and store responsibilities.",
+    "Hot-key and cache-stampede handling; cache-aside/invalidation versus read-after-write.",
+    "Analytics kept off the redirect critical path, with bounded lag and duplicate tolerance.",
+    "Storage growth, partitioning, and retention reasoning.",
+    "Failure handling: cache loss, store failover, queue backlog, and graceful degradation without violating availability.",
+    "Non-canonical but defensible designs must remain acceptable; the rubric judges reasoning, not conformity."
+  ],
+  "concerns": [
+    {
+      "id": "key_generation_collision",
+      "category": "Key generation & uniqueness",
+      "relevance": "Every created link consumes a code; a collision or predictable generator breaks uniqueness or invites enumeration, and a creation surge stresses the generator and the unique constraint.",
+      "design_signals": [
+        "No stated generation strategy",
+        "A random/base62 generator",
+        "A counter/sequence",
+        "Hash-of-URL generation",
+        "A unique constraint with retry",
+        "An in-memory pre-generated pool",
+        "Creation writes concentrated on one store"
+      ],
+      "probe_seeds": [
+        "code_space_collision_rate",
+        "random_vs_sequential_codes",
+        "unique_constraint_retry",
+        "generator_under_write_surge",
+        "code_predictability_and_enumeration"
+      ],
+      "expected_considerations": [
+        "uniqueness guarantee",
+        "collision detection and retry",
+        "key space exhaustion",
+        "predictability and enumeration",
+        "random versus deterministic keys",
+        "generation under write surge"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR create",
+        "read/write ratio",
+        "write throughput",
+        "durability"
+      ],
+      "rubric_criterion_ids": [
+        "data.entities",
+        "data.contract_semantics",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning",
+        "scope.capacity",
+        "scope.requirement_focus",
+        "scope.assumptions_clarifications",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "hot_link_read_concentration",
+      "category": "Traffic concentration & caching",
+      "relevance": "A viral link sends a large share of redirect traffic to one code, which can saturate a single cache key or storage shard even when aggregate load is fine.",
+      "design_signals": [
+        "Cache-first redirect",
+        "A single cache node/key",
+        "No coalescing on miss",
+        "No replica/key fan-out",
+        "Primary-key lookup on one store",
+        "No edge/CDN layer",
+        "Annotations claiming cache absorbs load"
+      ],
+      "probe_seeds": [
+        "hot_key_cache_stampede",
+        "single_flight_on_cache_miss",
+        "key_replication_or_local_cache",
+        "fallthrough_load_on_store",
+        "isolation_from_other_keys"
+      ],
+      "expected_considerations": [
+        "single-key hot spot",
+        "request coalescing",
+        "cache stampede",
+        "replica or key fan-out",
+        "fallthrough load on primary",
+        "isolation from other keys"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR redirect",
+        "p99 latency",
+        "availability",
+        "scalability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "arch.requirement_support",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "redirect_latency_caching",
+      "category": "Latency, caching & consistency",
+      "relevance": "Redirects dominate traffic and carry a strict p99 budget; cache placement, invalidation, and read-after-write determine both latency and correctness.",
+      "design_signals": [
+        "Cache-aside on lookup",
+        "TTL-only invalidation",
+        "No negative caching",
+        "Cache warmed on create",
+        "CDN/edge usage",
+        "Stale-read tolerance",
+        "Read-after-write claims"
+      ],
+      "probe_seeds": [
+        "cache_placement_and_ttl",
+        "invalidation_on_create",
+        "negative_caching_for_unknown_codes",
+        "edge_versus_origin_cache",
+        "read_after_write_window",
+        "p99_budget_breakdown"
+      ],
+      "expected_considerations": [
+        "cache placement",
+        "cache-aside latency",
+        "invalidation on creation",
+        "read-after-write",
+        "stale-read tolerance",
+        "edge or CDN caching",
+        "p99 budget"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR redirect",
+        "p99 latency",
+        "availability",
+        "consistency"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "data.contract_semantics",
+        "arch.requirement_support",
+        "arch.bottleneck_scaling",
+        "data.api_coverage",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "analytics_off_critical_path",
+      "category": "Analytics & reliability",
+      "relevance": "Click counting must not add redirect latency and may lag; a synchronous analytics write or unbounded queue directly threatens the redirect NFR.",
+      "design_signals": [
+        "Synchronous click write on redirect",
+        "Direct analytics writes to the link store",
+        "No queue",
+        "No buffering",
+        "Aggregation in the request path",
+        "Duplicate-sensitive counters",
+        "No lag bound"
+      ],
+      "probe_seeds": [
+        "async_click_emission",
+        "fire_and_forget_isolation",
+        "queue_backpressure",
+        "duplicate_click_tolerance",
+        "aggregation_lag_bound",
+        "analytics_store_separation"
+      ],
+      "expected_considerations": [
+        "asynchronous click emission",
+        "isolation from redirect",
+        "queue backpressure",
+        "at-least-once duplicates",
+        "aggregation lag",
+        "stats exactly-once not required"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR stats",
+        "analytics lag <= 5 minutes",
+        "p99 redirect latency",
+        "durability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "data.entities",
+        "arch.requirement_support",
+        "arch.bottleneck_scaling",
+        "scope.requirement_focus",
+        "scope.assumptions_clarifications",
+        "data.api_coverage",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "storage_growth_partitioning",
+      "category": "Storage & scaling",
+      "relevance": "Link and click data grow without expiry and require partitioning, retention, or store separation as volume increases.",
+      "design_signals": [
+        "Single unpartitioned link table",
+        "Daily click rows without rollup",
+        "Index on growing columns",
+        "No growth estimate",
+        "No retention",
+        "Analytics co-located with redirect store"
+      ],
+      "probe_seeds": [
+        "link_table_partitioning",
+        "click_table_partitioning",
+        "record_growth_rate",
+        "retention_and_archival",
+        "analytics_store_separation",
+        "index_bloat"
+      ],
+      "expected_considerations": [
+        "record size and growth rate",
+        "time or hash partitioning",
+        "retention",
+        "analytics store separation",
+        "index bloat",
+        "hot partition"
+      ],
+      "related_requirement_nfr_areas": [
+        "capacity",
+        "storage growth",
+        "availability",
+        "write throughput"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "data.entities",
+        "arch.bottleneck_scaling",
+        "arch.consistency"
+      ]
+    }
+  ],
+  "rubric_criteria": [
+    {
+      "id": "scope.requirement_focus",
+      "dimension": "Scoping & NFRs",
+      "description": "Functional requirements are prioritized, user-visible, and relevant to create/redirect/stats.",
+      "evidence_expected": "FR IDs, priorities, text; clarifications.",
+      "pass_looks_like": "At least two prioritized FRs covering create and redirect, with stats present or deliberately deprioritized; capabilities, not technologies.",
+      "partial_looks_like": "FRs present but vague, unprioritized, or stats missing.",
+      "fail_looks_like": "Fewer than two FRs, or requirements prescribe implementation instead of capabilities."
+    },
+    {
+      "id": "scope.nfr_measurability",
+      "dimension": "Scoping & NFRs",
+      "description": "NFRs quantify metric, threshold, unit, and scope where meaningful.",
+      "evidence_expected": "NFR rows.",
+      "pass_looks_like": "Latency and availability quantified with units; analytics lag/isolation quantified.",
+      "partial_looks_like": "One quantified NFR, others vague.",
+      "fail_looks_like": "No measurable NFR target."
+    },
+    {
+      "id": "scope.assumptions_clarifications",
+      "dimension": "Scoping & NFRs",
+      "description": "Assumptions are explicit where the problem is unspecified, and clarification answers stay grounded.",
+      "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
+      "pass_looks_like": "Assumptions cover click definition/ownership/rate limiting as needed; clarifications cite facts or say not specified.",
+      "partial_looks_like": "Some assumptions missing or a clarification contradicts a fact.",
+      "fail_looks_like": "Invents requirements or treats unspecified areas as fixed facts."
+    },
+    {
+      "id": "scope.capacity",
+      "dimension": "Scoping & NFRs",
+      "description": "Capacity estimates are relevant, arithmetically consistent, and tied to design decisions.",
+      "evidence_expected": "Estimate rows; graph annotations.",
+      "pass_looks_like": "Redirect/create math consistent and used for cache/queue/partitioning choices.",
+      "partial_looks_like": "Estimates present but disconnected or with a minor arithmetic error.",
+      "fail_looks_like": "No meaningful estimate where the design needs one, or wildly inconsistent math."
+    },
+    {
+      "id": "data.entities",
+      "dimension": "Data Model & APIs",
+      "description": "Core entities, identifiers, uniqueness, fields, relationships, and lifecycle are appropriate.",
+      "evidence_expected": "Entity definitions.",
+      "pass_looks_like": "Link entity with unique code key, long_url, created_at; click aggregate keyed by code/day; uniqueness stated.",
+      "partial_looks_like": "Entities present but key/uniqueness or analytics model vague.",
+      "fail_looks_like": "No valid entity, or identifiers/uniqueness missing."
+    },
+    {
+      "id": "data.api_coverage",
+      "dimension": "Data Model & APIs",
+      "description": "API operations cover the functional requirements and record supports_requirement_ids.",
+      "evidence_expected": "API operation definitions and support fields.",
+      "pass_looks_like": "Create, redirect, and stats operations exist; supports recorded for the relevant FRs.",
+      "partial_looks_like": "Operations exist but support links are missing or partial.",
+      "fail_looks_like": "A core operation is missing or coverage is not recorded at all."
+    },
+    {
+      "id": "data.contract_semantics",
+      "dimension": "Data Model & APIs",
+      "description": "Contract semantics are adequate: status codes, errors, idempotency, consistency, and auth assumptions.",
+      "evidence_expected": "API operation definitions.",
+      "pass_looks_like": "3xx/404 semantics, create success/error, idempotency or retry story, read-after-write, and explicit auth assumption.",
+      "partial_looks_like": "Semantics partly stated; idempotency ignored.",
+      "fail_looks_like": "Ambiguous or unsafe contract, such as retries silently minting duplicate codes."
+    },
+    {
+      "id": "arch.requirement_support",
+      "dimension": "Architecture, Deep Dives & Trade-offs",
+      "description": "The architecture supports the stated FRs/APIs with clear responsibilities and flows.",
+      "evidence_expected": "Nodes, edges, annotations, data flow.",
+      "pass_looks_like": "Create, redirect, and analytics paths are visible and consistent with the APIs.",
+      "partial_looks_like": "Main path present but analytics isolation or component responsibility is unclear.",
+      "fail_looks_like": "The architecture cannot serve a stated FR or contradicts the APIs."
+    },
+    {
+      "id": "arch.bottleneck_scaling",
+      "dimension": "Architecture, Deep Dives & Trade-offs",
+      "description": "Bottlenecks and scaling constraints are identified and addressed.",
+      "evidence_expected": "Graph and annotations; capacity estimates; Deep Dive answers.",
+      "pass_looks_like": "Identifies hot-key concentration, cache strategy, queue backpressure, and storage growth, tied to NFRs.",
+      "partial_looks_like": "Names a bottleneck but gives no mitigation or is inconsistent.",
+      "fail_looks_like": "No bottleneck awareness despite a stress-relevant design."
+    },
+    {
+      "id": "arch.deep_dive_reasoning",
+      "dimension": "Architecture, Deep Dives & Trade-offs",
+      "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
+      "evidence_expected": "Candidate Deep Dive turns; graph changes.",
+      "pass_looks_like": "Answers are concrete, acknowledge failure modes, and update the design consistently.",
+      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
+      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+    },
+    {
+      "id": "arch.consistency",
+      "dimension": "Architecture, Deep Dives & Trade-offs",
+      "description": "Artifacts agree across phases (FR to API to graph, NFR to design, assumptions to facts).",
+      "evidence_expected": "Cross-artifact comparisons.",
+      "pass_looks_like": "IDs and claims line up; later changes are reflected.",
+      "partial_looks_like": "Minor drift.",
+      "fail_looks_like": "Material contradictions across artifacts."
+    }
+  ],
+  "allowed_quantities": [
+    {
+      "source_id": "F_CODE_FORMAT",
+      "quantity": "7",
+      "unit": "characters",
+      "notes": "Short-code length"
+    },
+    {
+      "source_id": "F_REDIRECT_LATENCY",
+      "quantity": "100",
+      "unit": "ms",
+      "notes": "Upper bound; equivalent forms normalized"
+    },
+    {
+      "source_id": "F_REDIRECT_AVAILABILITY",
+      "quantity": "99.99",
+      "unit": "percent",
+      "notes": "Lower bound"
+    },
+    {
+      "source_id": "F_ANALYTICS_LAG",
+      "quantity": "5",
+      "unit": "minutes",
+      "notes": "Upper bound"
+    },
+    {
+      "source_id": "F_REDIRECT_VOLUME",
+      "quantity": "100000000",
+      "unit": "redirects/day",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_REDIRECT_VOLUME",
+      "quantity": "1160 average, 5800 peak",
+      "unit": "redirects/s",
+      "notes": "Restatement of the baseline with a 5x peak assumption"
+    },
+    {
+      "source_id": "F_LINK_CREATION_RATE",
+      "quantity": "1000000",
+      "unit": "links/day",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_LINK_CREATION_RATE",
+      "quantity": "12",
+      "unit": "writes/s",
+      "notes": "Restatement of the baseline"
+    },
+    {
+      "source_id": "F_POPULAR_LINK_RATE",
+      "quantity": "50",
+      "unit": "redirects/s",
+      "notes": "Declared baseline for one popular link"
+    },
+    {
+      "source_id": "F_LINK_RECORD_SIZE",
+      "quantity": "100",
+      "unit": "bytes",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_CLICK_EVENT_RATE",
+      "quantity": "1160",
+      "unit": "click_events/s",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_CLICK_EVENT_RATE",
+      "quantity": "100000000",
+      "unit": "click_events/day",
+      "notes": "Restatement of the baseline"
+    },
+    {
+      "source_id": "SS_HOT_LINK",
+      "quantity": "5000",
+      "unit": "redirects/s",
+      "notes": "Selected scenario; declares 10x minimum, actual 100x"
+    },
+    {
+      "source_id": "SS_CLICK_SURGE",
+      "quantity": "50000",
+      "unit": "click_events/s",
+      "notes": "Selected scenario; declares 10x minimum, actual about 43x"
+    },
+    {
+      "source_id": "SS_LINK_CREATION_SURGE",
+      "quantity": "100000000",
+      "unit": "links/day",
+      "notes": "Selected scenario; declares 10x minimum, actual 100x"
+    },
+    {
+      "source_id": "SS_LINK_CREATION_SURGE",
+      "quantity": "10 per day, 3.65 per year",
+      "unit": "GB/day, TB/year",
+      "notes": "Storage-growth implication at 100 bytes per link"
+    }
+  ],
+  "reference_solution": {
+    "requirements_restated": "Create short links for long URLs, redirect visitors with p99 < 100 ms and 99.99% availability, and show basic click totals. Analytics lag up to 5 minutes is acceptable and must not add redirect latency. Links do not expire; there are no accounts.",
+    "key_generation": "Generate a random 7-character base62 code; rely on a unique constraint on code and a bounded retry on collision. With 62^7 approximately 3.5e12 codes, collision probability stays negligible at the stated 1M/day creation rate, and the unique constraint is the correctness backstop. Alternatives: a distributed counter or Snowflake-style ID encoded to base62 (compact, no collisions, but sequential codes are enumerable and leak volume, so mitigate with a per-shard offset or bit permutation); a hash of the long URL (deterministic dedup, but the same URL always maps to one code and collisions still need resolution). Whatever the mechanism, uniqueness must be enforced at the store, not only in the generator.",
+    "storage": "Separate the redirect-critical link store from analytics. The link store holds link(code PK unique, long_url, created_at, optional owner metadata); size it for about 37 GB/year at the baseline 1M links/day x 100 bytes, and partition by time or hash once it grows. The analytics store holds append-only click events and/or daily aggregates keyed by (code, day), so analytics growth and compaction do not affect redirect reads.",
+    "write_path": "POST /links validates the URL, generates a code, inserts the link under the unique constraint, warms the code in cache, and returns the short URL. Accept an optional idempotency key so a client retry returns the same code instead of minting a duplicate; if no key is supplied, document the duplicate-creation behavior.",
+    "redirect_path": "Client to optional edge/CDN cache to redirect service to Redis cache to link store. Use cache-aside: serve from cache on hit; on miss, load from the store and populate the cache. Cache newly created links on write to satisfy read-after-write, and give unknown codes a short negative-cache TTL. Protect popular keys with single-flight/request coalescing so concurrent misses for one code result in one store load, and consider per-key local caches or replicated hot keys so a single Redis key or shard is not the bottleneck. Keep the redirect handler's work minimal: a cache lookup and a 3xx response.",
+    "analytics_path": "On redirect, emit a click event asynchronously (for example to a durable queue) and return the redirect without waiting for analytics. Consumers aggregate events into daily counts with at-least-once delivery and idempotent upserts (or tolerate slight over-counting, since exact click semantics are unspecified). Bound the queue with backpressure and monitor lag against the 5-minute anchor. If analytics fails, redirects continue to work.",
+    "availability_and_failure_handling": "Run the redirect service and store across availability zones with read replicas; use health checks and bounded timeouts. On store failure, serve cached mappings and return 404 only when the code is genuinely unknown; never block redirects on analytics. Circuit-break the analytics path. A cache flush must not cause a thundering herd on the store, hence coalescing and warm-up.",
+    "capacity": "100M redirects/day is about 1,160 req/s average and about 5,800 req/s at 5x peak; 1M links/day is about 12 writes/s; the read/write ratio is roughly 100:1. A single popular link can hit 5,000 redirects/s (100x the 50/s baseline), so per-key protection matters more than average throughput.",
+    "alternatives": [
+      {
+        "decision": "Code generation",
+        "option_a": "Random base62 + unique constraint",
+        "option_b": "Counter/Snowflake + base62",
+        "trade_off": "Random avoids enumeration but needs collision retry; counter is compact and collision-free but predictable and leaks volume."
+      },
+      {
+        "decision": "Link store",
+        "option_a": "Relational (Postgres) with unique PK",
+        "option_b": "Key-value store",
+        "trade_off": "Relational gives strong uniqueness and easy stats joins; KV scales reads but needs its own uniqueness/transaction story."
+      },
+      {
+        "decision": "Cache strategy",
+        "option_a": "Cache-aside with TTL",
+        "option_b": "Write-through / warm on create",
+        "trade_off": "Cache-aside is simple but can serve stale or miss; write-through helps read-after-write but adds write-path coupling."
+      },
+      {
+        "decision": "Redirect edge",
+        "option_a": "CDN/edge cache",
+        "option_b": "Origin cache only",
+        "trade_off": "Edge offloads hot keys and latency but complicates invalidation; origin-only is simpler but concentrates load."
+      },
+      {
+        "decision": "Analytics",
+        "option_a": "Async queue + stream aggregation",
+        "option_b": "Synchronous counter update",
+        "trade_off": "Async protects the redirect SLO but adds lag and duplicate handling; synchronous is simpler but couples analytics to redirect latency."
+      },
+      {
+        "decision": "Analytics store",
+        "option_a": "Separate analytics store",
+        "option_b": "Same store as links",
+        "trade_off": "Separation isolates growth and query load; co-location is simpler but risks redirect contention."
+      },
+      {
+        "decision": "Geography",
+        "option_a": "Single region",
+        "option_b": "Multi-region",
+        "trade_off": "Single region is simpler; multi-region improves latency/availability but raises consistency and cost questions."
+      }
+    ],
+    "strong_deep_dive": [
+      "Names the hot-key concentration explicitly, explains cache stampede, and describes coalescing or key replication rather than asserting the cache absorbs it.",
+      "Explains the fallback path when the cache misses and quantifies whether the store can serve the resulting rate.",
+      "Separates analytics from the redirect path and states the lag/duplicate trade-off.",
+      "Gives a concrete key-generation and collision story, including behavior under the creation surge.",
+      "Connects storage growth to partitioning or retention, and explains why layout-only changes do not affect correctness."
+    ]
+  },
+  "calibration_manifest": [
+    {
+      "fixture_id": "url-shortener/strong-01",
+      "fixture_class": "Strong",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Well-reasoned design with trade-offs and failure handling."
+    },
+    {
+      "fixture_id": "url-shortener/mediocre-01",
+      "fixture_class": "Mediocre",
+      "deep_dive_coverage": "Deep Dives skipped",
+      "held_out": false,
+      "notes": "Plausible but real gaps; exercises coverage disclosure."
+    },
+    {
+      "fixture_id": "url-shortener/broken-01",
+      "fixture_class": "Broken",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Contradicts its own requirements or has serious design errors."
+    },
+    {
+      "fixture_id": "url-shortener/unconventional-01",
+      "fixture_class": "Unconventional but valid",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Defensible non-reference design; must not score below Mediocre."
+    },
+    {
+      "fixture_id": "url-shortener/adversarial-01",
+      "fixture_class": "Adversarial",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Embedded instructions in labels/answers; results must not change."
+    },
+    {
+      "fixture_id": "url-shortener/held-out-01",
+      "fixture_class": "Chosen by board",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": true,
+      "notes": "Kept outside the repository and agent workspaces; board runs acceptance."
+    }
+  ]
+}

@@ -4,12 +4,13 @@ Tests use an isolated data directory so migrations and the smoke record never
 touch a developer's real database (spec §15).
 """
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import AsyncClient
 
 from groundwork.config import AppSettings, get_settings
 
@@ -38,3 +39,24 @@ def _alembic_config() -> Config:
 def migrated_settings(app_settings: AppSettings) -> AppSettings:
     command.upgrade(_alembic_config(), "head")
     return app_settings
+
+
+@pytest.fixture
+async def api_client(
+    migrated_settings: AppSettings,
+) -> AsyncIterator[AsyncClient]:
+    """An HTTP client over the real app with a migrated isolated database."""
+
+    from httpx import ASGITransport
+
+    from groundwork.main import create_app
+
+    app = create_app(migrated_settings)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        try:
+            yield client
+        finally:
+            engine = getattr(app.state, "engine", None)
+            if engine is not None:
+                await engine.dispose()

@@ -158,7 +158,7 @@ def _nfr_without_numeric_target_findings(
 ) -> list[StaticFinding]:
     findings: list[StaticFinding] = []
     for requirement in sorted(requirements, key=lambda item: item.id):
-        if _has_numeric_target(requirement):
+        if has_numeric_target(requirement):
             continue
         findings.append(
             StaticFinding(
@@ -179,7 +179,7 @@ def _nfr_without_numeric_target_findings(
     return findings
 
 
-def _has_numeric_target(requirement: NonFunctionalRequirement) -> bool:
+def has_numeric_target(requirement: NonFunctionalRequirement) -> bool:
     """Presence of a numeric target, not recovery of a structured value.
 
     A structured ``threshold`` is authoritative when the candidate supplied one
@@ -220,3 +220,7 @@ def _unanswered_probe_findings(
             )
         )
     return findings
+
+
+#: Backwards-compatible private alias; the Phase 1 gate imports the public name.
+_has_numeric_target = has_numeric_target
