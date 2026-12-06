@@ -2,8 +2,8 @@
 
 Foundation records are the non-secret settings table and a smoke record used to
 prove data survives a restart. The Milestone 1 vertical slice adds the mutable
-interview session (spec §9) and a small idempotency record used by create/save
-retries (spec §5.2, §8.4).
+interview session (spec §9), its canonical graph draft, and a small idempotency
+record used by create/save retries (spec §5.2, §8.4).
 """
 
 from datetime import UTC, datetime
@@ -46,9 +46,11 @@ class SmokeRecord(Base):
 class InterviewSession(Base):
     """A mutable working session pinned to one catalog/profile version set.
 
-    Artifacts are stored as canonical JSON so the frozen artifact contracts stay
-    the single owner of their shape. ``revision`` advances on every successful
-    write and is the optimistic-concurrency token for saves and phase changes.
+    Artifacts and the canonical graph are stored as canonical JSON so the frozen
+    contracts stay the single owner of their shape. The graph document and its
+    layout are separate columns: a layout-only save never changes the semantic
+    graph. ``revision`` advances on every successful write and is the
+    optimistic-concurrency token for saves and phase changes.
     """
 
     __tablename__ = "interview_sessions"
@@ -65,6 +67,16 @@ class InterviewSession(Base):
     current_phase: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     artifacts_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    graph_document_json: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        default='{"schema_version":1,"nodes":[],"edges":[]}',
+    )
+    graph_layout_json: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        default='{"schema_version":1,"positions":{}}',
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )

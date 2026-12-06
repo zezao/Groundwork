@@ -7,6 +7,8 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from groundwork.contracts import (
+    GraphDocument,
+    GraphLayout,
     InterviewerProfileRef,
     KnowledgeProfileRef,
     ProblemRef,
@@ -28,6 +30,21 @@ class SaveArtifactsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     artifacts: SnapshotArtifacts
+    expected_revision: int | None = Field(default=None, ge=0)
+
+
+class SaveGraphRequest(BaseModel):
+    """A canonical graph draft and its separately stored layout.
+
+    ``document`` is the semantic graph; ``layout`` is presentation only. Both
+    use the frozen contracts, so raw React Flow objects never reach this
+    boundary.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    document: GraphDocument
+    layout: GraphLayout
     expected_revision: int | None = Field(default=None, ge=0)
 
 
@@ -57,6 +74,10 @@ class SessionResponse(BaseModel):
     revision: int
     versions: SessionVersions
     artifacts: SnapshotArtifacts
+    graph_document: GraphDocument
+    graph_layout: GraphLayout
+    content_hash: str
+    semantic_content_hash: str
     gates: GateSummary
     created_at: datetime
     updated_at: datetime
