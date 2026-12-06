@@ -10,6 +10,9 @@ export interface ShellHeaderProps {
   workbench: Workbench;
   onOpenPalette: () => void;
   onOpenShortcuts: () => void;
+  deepDiveOpen: boolean;
+  deepDiveAvailable: boolean;
+  onToggleDeepDive: () => void;
 }
 
 const PHASE_NAMES: Record<number, string> = {
@@ -30,6 +33,9 @@ export function ShellHeader({
   workbench,
   onOpenPalette,
   onOpenShortcuts,
+  deepDiveOpen,
+  deepDiveAvailable,
+  onToggleDeepDive,
 }: ShellHeaderProps) {
   const problemTitle = workbench.problem?.title ?? "No problem";
   const phase = workbench.session?.current_phase ?? 1;
@@ -103,6 +109,34 @@ export function ShellHeader({
           </svg>
         </Button>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <Button
+          variant={deepDiveOpen ? "primary" : "secondary"}
+          size="sm"
+          aria-pressed={deepDiveOpen}
+          onClick={onToggleDeepDive}
+          disabled={!deepDiveAvailable}
+          title={
+            deepDiveAvailable
+              ? "Open or close the adaptive Deep Dive panel"
+              : "Pass the architecture gate to start Deep Dives"
+          }
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.7V17h5.6v-1.5c0-.7.3-1.3.8-1.7A6 6 0 0 0 12 3Z"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M9.5 20h5"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </svg>
+          Deep Dives
+        </Button>
         <div
           className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
           aria-label="Session timer placeholder"

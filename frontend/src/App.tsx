@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 
-import type { NodeRole } from "./contracts";
+import type { ArtifactRef, NodeRole } from "./contracts";
 
 import { CanvasPane } from "./components/CanvasPane";
 import type { CanvasSelection } from "./components/canvas/adapter";
+import { DeepDivePanel } from "./components/deepdive/DeepDivePanel";
 import { GateStrip } from "./components/GateStrip";
 import { ShellHeader } from "./components/ShellHeader";
 import { SpecDrawer } from "./components/SpecDrawer";
@@ -39,6 +40,7 @@ import {
   type Theme,
 } from "./lib/theme";
 import { useCanvasHighlight } from "./lib/useCanvasHighlight";
+import { useDeepDive } from "./lib/useDeepDive";
 import { useWorkbench } from "./lib/useWorkbench";
 
 export default function App() {
@@ -48,12 +50,31 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [canvasSelection, setCanvasSelection] =
     useState<CanvasSelection | null>(null);
-  const { highlight: canvasHighlight } = useCanvasHighlight();
+  const [deepDiveOpen, setDeepDiveOpen] = useState(false);
+  const {
+    highlight: canvasHighlight,
+    highlightRefs,
+    clear: clearHighlight,
+  } = useCanvasHighlight();
   const workbench = useWorkbench();
+  const deepDive = useDeepDive(workbench.session, deepDiveOpen);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!deepDiveOpen) {
+      clearHighlight();
+      return;
+    }
+    const probe = deepDive.viewedProbe;
+    if (probe !== null) {
+      highlightRefs(probe.references);
+    } else {
+      clearHighlight();
+    }
+  }, [deepDiveOpen, deepDive.viewedProbe, highlightRefs, clearHighlight]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -109,6 +130,44 @@ export default function App() {
   const { artifacts, updateArtifacts, session } = workbench;
   const ready = workbench.status === "ready" && session !== null;
   const phase2Unlocked = ready && (session?.unlocked_phase ?? 1) >= 2;
+  const deepDiveAvailable = ready && (session?.unlocked_phase ?? 1) >= 3;
+
+  function toggleDeepDive(): void {
+    if (!deepDiveAvailable) {
+      return;
+    }
+    const next = !deepDiveOpen;
+    setDeepDiveOpen(next);
+    if (next) {
+      void workbench.changePhase(3);
+    }
+  }
+
+  function referenceLabel(ref: ArtifactRef): string {
+    const nodes = workbench.graph.document.nodes;
+    if (ref.artifact_type === "graph_node") {
+      return (
+        nodes.find((node) => node.id === ref.artifact_id)?.label ??
+        ref.artifact_id
+      );
+    }
+    if (ref.artifact_type === "graph_edge") {
+      const edge = workbench.graph.document.edges.find(
+        (candidate) => candidate.id === ref.artifact_id,
+      );
+      if (edge === undefined) {
+        return ref.artifact_id;
+      }
+      const source =
+        nodes.find((node) => node.id === edge.source_node_id)?.label ??
+        edge.source_node_id;
+      const target =
+        nodes.find((node) => node.id === edge.target_node_id)?.label ??
+        edge.target_node_id;
+      return `${source} → ${target}`;
+    }
+    return ref.artifact_id;
+  }
 
   const commands: Command[] = [];
   if (ready) {
@@ -234,6 +293,13 @@ export default function App() {
         }),
     });
 
+    commands.push({
+      id: "toggle-deep-dive",
+      label: deepDiveOpen ? "Close Deep Dives" : "Open Deep Dives",
+      hint: deepDiveAvailable ? "Phase 3" : "Locked",
+      run: toggleDeepDive,
+    });
+
     commands.push(
       {
         id: "go-scope",
@@ -275,9 +341,20 @@ export default function App() {
         workbench={workbench}
         onOpenPalette={() => setPaletteOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        deepDiveOpen={deepDiveOpen}
+        deepDiveAvailable={deepDiveAvailable}
+        onToggleDeepDive={toggleDeepDive}
       />
       <main className="flex min-h-0 flex-1">
-        {drawerOpen ? (
+        {deepDiveOpen && ready ? (
+          <DeepDivePanel
+            deepDive={deepDive}
+            canStart={deepDiveAvailable}
+            gateMessage="Complete the architecture gate — at least two connected components — to start Deep Dives."
+            referenceLabel={referenceLabel}
+            onCollapse={() => setDeepDiveOpen(false)}
+          />
+        ) : drawerOpen ? (
           <SpecDrawer workbench={workbench} onCollapse={() => setDrawerOpen(false)} />
         ) : null}
         <CanvasPane

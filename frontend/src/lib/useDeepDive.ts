@@ -1,0 +1,495 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import type { SessionResponse } from "./api";
+import {
+  ApiError,
+  fetchDeepDive,
+  fetchDeepDiveProbe,
+  finishDeepDive,
+  newIdempotencyKey,
+  skipDeepDiveProbe,
+  startDeepDive,
+  submitDeepDiveTurn,
+  type DeepDiveState,
+  type DeepDiveTurnView,
+  type ProbeDetail,
+  type ProbeView,
+} from "./api";
+
+export type DeepDiveLoadStatus = "idle" | "loading" | "ready" | "error";
+
+export type DeepDiveOperation =
+  | "load"
+  | "generate"
+  | "turn"
+  | "skip"
+  | "finish"
+  | "revisit";
+
+/**
+ * A recoverable Deep Dive operation error. `retryable` is false for terminal
+ * configuration/state errors (for example an unconfigured provider) where
+ * repeating the same request cannot help without a user/config change.
+ */
+export interface DeepDiveError {
+  operation: DeepDiveOperation;
+  message: string;
+  code: string | null;
+  category: string | null;
+  retryable: boolean;
+}
+
+interface PendingTurn {
+  probeId: string;
+  content: string;
+  key: string;
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "Something went wrong.";
+}
+
+function toError(error: unknown, operation: DeepDiveOperation): DeepDiveError {
+  if (error instanceof ApiError) {
+    const category =
+      typeof error.detail.category === "string" ? error.detail.category : null;
+    return {
+      operation,
+      message: error.message,
+      code: error.code,
+      category,
+      retryable: error.status === 0 || error.status >= 500,
+    };
+  }
+  return {
+    operation,
+    message: messageOf(error),
+    code: null,
+    category: null,
+    retryable: true,
+  };
+}
+
+export interface DeepDive {
+  status: DeepDiveLoadStatus;
+  state: DeepDiveState | null;
+  loadError: string | null;
+  error: DeepDiveError | null;
+  starting: boolean;
+  submitting: boolean;
+  skipping: boolean;
+  finishing: boolean;
+  revisiting: boolean;
+  draft: string;
+  activeProbe: ProbeView | null;
+  viewedProbe: ProbeView | null;
+  viewedTurns: DeepDiveTurnView[];
+  revisitedProbeId: string | null;
+  setDraft: (value: string) => void;
+  refresh: () => Promise<void>;
+  start: () => Promise<void>;
+  submit: () => Promise<void>;
+  retry: () => Promise<void>;
+  skip: () => Promise<void>;
+  finish: () => Promise<void>;
+  revisit: (probeId: string) => Promise<void>;
+  closeRevisit: () => void;
+  clearError: () => void;
+}
+
+function activeProbeOf(state: DeepDiveState | null): ProbeView | null {
+  if (state === null || state.active_probe_id === null) {
+    return null;
+  }
+  return (
+    state.probes.find((probe) => probe.probe_id === state.active_probe_id) ??
+    null
+  );
+}
+
+/**
+ * Owns the Deep Dive panel's view state. The backend owns every transition; this
+ * hook only issues domain operations, keeps a per-probe draft, and surfaces the
+ * recoverable errors the panel renders. Candidate turns are retried with the
+ * same idempotency key so a browser retry never duplicates a saved answer
+ * (spec §5.6, §8.2).
+ */
+export function useDeepDive(
+  session: SessionResponse | null,
+  enabled: boolean,
+): DeepDive {
+  const [status, setStatus] = useState<DeepDiveLoadStatus>("idle");
+  const [state, setState] = useState<DeepDiveState | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<DeepDiveError | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [revisiting, setRevisiting] = useState(false);
+  const [draft, setDraftState] = useState("");
+  const [revisited, setRevisited] = useState<ProbeDetail | null>(null);
+
+  const sessionRef = useRef<SessionResponse | null>(session);
+  const stateRef = useRef<DeepDiveState | null>(state);
+  const errorRef = useRef<DeepDiveError | null>(error);
+  const mountedRef = useRef(true);
+  const draftsRef = useRef<Record<string, string>>({});
+  const draftKeyRef = useRef<string | null>(null);
+  const pendingTurnRef = useRef<PendingTurn | null>(null);
+  const generateKeyRef = useRef<string | null>(null);
+  const skipKeyRef = useRef<{ probeId: string; key: string } | null>(null);
+  const finishKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    errorRef.current = error;
+  }, [error]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const applyState = useCallback((next: DeepDiveState) => {
+    stateRef.current = next;
+    setState(next);
+    const activeId = next.active_probe_id;
+    if (activeId !== draftKeyRef.current) {
+      draftKeyRef.current = activeId;
+      setDraftState(activeId ? draftsRef.current[activeId] ?? "" : "");
+    }
+    setRevisited((current) => {
+      if (current === null) {
+        return null;
+      }
+      return next.probes.some((probe) => probe.probe_id === current.probe.probe_id)
+        ? current
+        : null;
+    });
+  }, []);
+
+  const load = useCallback(
+    async (quiet = false): Promise<void> => {
+      const current = sessionRef.current;
+      if (current === null) {
+        return;
+      }
+      if (!quiet) {
+        setStatus("loading");
+        setLoadError(null);
+      }
+      try {
+        const next = await fetchDeepDive(current.id);
+        if (!mountedRef.current) {
+          return;
+        }
+        applyState(next);
+        setStatus("ready");
+      } catch (caught) {
+        if (!mountedRef.current) {
+          return;
+        }
+        if (!quiet) {
+          setStatus("error");
+          setLoadError(messageOf(caught));
+        }
+      }
+    },
+    [applyState],
+  );
+
+  useEffect(() => {
+    if (!enabled || session === null) {
+      setStatus("idle");
+      return;
+    }
+    void load();
+    // Only re-load when the panel opens or the session changes, not on every
+    // state bump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, session?.id, load]);
+
+  const setDraft = useCallback((value: string) => {
+    setDraftState(value);
+    const key = draftKeyRef.current;
+    if (key !== null) {
+      draftsRef.current[key] = value;
+    }
+  }, []);
+
+  const start = useCallback(async (): Promise<void> => {
+    const current = sessionRef.current;
+    if (current === null) {
+      return;
+    }
+    if (generateKeyRef.current === null) {
+      generateKeyRef.current = newIdempotencyKey();
+    }
+    setStarting(true);
+    setError(null);
+    setRevisited(null);
+    try {
+      const next = await startDeepDive(current.id, generateKeyRef.current);
+      generateKeyRef.current = null;
+      if (!mountedRef.current) {
+        return;
+      }
+      applyState(next);
+      setStatus("ready");
+    } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
+      setError(toError(caught, "generate"));
+      // The request may have completed on the backend; reconcile quietly so a
+      // generated probe is never hidden behind a transient client error.
+      await load(true);
+    } finally {
+      if (mountedRef.current) {
+        setStarting(false);
+      }
+    }
+  }, [applyState, load]);
+
+  const submitPendingTurn = useCallback(async (): Promise<void> => {
+    const current = sessionRef.current;
+    const pending = pendingTurnRef.current;
+    if (current === null || pending === null) {
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const next = await submitDeepDiveTurn(
+        current.id,
+        pending.probeId,
+        pending.content,
+        pending.key,
+      );
+      pendingTurnRef.current = null;
+      if (!mountedRef.current) {
+        return;
+      }
+      draftsRef.current[pending.probeId] = "";
+      if (draftKeyRef.current === pending.probeId) {
+        setDraftState("");
+      }
+      applyState(next);
+      setStatus("ready");
+    } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
+      setError(toError(caught, "turn"));
+      // The candidate response is committed before the interviewer turn, so a
+      // failed provider call still leaves a saved answer to show and retry.
+      await load(true);
+    } finally {
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
+    }
+  }, [applyState, load]);
+
+  const submit = useCallback(async (): Promise<void> => {
+    const active = activeProbeOf(stateRef.current);
+    const content = draft.trim();
+    if (active === null || content.length === 0) {
+      return;
+    }
+    pendingTurnRef.current = {
+      probeId: active.probe_id,
+      content,
+      key: newIdempotencyKey(),
+    };
+    await submitPendingTurn();
+  }, [draft, submitPendingTurn]);
+
+  const skip = useCallback(async (): Promise<void> => {
+    const current = sessionRef.current;
+    const active = activeProbeOf(stateRef.current);
+    if (current === null || active === null) {
+      return;
+    }
+    if (skipKeyRef.current?.probeId !== active.probe_id) {
+      skipKeyRef.current = { probeId: active.probe_id, key: newIdempotencyKey() };
+    }
+    setSkipping(true);
+    setError(null);
+    try {
+      const next = await skipDeepDiveProbe(
+        current.id,
+        active.probe_id,
+        skipKeyRef.current.key,
+      );
+      skipKeyRef.current = null;
+      pendingTurnRef.current = null;
+      draftsRef.current[active.probe_id] = "";
+      if (draftKeyRef.current === active.probe_id) {
+        setDraftState("");
+      }
+      if (!mountedRef.current) {
+        return;
+      }
+      applyState(next);
+      setStatus("ready");
+    } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
+      setError(toError(caught, "skip"));
+      await load(true);
+    } finally {
+      if (mountedRef.current) {
+        setSkipping(false);
+      }
+    }
+  }, [applyState, load]);
+
+  const finish = useCallback(async (): Promise<void> => {
+    const current = sessionRef.current;
+    if (current === null) {
+      return;
+    }
+    if (finishKeyRef.current === null) {
+      finishKeyRef.current = newIdempotencyKey();
+    }
+    setFinishing(true);
+    setError(null);
+    try {
+      const next = await finishDeepDive(current.id, finishKeyRef.current);
+      finishKeyRef.current = null;
+      if (!mountedRef.current) {
+        return;
+      }
+      setRevisited(null);
+      applyState(next);
+      setStatus("ready");
+    } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
+      setError(toError(caught, "finish"));
+      await load(true);
+    } finally {
+      if (mountedRef.current) {
+        setFinishing(false);
+      }
+    }
+  }, [applyState, load]);
+
+  const retry = useCallback(async (): Promise<void> => {
+    const current = errorRef.current;
+    if (current === null) {
+      return;
+    }
+    if (current.operation === "generate" || current.operation === "load") {
+      await start();
+      return;
+    }
+    if (current.operation === "turn") {
+      await submitPendingTurn();
+      return;
+    }
+    if (current.operation === "skip") {
+      await skip();
+      return;
+    }
+    if (current.operation === "finish") {
+      await finish();
+      return;
+    }
+    await load();
+  }, [start, submitPendingTurn, skip, finish, load]);
+
+  const revisit = useCallback(
+    async (probeId: string): Promise<void> => {
+      const current = sessionRef.current;
+      if (current === null) {
+        return;
+      }
+      setRevisiting(true);
+      setError(null);
+      try {
+        const detail = await fetchDeepDiveProbe(current.id, probeId);
+        if (!mountedRef.current) {
+          return;
+        }
+        setRevisited(detail);
+      } catch (caught) {
+        if (!mountedRef.current) {
+          return;
+        }
+        setError(toError(caught, "revisit"));
+      } finally {
+        if (mountedRef.current) {
+          setRevisiting(false);
+        }
+      }
+    },
+    [],
+  );
+
+  const closeRevisit = useCallback(() => {
+    setRevisited(null);
+  }, []);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const activeProbe = useMemo(() => activeProbeOf(state), [state]);
+  const viewedProbe = revisited?.probe ?? activeProbe;
+  const viewedTurns = useMemo(() => {
+    if (revisited !== null) {
+      return revisited.turns;
+    }
+    if (state === null || activeProbe === null) {
+      return [];
+    }
+    return state.turns.filter((turn) => turn.probe_id === activeProbe.probe_id);
+  }, [revisited, state, activeProbe]);
+
+  return {
+    status,
+    state,
+    loadError,
+    error,
+    starting,
+    submitting,
+    skipping,
+    finishing,
+    revisiting,
+    draft,
+    activeProbe,
+    viewedProbe,
+    viewedTurns,
+    revisitedProbeId: revisited?.probe.probe_id ?? null,
+    setDraft,
+    refresh: () => load(),
+    start,
+    submit,
+    retry,
+    skip,
+    finish,
+    revisit,
+    closeRevisit,
+    clearError,
+  };
+}
