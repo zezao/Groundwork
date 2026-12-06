@@ -103,6 +103,21 @@ and follow-up count. The `HYPOTHETICAL` label is derived from
 `stress_scenario_id`, not question wording. Candidate turns are persisted
 before the next provider operation and are the only turns citable as evidence.
 
+The Milestone 1 Deep Dive slice makes two additive changes to these
+model-output shapes, both flagged for review because the contract package is
+frozen (spec §17.5):
+
+- `ProbeGenerationResult` gains optional `category`, `rationale`, and
+  `followup_focus` fields from spec §10.4. They are optional so a provider that
+  omits them is still representable; the persisted probe falls back to the
+  profile concern's category and leaves the rationale null.
+- `FollowUpResult.question_text` is optional when `close_probe` is true, because
+  a close carries no candidate-facing message (spec §10.5). A validator still
+  requires it when asking a follow-up.
+
+Neither change affects the persisted snapshot shape, the frontend contract, or
+the public OpenAPI request/response schemas.
+
 ## Excerpt normalization
 
 One versioned function (`EXCERPT_NORMALIZATION_VERSION = 1`) normalizes both
@@ -233,6 +248,61 @@ answer. Counts of rejected rules are recorded by rule ID only, never content.
 
 The clarification history is loaded for a submitted snapshot through
 `InterviewService.load_exchanges`; the submission task consumes that helper.
+
+### Deep Dives
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/sessions/{session_id}/deep-dive` | Current workflow state, probes, turns, and remaining budgets. |
+| `GET` | `/api/sessions/{session_id}/deep-dive/probes/{probe_id}` | Read-only revisit of one probe and its conversation. |
+| `POST` | `/api/sessions/{session_id}/deep-dive/probes` | Start Deep Dives or generate the next primary probe. |
+| `POST` | `/api/sessions/{session_id}/deep-dive/turns` | Submit one candidate response; may add a follow-up or close the probe. |
+| `POST` | `/api/sessions/{session_id}/deep-dive/probes/{probe_id}/skip` | Skip the active probe. |
+| `POST` | `/api/sessions/{session_id}/deep-dive/finish` | Finish Deep Dives early. |
+
+Every `POST` accepts an optional `Idempotency-Key`. A replay returns the original
+state response without a second provider call or a duplicate probe/message.
+Reusing the key for a different request is a `409`
+`deep_dive.idempotency_conflict`.
+
+`POST .../probes` returns `201` when it persists a new probe and `200` when the
+workflow completes instead (no eligible concern or primary-probe budget
+exhausted). The response is the same `DeepDiveStateResponse` in both cases.
+`POST .../turns` takes `{probe_id, content}` and returns the updated state with
+`201`.
+
+The state response contains the session-level `status` (`not_started`, `active`,
+`completed`, `finished_early`), the Standard profile budgets, probe and turn
+views, `active_probe_id`, and the remaining primary/follow-up budgets. Probe
+views expose the selected concern, category/topic, title, question, validated
+artifact references, the persisted `stress_scenario_id`, and a derived
+`is_hypothetical` flag. The internal selection rationale and the context
+snapshot/fingerprint are not returned.
+
+The backend owns every transition (spec §5.6). A probe is `active`, `completed`,
+or `skipped`; closing the last eligible probe or exhausting the primary budget
+moves the session to `completed`. Finishing early moves it to `finished_early`.
+Submitting a response to a probe that is not active, generating a second probe
+while one is active, or acting after completion is a `409`
+`deep_dive.probe_active`/`deep_dive.not_active`/`deep_dive.finished`.
+
+`POST .../turns` commits the candidate turn before requesting the next
+interviewer action. If the provider fails, the response is still saved and the
+call is a `502` `deep_dive.provider_failed` with a sanitized category; a retry
+with the same key resumes generation without duplicating the candidate message.
+Model output that fails tier-1/tier-2 checks gets at most one constrained repair
+and then a `502` `deep_dive.validation_failed` carrying stable `rule_ids` only,
+never candidate or prompt text. Rejections are counted by rule ID in
+`validation_rule_counts`.
+
+The context builder reads the design only through the shared
+`DesignContextProjection` (§8.5); each probe stores the canonical projection
+snapshot and fingerprint it was generated from. The follow-up prompt receives the
+active probe, its conversation, the latest projection, and the remaining budget.
+Candidate text is delimited as untrusted data and never concatenated into
+instructions. An unconfigured provider is a `409` `deep_dive.not_configured`;
+a pinned profile-version mismatch is a `409`
+`deep_dive.profile_version_mismatch`.
 
 ### Phase gates
 

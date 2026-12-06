@@ -3,8 +3,9 @@
 Foundation records are the non-secret settings table and a smoke record used to
 prove data survives a restart. The Milestone 1 vertical slice adds the mutable
 interview session (spec §9), its canonical graph draft, Phase 1 clarification
-history, per-rule validation counters, and a small idempotency record used by
-create/save/clarification retries (spec §5.2, §8.4, §10.10).
+history, Deep Dive probes and conversation turns, per-rule validation counters,
+and a small idempotency record used by create/save/clarification/Deep Dive
+retries (spec §5.2, §5.6, §8.4, §10.10).
 """
 
 from datetime import UTC, datetime
@@ -74,6 +75,12 @@ class InterviewSession(Base):
     interviewer_profile_id: Mapped[str] = mapped_column(String(128), nullable=False)
     interviewer_profile_version: Mapped[str] = mapped_column(String(128), nullable=False)
     current_phase: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    #: Session-level Deep Dive outcome (spec §5.6): one of ``not_started``,
+    #: ``active``, ``completed``, or ``finished_early``. Provider-operation
+    #: pending/failed state never lives here.
+    deep_dive_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="not_started"
+    )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     artifacts_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     graph_document_json: Mapped[str] = mapped_column(
@@ -170,3 +177,89 @@ class ValidationRuleCount(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class DeepDiveProbeRecord(Base):
+    """One persisted primary probe (spec §5.6, §9, §10.4).
+
+    The frozen ``DeepDiveProbe`` contract owns the persisted shape; this table
+    stores its canonical JSON columns. ``context_snapshot_json`` keeps the
+    projection the probe was generated from so the question stays understandable
+    after the candidate edits or deletes a referenced node. ``rationale`` is
+    internal selection metadata and is never returned by the candidate-facing API.
+    """
+
+    __tablename__ = "deep_dive_probes"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "probe_order", name="uq_deep_dive_probe_session_order"
+        ),
+    )
+
+    probe_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    probe_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    concern_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    topic: Mapped[str] = mapped_column(String(128), nullable=False)
+    category: Mapped[str] = mapped_column(String(128), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    references_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    stress_scenario_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    context_snapshot_json: Mapped[str] = mapped_column(Text, nullable=False)
+    versions_json: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    follow_up_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class DeepDiveTurnRecord(Base):
+    """One persisted interviewer or candidate Deep Dive turn (spec §9, §10.5).
+
+    The per-probe sequence is unique so a retry cannot create a duplicate
+    interviewer or candidate message (spec §8.4). Interviewer turns retain
+    provider/model/prompt metadata; candidate turns carry no provider metadata.
+    """
+
+    __tablename__ = "deep_dive_turns"
+    __table_args__ = (
+        UniqueConstraint(
+            "probe_id", "sequence", name="uq_deep_dive_turn_probe_sequence"
+        ),
+    )
+
+    turn_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    probe_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("deep_dive_probes.probe_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    operation: Mapped[str] = mapped_column(String(32), nullable=False)
+    artifact_refs_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    provider: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    prompt_template_version: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+

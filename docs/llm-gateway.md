@@ -28,6 +28,16 @@ messages, and the gateway adds only structural output-format instructions. The
 clarification result moved into `groundwork.contracts` with the Phase 1 slice
 (GRO-14); the `interview` module owns its grounding validation.
 
+The Deep Dive slice (GRO-16) validates `ProbeGenerationResult` and
+`FollowUpResult` in the `deep_dives` service after the gateway parses them. Its
+additive contract change is recorded in `docs/api-contracts.md`: a probe result
+may carry `category`, `rationale`, and `followup_focus`, and a follow-up result
+may omit `question_text` when `close_probe` is true. The gateway exposes an
+`allow_repair` flag for the two Deep Dive operations; the service sets it to
+false on its own repair call, so the gateway's malformed-output repair and the
+service's tier-validation repair never stack. A request has at most one
+constrained repair attempt (spec §10.9).
+
 ## Model transport
 
 `ModelTransport` is the replaceable boundary. `LiteLLMTransport` is the only

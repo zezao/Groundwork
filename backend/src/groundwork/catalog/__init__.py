@@ -5,6 +5,12 @@ reference solutions. The catalog is checked-in application data parsed once into
 frozen models; no runtime path reads an authoring document.
 """
 
+from .interviewer import (
+    InterviewerProfile,
+    UnknownInterviewerProfileError,
+    get_interviewer_profile,
+    list_interviewer_profiles,
+)
 from .profile import (
     AllowedQuantity,
     CalibrationManifestEntry,
@@ -34,14 +40,18 @@ __all__ = [
     "CatalogValidationError",
     "Concern",
     "Difficulty",
+    "InterviewerProfile",
     "ProblemProfile",
     "ReferenceAlternative",
     "ReferenceSolution",
     "RubricCriterion",
     "StressScenario",
+    "UnknownInterviewerProfileError",
     "UnknownProblemError",
     "UnspecifiedArea",
+    "get_interviewer_profile",
     "get_problem",
+    "list_interviewer_profiles",
     "list_problems",
     "parse_problem_profile",
     "validate_problem_profile",

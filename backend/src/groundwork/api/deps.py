@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from groundwork.config import AppSettings
 from groundwork.db import create_engine, create_sessionmaker
+from groundwork.deep_dives.errors import DeepDiveNotConfiguredError
+from groundwork.deep_dives.service import DeepDiveService
 from groundwork.interview.errors import ClarificationNotConfiguredError
 from groundwork.interview.service import InterviewService
 from groundwork.llm_gateway import LiteLLMTransport, LLMGateway, ModelTarget, get_registry
@@ -83,4 +85,32 @@ def get_interview_service(request: Request) -> InterviewService:
     return InterviewService(
         get_llm_gateway(request),
         get_clarification_target_resolver(request),
+    )
+
+
+def get_deep_dive_target_resolver(request: Request) -> TargetResolver:
+    """Resolve the active interviewer provider/model/key for a Deep Dive."""
+
+    injected = getattr(request.app.state, "deep_dive_target_resolver", None)
+    if injected is not None:
+        return cast(TargetResolver, injected)
+
+    async def resolve() -> ModelTarget:
+        service = SettingsService(
+            sessionmaker_for(request),
+            get_registry(),
+            SecretStore(_settings_for(request).secrets_dir),
+        )
+        try:
+            return await service.resolve_target()
+        except (SettingsError, SecretStoreError) as exc:
+            raise DeepDiveNotConfiguredError(str(exc)) from None
+
+    return resolve
+
+
+def get_deep_dive_service(request: Request) -> DeepDiveService:
+    return DeepDiveService(
+        get_llm_gateway(request),
+        get_deep_dive_target_resolver(request),
     )

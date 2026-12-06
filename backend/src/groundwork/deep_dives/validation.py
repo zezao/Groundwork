@@ -14,13 +14,18 @@ allowed-quantities set; nothing here is specific to the walkthrough material.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
-from groundwork.contracts import DesignContextProjection
-
-RULE_SET_VERSION = "1"
+from groundwork.contracts import (
+    DesignContextProjection,
+    FollowUpResult,
+    NodeRole,
+    ProbeGenerationResult,
+)
 
 #: Tier-2 lint rule ids. They are stable keys for the local rejection counters.
 RULE_QUESTION_COUNT = "tier2.question_count"
@@ -28,8 +33,56 @@ RULE_VERDICT_VOCABULARY = "tier2.verdict_vocabulary"
 RULE_UNSOURCED_QUANTITY = "tier2.unsourced_quantity"
 RULE_EXPECTED_CONSIDERATION_OVERLAP = "tier2.expected_consideration_overlap"
 
-#: Tier-1 structural rule id.
+#: Tier-1 structural rule ids.
 RULE_ARTIFACT_REFERENCE_EXISTS = "tier1.artifact_reference_exists"
+RULE_CONCERN_NOT_ELIGIBLE = "tier1.concern_not_eligible"
+RULE_STRESS_SCENARIO_NOT_ELIGIBLE = "tier1.stress_scenario_not_eligible"
+RULE_ASSERTED_ABSENT_ROLE_PRESENT = "tier1.asserted_absent_role_present"
+
+_LINT_CONFIG_PATH = Path(__file__).with_name("lint_rules.json")
+
+
+@dataclass(frozen=True)
+class LintRuleConfig:
+    """One versioned, individually switchable tier-2 rule (spec §10.10)."""
+
+    rule_id: str
+    version: str
+    enabled: bool
+    rationale: str
+
+
+def _load_lint_config() -> tuple[str, dict[str, LintRuleConfig]]:
+    payload = json.loads(_LINT_CONFIG_PATH.read_text(encoding="utf-8"))
+    rules = {
+        entry["rule_id"]: LintRuleConfig(
+            rule_id=entry["rule_id"],
+            version=entry["version"],
+            enabled=bool(entry["enabled"]),
+            rationale=entry["rationale"],
+        )
+        for entry in payload["rules"]
+    }
+    expected = {
+        RULE_QUESTION_COUNT,
+        RULE_VERDICT_VOCABULARY,
+        RULE_UNSOURCED_QUANTITY,
+        RULE_EXPECTED_CONSIDERATION_OVERLAP,
+    }
+    missing = expected - rules.keys()
+    if missing:
+        raise ValueError(
+            "lint_rules.json is missing tier-2 rule(s): " + ", ".join(sorted(missing))
+        )
+    return payload["rule_set_version"], rules
+
+
+RULE_SET_VERSION, LINT_RULES = _load_lint_config()
+
+
+def rule_enabled(rule_id: str) -> bool:
+    return LINT_RULES[rule_id].enabled
+
 
 #: The candidate-facing verdict vocabulary from spec §10.10 and §10.7.1. It is
 #: the same list the ``StaticFinding`` validator rejects; a test keeps them
@@ -295,6 +348,109 @@ def artifact_exists(reference: str, projection: DesignContextProjection) -> bool
     return any(operation.path_or_name == token for operation in projection.api_operations)
 
 
+def validate_probe_result(
+    result: ProbeGenerationResult,
+    *,
+    projection: DesignContextProjection,
+    eligible_concern_ids: Iterable[str],
+    stress_scenario_ids: Iterable[str],
+    present_roles: Iterable[NodeRole],
+    allowed_quantities: tuple[Quantity, ...],
+    expected_considerations: tuple[str, ...],
+) -> list[RuleViolation]:
+    """Tier-1 and tier-2 checks for one generated primary probe (spec §10.10)."""
+
+    violations = validate_interviewer_text(
+        result.question_text,
+        ProbeValidationContext(
+            projection=projection,
+            allowed_quantities=allowed_quantities,
+            expected_considerations=expected_considerations,
+        ),
+    )
+    if result.concern_id not in frozenset(eligible_concern_ids):
+        violations.append(
+            RuleViolation(
+                RULE_CONCERN_NOT_ELIGIBLE,
+                "the probe selected a concern that was not supplied as eligible",
+            )
+        )
+    if (
+        result.stress_scenario_id is not None
+        and result.stress_scenario_id not in frozenset(stress_scenario_ids)
+    ):
+        violations.append(
+            RuleViolation(
+                RULE_STRESS_SCENARIO_NOT_ELIGIBLE,
+                "the probe selected a stress scenario that was not supplied",
+            )
+        )
+    violations.extend(
+        _absence_and_reference_violations(
+            references=[reference.artifact_id for reference in result.references],
+            asserted_absent_roles=result.asserted_absent_roles,
+            projection=projection,
+            present_roles=present_roles,
+        )
+    )
+    return violations
+
+
+def validate_follow_up_result(
+    result: FollowUpResult,
+    *,
+    projection: DesignContextProjection,
+    present_roles: Iterable[NodeRole],
+    allowed_quantities: tuple[Quantity, ...],
+    expected_considerations: tuple[str, ...],
+) -> list[RuleViolation]:
+    """Tier-1 and tier-2 checks for one follow-up or close action (spec §10.5)."""
+
+    violations: list[RuleViolation] = []
+    if not result.close_probe:
+        text = result.question_text or ""
+        violations.extend(
+            validate_interviewer_text(
+                text,
+                ProbeValidationContext(
+                    projection=projection,
+                    allowed_quantities=allowed_quantities,
+                    expected_considerations=expected_considerations,
+                ),
+            )
+        )
+    violations.extend(
+        _absence_and_reference_violations(
+            references=[reference.artifact_id for reference in result.references],
+            asserted_absent_roles=result.asserted_absent_roles,
+            projection=projection,
+            present_roles=present_roles,
+        )
+    )
+    return violations
+
+
+def _absence_and_reference_violations(
+    *,
+    references: Iterable[str],
+    asserted_absent_roles: Iterable[NodeRole],
+    projection: DesignContextProjection,
+    present_roles: Iterable[NodeRole],
+) -> list[RuleViolation]:
+    violations = validate_artifact_references(references, projection)
+    present = frozenset(present_roles)
+    for role in sorted(set(asserted_absent_roles), key=lambda item: item.value):
+        if role in present:
+            violations.append(
+                RuleViolation(
+                    RULE_ASSERTED_ABSENT_ROLE_PRESENT,
+                    f"the question treats role {role.value!r} as absent, but it is "
+                    "present in the graph",
+                )
+            )
+    return violations
+
+
 def extract_quantities(text: str) -> list[Quantity]:
     """Return every number-with-unit in ``text`` under the versioned unit list."""
 
@@ -380,6 +536,8 @@ def _artifact_texts(projection: DesignContextProjection) -> Iterable[str]:
 
 
 def _check_question_count(text: str) -> list[RuleViolation]:
+    if not rule_enabled(RULE_QUESTION_COUNT):
+        return []
     interrogatives = text.count("?")
     imperatives = len(_IMPERATIVE_PROMPT_RE.findall(text))
     count = max(interrogatives, imperatives)
@@ -394,6 +552,8 @@ def _check_question_count(text: str) -> list[RuleViolation]:
 
 
 def _check_verdict_vocabulary(text: str) -> list[RuleViolation]:
+    if not rule_enabled(RULE_VERDICT_VOCABULARY):
+        return []
     match = _VERDICT_RE.search(text)
     if match is None:
         return []
@@ -406,6 +566,8 @@ def _check_verdict_vocabulary(text: str) -> list[RuleViolation]:
 
 
 def _check_quantities(text: str, allowed: tuple[Quantity, ...]) -> list[RuleViolation]:
+    if not rule_enabled(RULE_UNSOURCED_QUANTITY):
+        return []
     allowed_set = set(allowed)
     violations: list[RuleViolation] = []
     seen: set[Quantity] = set()
@@ -426,6 +588,8 @@ def _check_quantities(text: str, allowed: tuple[Quantity, ...]) -> list[RuleViol
 def _check_expected_consideration_overlap(
     text: str, considerations: tuple[str, ...]
 ) -> list[RuleViolation]:
+    if not rule_enabled(RULE_EXPECTED_CONSIDERATION_OVERLAP):
+        return []
     if not considerations:
         return []
     probe_ngrams = _word_ngrams(text)

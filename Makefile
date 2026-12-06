@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm smoke-clarification calibration calibration-check clean
+.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -44,6 +44,9 @@ smoke-llm: migrate ## Manual real-provider smoke call using the stored key.
 
 smoke-clarification: migrate ## Manual real-provider Phase 1 clarification smoke.
 	uv run python -m groundwork.cli.smoke_clarification
+
+smoke-deep-dive: migrate ## Manual real-provider Deep Dive probe and follow-up smoke.
+	uv run python -m groundwork.cli.smoke_deep_dive
 
 calibration: ## Run the calibration fixture CLI (ARGS="validate|convert|check ...").
 	uv run calibration $(ARGS)

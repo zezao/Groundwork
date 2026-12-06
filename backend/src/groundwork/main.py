@@ -17,6 +17,7 @@ from .api.deps import TargetResolver
 from .api.health import router as health_router
 from .catalog.api import router as catalog_router
 from .config import AppSettings, get_settings
+from .deep_dives.api import router as deep_dives_router
 from .interview.api import router as interview_router
 from .llm_gateway import LLMGateway
 from .sessions.api import router as sessions_router
@@ -34,6 +35,7 @@ def create_app(
     *,
     llm_gateway: LLMGateway | None = None,
     clarification_target_resolver: TargetResolver | None = None,
+    deep_dive_target_resolver: TargetResolver | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -55,10 +57,12 @@ def create_app(
     app.state.settings = settings
     app.state.llm_gateway = llm_gateway
     app.state.clarification_target_resolver = clarification_target_resolver
+    app.state.deep_dive_target_resolver = deep_dive_target_resolver
     app.include_router(health_router)
     app.include_router(catalog_router)
     app.include_router(sessions_router)
     app.include_router(interview_router)
+    app.include_router(deep_dives_router)
 
     dist = _frontend_dist(settings)
     index = dist / "index.html"

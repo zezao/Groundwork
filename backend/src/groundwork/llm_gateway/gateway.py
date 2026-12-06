@@ -146,6 +146,7 @@ class LLMGateway:
         *,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        allow_repair: bool = True,
     ) -> OperationResult[ProbeGenerationResult]:
         return await self._invoke(
             OperationName.GENERATE_DEEP_DIVE_PROBE,
@@ -154,6 +155,7 @@ class LLMGateway:
             ProbeGenerationResult,
             temperature=temperature,
             max_tokens=max_tokens,
+            allow_repair=allow_repair,
         )
 
     async def continue_deep_dive(
@@ -163,6 +165,7 @@ class LLMGateway:
         *,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        allow_repair: bool = True,
     ) -> OperationResult[FollowUpResult]:
         return await self._invoke(
             OperationName.CONTINUE_DEEP_DIVE,
@@ -171,6 +174,7 @@ class LLMGateway:
             FollowUpResult,
             temperature=temperature,
             max_tokens=max_tokens,
+            allow_repair=allow_repair,
         )
 
     async def evaluate_revision(
@@ -199,6 +203,7 @@ class LLMGateway:
         *,
         temperature: float,
         max_tokens: int | None,
+        allow_repair: bool = True,
     ) -> OperationResult[ResultT]:
         started = time.perf_counter()
         provider = self._registry.find(target.provider_id)
@@ -251,6 +256,11 @@ class LLMGateway:
 
         response, text = await attempt(base_messages)
         value, summary = self._validate_payload(text, result_model)
+        if value is None and not allow_repair:
+            self._log(operation, started, GatewayErrorCategory.MALFORMED_OUTPUT)
+            raise GatewayError(
+                GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
+            )
         if value is None:
             repair_attempted = True
             repair_messages = self._repair_messages(
