@@ -9,9 +9,10 @@ The parser returns raw citations. Resolving a citation to a frozen ``ArtifactRef
 needs the ``DesignContextProjection`` of ``example.md`` plus the parsed candidate
 answer, so resolution happens in the test after the revision is built.
 
-The declared facts, stress scenario, and expected considerations below stand in
-for the URL Shortener problem profile, which the catalog milestone authors later.
-They are recorded as invented conventions and gaps in ``docs/contracts.md``.
+The baseline and stress scenario are read from the shipped URL Shortener problem
+profile so the fixture cannot drift from the profile the application serves. The
+expected-considerations list is the walkthrough's own echo fixture for the tier-2
+overlap rule, independent of the profile's short-phrase considerations.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from support import (
     version_refs,
 )
 
+from groundwork.catalog import get_problem
 from groundwork.contracts import (
     ArtifactRef,
     ArtifactType,
@@ -55,13 +57,22 @@ from groundwork.deep_dives.validation import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WALKTHROUGH_PATH = REPO_ROOT / "docs" / "walkthrough" / "walkthrough.md"
 
-#: Stand-in for the not-yet-authored URL Shortener knowledge profile. The
-#: walkthrough says Probe 2's 5,000 redirects/s and 100x both come from a
-#: declared stress scenario; this reproduces that declaration.
-BASELINE_POPULAR_LINK = Quantity(50.0, "redirects/s")
+#: Probe 2's 5,000 redirects/s and 100x both come from the shipped `SS_HOT_LINK`
+#: scenario, which declares `F_POPULAR_LINK_RATE` as its baseline. Deriving them
+#: here keeps the walkthrough fixture aligned with the profile.
+_PROFILE = get_problem("url-shortener")
+_POPULAR_LINK = next(fact for fact in _PROFILE.facts if fact.id == "F_POPULAR_LINK_RATE")
+_HOT_LINK = next(
+    scenario for scenario in _PROFILE.stress_scenarios if scenario.id == "SS_HOT_LINK"
+)
+assert _POPULAR_LINK.value is not None and _POPULAR_LINK.unit is not None
+BASELINE_POPULAR_LINK = Quantity(float(_POPULAR_LINK.value), _POPULAR_LINK.unit)
 STRESS_SCENARIO = StressScenario(
-    scenario_id="viral_link_5000_rps",
-    quantities=(Quantity(5_000.0, "redirects/s"), Quantity(100.0, "x")),
+    scenario_id=_HOT_LINK.id,
+    quantities=(
+        Quantity(float(_HOT_LINK.stressed_value), _HOT_LINK.unit),
+        Quantity(float(_HOT_LINK.stressed_value) / float(_POPULAR_LINK.value), "x"),
+    ),
 )
 EXPECTED_CONSIDERATIONS = (
     "Cache misses for a hot key can create a thundering herd against the backing store.",

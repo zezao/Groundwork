@@ -12,11 +12,11 @@ Milestone 0 contract and tier-1/tier-2 checks.
 
 Probe 1 corresponds to concern `hot_link_read_concentration`.
 Probe 2 is the same concern, `hot_link_read_concentration`, under the stress scenario
-`viral_link_5000_rps`. It would be rendered with a `HYPOTHETICAL` chip by the application,
-derived from `stress_scenario_id`, not from the question text. Until the catalog
-milestone authors the URL Shortener problem profile (§14), the declared facts used here
-are stand-ins: a baseline of 50 redirects/s for a popular link, and a scenario of
-5,000 redirects/s (100× the baseline).
+`SS_HOT_LINK`. It would be rendered with a `HYPOTHETICAL` chip by the application,
+derived from `stress_scenario_id`, not from the question text. The declared facts come
+from the shipped URL Shortener problem profile (§14): fact `F_POPULAR_LINK_RATE` sets the
+baseline at 50 redirects/s for a popular link, and scenario `SS_HOT_LINK` sets the
+stressed value at 5,000 redirects/s (100× the baseline).
 
 ## Probe 1
 

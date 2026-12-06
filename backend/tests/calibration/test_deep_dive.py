@@ -23,7 +23,7 @@ TRANSCRIPT = """
 - concern_id: hot_link_read_concentration
 - topic: Hot/viral short URLs
 - category: read_concentration
-- stress_scenario_id: viral_link_5000_rps
+- stress_scenario_id: SS_HOT_LINK
 - references: graph_node:redirect_cache; graph_node:link_store
 - status: completed
 
@@ -76,7 +76,7 @@ def test_completed_transcript_converts_to_probes_and_turns(tmp_path: Path):
     assert probe.probe_id == "probe_1"
     assert probe.status is ProbeStatus.COMPLETED
     assert probe.follow_up_count == 1
-    assert probe.stress_scenario_id == "viral_link_5000_rps"
+    assert probe.stress_scenario_id == "SS_HOT_LINK"
     assert [reference.artifact_id for reference in probe.references] == [
         "redirect_cache",
         "link_store",

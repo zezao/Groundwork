@@ -44,20 +44,20 @@ data, not example-specific code paths.
    resolves a backticked token by exact ID or exact label/name. Tier 1 still
    requires the resolved artifact to exist in the supplied context.
 6. **Declared facts, stress scenario, and expected considerations.** The URL
-   Shortener problem profile is authored by the catalog milestone, so the
-   walkthrough harness supplies a stand-in: baseline 50 redirects/s for a
-   popular link, stress scenario `viral_link_5000_rps` (5,000 redirects/s, 100x),
-   and a short expected-considerations list for `hot_link_read_concentration`.
-   The checks read the profile generically; only the fixture data is local.
-   (See gap G2.)
+   Shortener problem profile now ships as versioned catalog data, and the
+   walkthrough harness derives its baseline and stress scenario from it: fact
+   `F_POPULAR_LINK_RATE` (50 redirects/s) and scenario `SS_HOT_LINK` (5,000
+   redirects/s, 100x). The expected-considerations list the harness passes is its
+   own echo fixture for the 6-gram overlap rule. The checks read the profile
+   generically. (G2 resolved.)
 7. **Static-finding fact text.** Deterministic templates: an unreachable node,
    `FRn is not listed as supported by any API operation.`,
    `NFRn has no digit in its text and no structured threshold.`, and
    `Probe n has no candidate response in this revision.` None contains verdict
    vocabulary.
 8. **Probe 2 concern.** The walkthrough now names `hot_link_read_concentration`
-   for both probes and `viral_link_5000_rps` for Probe 2's stress scenario, so
-   the harness reads both directly. (G3 resolved.)
+   for both probes and `SS_HOT_LINK` for Probe 2's stress scenario, so the
+   harness reads both directly. (G3 resolved.)
 
 ## Gaps
 
@@ -67,13 +67,13 @@ data, not example-specific code paths.
   non-null and non-empty `threshold`, else a digit in `text`) shared by the
   finding and the Phase 2 gate. Whether structured targets become required stays
   open, deferred to Checkpoint B evidence.
-- **G2 — problem profile not authored.** Declared facts, concerns, expected
-  considerations, and stress scenarios live in the versioned problem knowledge
-  profile (§14), which the catalog milestone authors. Until then the walkthrough
-  harness's fixture is the only source; the checks themselves are generic.
+- **G2 — problem profile not authored — resolved.** The URL Shortener profile
+  ships as versioned catalog data. The walkthrough harness reads its baseline and
+  stress scenario from `F_POPULAR_LINK_RATE` and `SS_HOT_LINK`; the checks
+  themselves stay generic over whichever profile they are given.
 - **G3 — Probe 2 metadata absent from the walkthrough — resolved.**
   `walkthrough.md` now names `hot_link_read_concentration` and the
-  `viral_link_5000_rps` scenario for Probe 2, so the harness reads both instead
+  `SS_HOT_LINK` scenario for Probe 2, so the harness reads both instead
   of assigning them.
 - **G4 — dangling `docs/contracts.md` reference.** The M0-2 contract package
   referred to `docs/contracts.md` for chosen conventions, but the file did not
