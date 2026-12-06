@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Groundwork</title>
+    <script>
+      /*
+       * Apply the theme before first paint so the wrong theme never flashes.
+       * On first load: persisted choice, then the OS preference, then light.
+       * Storage and matchMedia may be unavailable; every access is guarded and
+       * the fallback is always light.
+       */
+      (function () {
+        try {
+          var stored = null;
+          try {
+            stored = window.localStorage.getItem("groundwork-theme");
+          } catch (storageError) {
+            stored = null;
+          }
+          var theme =
+            stored === "light" || stored === "dark" ? stored : null;
+          if (theme === null) {
+            var prefersDark =
+              typeof window.matchMedia === "function" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches;
+            theme = prefersDark ? "dark" : "light";
+          }
+          var root = document.documentElement;
+          root.classList.toggle("dark", theme === "dark");
+          root.dataset.theme = theme;
+          root.style.colorScheme = theme;
+        } catch (error) {
+          var root = document.documentElement;
+          root.classList.remove("dark");
+          root.dataset.theme = "light";
+          root.style.colorScheme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
