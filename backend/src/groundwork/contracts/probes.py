@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .base import (
     MAX_LIST_ITEMS,
@@ -47,27 +47,49 @@ class TurnOperation(StrEnum):
 
 
 class ProbeGenerationResult(ContractModel):
-    """What the interviewer model may return for a new primary probe."""
+    """What the interviewer model may return for a new primary probe.
+
+    ``category``, ``rationale``, and ``followup_focus`` are additive fields from
+    spec §10.4. They are optional so a provider that omits them is still
+    representable and the persisted probe can fall back to profile data.
+    """
 
     concern_id: Identifier
+    category: ShortText | None = None
     title: ShortText
     question_text: Text
+    rationale: Text | None = None
     references: list[ArtifactRef] = Field(default_factory=list, max_length=MAX_LIST_ITEMS)
     stress_scenario_id: Identifier | None = None
     asserted_absent_roles: list[NodeRole] = Field(
         default_factory=list, max_length=MAX_LIST_ITEMS
     )
+    followup_focus: list[ShortText] = Field(
+        default_factory=list, max_length=MAX_LIST_ITEMS
+    )
 
 
 class FollowUpResult(ContractModel):
-    """What the interviewer model may return for a follow-up or a close."""
+    """What the interviewer model may return for a follow-up or a close.
 
-    question_text: Text
+    ``question_text`` is required when asking a follow-up and may be omitted when
+    closing the probe; a closing action carries no candidate-facing message
+    (spec §10.5).
+    """
+
+    question_text: Text | None = None
     close_probe: bool = False
     references: list[ArtifactRef] = Field(default_factory=list, max_length=MAX_LIST_ITEMS)
     asserted_absent_roles: list[NodeRole] = Field(
         default_factory=list, max_length=MAX_LIST_ITEMS
     )
+
+    @model_validator(mode="after")
+    def _question_required_unless_closing(self) -> FollowUpResult:
+        if not self.close_probe and not (self.question_text or "").strip():
+            raise ValueError("question_text is required unless close_probe is true")
+        return self
+
 
 
 class ProbeContextSnapshot(ContractModel):

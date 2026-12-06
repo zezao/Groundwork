@@ -1,6 +1,6 @@
 # Interviewer orchestration
 
-Status: Phase 1 clarification implemented; Deep Dive orchestration skeleton.
+Status: Phase 1 clarification and the minimal adaptive Deep Dive implemented.
 Canonical rules: `docs/spec/spec.md` §8.1, §5.6, §10.2–§10.5.
 
 Deep Dives are a bounded, application-controlled state machine, not an
@@ -32,4 +32,39 @@ used by the running application; tests and CI inject a canned transport.
 
 ## Deep Dives
 
-This section will be written with the Deep Dive orchestration issue.
+The `deep_dives` module owns the bounded workflow. The Standard interviewer
+profile is versioned application configuration in
+`catalog/interviewer.py` with three primary probes and two follow-ups per probe.
+
+- **Context.** `context.py` builds the shared `DesignContextProjection` from the
+  canonical graph and artifacts, attaches the pinned profile's facts, concerns,
+  stress scenarios, allowed quantities, and the remaining budget. It never reads
+  raw artifact rows or React Flow objects.
+- **Eligibility.** A concern is eligible when the pinned profile defines it and
+  no probe (active, completed, or skipped) has used it. The model selects one
+  eligible concern; the backend rejects any other.
+- **Generation and follow-up.** The model calls go only through
+  `llm_gateway.generate_deep_dive_probe` and `continue_deep_dive`. Model output
+  is validated before anything is persisted: concern/scenario eligibility,
+  artifact references, absent-role claims, one-question shape, verdict words,
+  unsourced quantities, and expected-consideration overlap. A failure shares one
+  constrained repair attempt, then becomes a recoverable error counted by rule
+  ID.
+- **Persistence and recovery.** A probe stores a compact projection snapshot and
+  fingerprint plus every version that produced it. A candidate turn is committed
+  before the next provider operation; a pending idempotency record lets a retry
+  resume instead of duplicating the message. Provider failure never discards a
+  saved answer.
+- **State machine.** The session is `not_started`, `active`, `completed`, or
+  `finished_early`; a probe is `active`, `completed`, or `skipped`. Closing the
+  last eligible probe or exhausting the primary budget completes the session;
+  finishing early records `finished_early`. The model may request `ask_followup`
+  or `close_probe`, but only application code applies the transition and the
+  follow-up cap.
+- **Idempotency.** Every state-changing endpoint accepts `Idempotency-Key` and
+  replays the original response; a browser retry cannot create a duplicate probe
+  or candidate message.
+
+`DeepDiveService.load_history` exposes the persisted probes and turns in the
+frozen contract shapes for a submitted snapshot, so the future submission and
+judge slices read the same records the interviewer produced.

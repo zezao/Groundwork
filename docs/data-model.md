@@ -43,6 +43,31 @@ The Phase 1 clarification slice adds (migration `0004_clarifications`):
   stable rule ID. Only counts are stored; candidate text, prompts, and model
   output are never recorded (spec §10.10).
 
+The Deep Dive slice adds (migration `0005_deep_dives`):
+
+- `interview_sessions.deep_dive_status` — the session-level outcome
+  (`not_started`, `active`, `completed`, or `finished_early`). Provider-operation
+  `pending`/`failed` state is transient and is never written here (spec §5.6).
+- `deep_dive_probes` — one validated primary probe, keyed by
+  `(session_id, probe_order)` so a retry cannot duplicate an order. It stores the
+  selected concern, candidate-facing title/question, internal selection
+  rationale, validated artifact references, the optional `stress_scenario_id`,
+  the frozen `ProbeContextSnapshot` with its fingerprint, and the
+  profile/prompt/provider/model/capability/graph/projection versions used. The
+  context snapshot keeps a historical question understandable after the candidate
+  edits the graph. No prompt, key, or raw provider payload is stored.
+- `deep_dive_turns` — interviewer and candidate turns, keyed by
+  `(probe_id, sequence)`. Each row stores the role, content, operation type,
+  validated artifact references, and (for interviewer turns) provider/model/turn
+  prompt version. Candidate turns carry no provider metadata. A candidate turn is
+  committed before the next provider call; a pending idempotency record lets a
+  retry resume generation without duplicating the message.
+
+`DeepDiveService.load_history` converts these rows into the frozen
+`DeepDiveProbe`/`DeepDiveTurn` shapes a submitted `RevisionSnapshot` carries.
+Interviewer sessions, probes, and turns are also what the future submission
+slice uses to disclose Deep Dive coverage.
+
 Catalog problem profiles are checked-in application data, not database rows.
 `backend/src/groundwork/catalog/data/url_shortener.json` is parsed and validated
 once per process; the private facts, stress scenarios, concerns, rubric, and

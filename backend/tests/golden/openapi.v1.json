@@ -510,6 +510,93 @@
         "title": "DataFlowStep",
         "type": "object"
       },
+      "DeepDiveStateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_probe_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Probe Id"
+          },
+          "interviewer_profile_id": {
+            "title": "Interviewer Profile Id",
+            "type": "string"
+          },
+          "interviewer_profile_version": {
+            "title": "Interviewer Profile Version",
+            "type": "string"
+          },
+          "max_follow_ups_per_probe": {
+            "minimum": 0.0,
+            "title": "Max Follow Ups Per Probe",
+            "type": "integer"
+          },
+          "max_primary_probes": {
+            "minimum": 1.0,
+            "title": "Max Primary Probes",
+            "type": "integer"
+          },
+          "primary_probes_used": {
+            "minimum": 0.0,
+            "title": "Primary Probes Used",
+            "type": "integer"
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeView"
+            },
+            "title": "Probes",
+            "type": "array"
+          },
+          "remaining_primary_probes": {
+            "minimum": 0.0,
+            "title": "Remaining Primary Probes",
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnView"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "status",
+          "revision",
+          "interviewer_profile_id",
+          "interviewer_profile_version",
+          "max_primary_probes",
+          "max_follow_ups_per_probe",
+          "primary_probes_used",
+          "remaining_primary_probes",
+          "active_probe_id",
+          "probes",
+          "turns"
+        ],
+        "title": "DeepDiveStateResponse",
+        "type": "object"
+      },
       "Difficulty": {
         "enum": [
           "easy",
@@ -1314,6 +1401,139 @@
         "title": "Priority",
         "type": "string"
       },
+      "ProbeDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "probe": {
+            "$ref": "#/components/schemas/ProbeView"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnView"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "probe",
+          "turns"
+        ],
+        "title": "ProbeDetailResponse",
+        "type": "object"
+      },
+      "ProbeStatus": {
+        "enum": [
+          "active",
+          "completed",
+          "skipped"
+        ],
+        "title": "ProbeStatus",
+        "type": "string"
+      },
+      "ProbeView": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "concern_id": {
+            "title": "Concern Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "follow_up_count": {
+            "minimum": 0.0,
+            "title": "Follow Up Count",
+            "type": "integer"
+          },
+          "is_hypothetical": {
+            "title": "Is Hypothetical",
+            "type": "boolean"
+          },
+          "order": {
+            "minimum": 1.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "probe_id": {
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "remaining_follow_ups": {
+            "minimum": 0.0,
+            "title": "Remaining Follow Ups",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProbeStatus"
+          },
+          "stress_scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stress Scenario Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probe_id",
+          "order",
+          "concern_id",
+          "topic",
+          "category",
+          "title",
+          "question_text",
+          "references",
+          "stress_scenario_id",
+          "is_hypothetical",
+          "status",
+          "follow_up_count",
+          "remaining_follow_ups",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProbeView",
+        "type": "object"
+      },
       "ProblemRef": {
         "additionalProperties": false,
         "properties": {
@@ -1651,6 +1871,100 @@
           }
         },
         "title": "SnapshotArtifacts",
+        "type": "object"
+      },
+      "SubmitTurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "probe_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Probe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probe_id",
+          "content"
+        ],
+        "title": "SubmitTurnRequest",
+        "type": "object"
+      },
+      "TurnOperation": {
+        "enum": [
+          "primary_probe",
+          "follow_up",
+          "candidate_response",
+          "skip",
+          "finish"
+        ],
+        "title": "TurnOperation",
+        "type": "string"
+      },
+      "TurnRole": {
+        "enum": [
+          "candidate",
+          "interviewer"
+        ],
+        "title": "TurnRole",
+        "type": "string"
+      },
+      "TurnView": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "title": "Artifact Refs",
+            "type": "array"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/TurnOperation"
+          },
+          "probe_id": {
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "probe_id",
+          "sequence",
+          "role",
+          "content",
+          "operation",
+          "artifact_refs",
+          "created_at"
+        ],
+        "title": "TurnView",
         "type": "object"
       },
       "ValidationError": {
@@ -2089,6 +2403,354 @@
         "summary": "Ask Clarification",
         "tags": [
           "clarifications"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive": {
+      "get": {
+        "operationId": "get_deep_dive_api_sessions__session_id__deep_dive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deep Dive",
+        "tags": [
+          "deep-dives"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive/finish": {
+      "post": {
+        "operationId": "finish_api_sessions__session_id__deep_dive_finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "deep-dives"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive/probes": {
+      "post": {
+        "operationId": "generate_probe_api_sessions__session_id__deep_dive_probes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Probe",
+        "tags": [
+          "deep-dives"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive/probes/{probe_id}": {
+      "get": {
+        "operationId": "get_probe_api_sessions__session_id__deep_dive_probes__probe_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "probe_id",
+            "required": true,
+            "schema": {
+              "title": "Probe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Probe",
+        "tags": [
+          "deep-dives"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive/probes/{probe_id}/skip": {
+      "post": {
+        "operationId": "skip_probe_api_sessions__session_id__deep_dive_probes__probe_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "probe_id",
+            "required": true,
+            "schema": {
+              "title": "Probe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Probe",
+        "tags": [
+          "deep-dives"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/deep-dive/turns": {
+      "post": {
+        "operationId": "submit_turn_api_sessions__session_id__deep_dive_turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Turn",
+        "tags": [
+          "deep-dives"
         ]
       }
     },

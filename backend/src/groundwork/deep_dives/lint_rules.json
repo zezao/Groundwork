@@ -1,0 +1,29 @@
+{
+  "rule_set_version": "1",
+  "rules": [
+    {
+      "rule_id": "tier2.question_count",
+      "version": "1",
+      "enabled": true,
+      "rationale": "A Deep Dive turn asks one focused question; multiple questions or none are hard to answer and hide the intended challenge."
+    },
+    {
+      "rule_id": "tier2.verdict_vocabulary",
+      "version": "1",
+      "enabled": true,
+      "rationale": "The interviewer must not grade or hint at a PASS/PARTIAL/FAIL outcome during the interview (spec §4, §10.6)."
+    },
+    {
+      "rule_id": "tier2.unsourced_quantity",
+      "version": "1",
+      "enabled": true,
+      "rationale": "A number-with-unit that is not in the declared facts, candidate artifacts, or selected stress scenario would invent workload or performance facts."
+    },
+    {
+      "rule_id": "tier2.expected_consideration_overlap",
+      "version": "1",
+      "enabled": true,
+      "rationale": "Near-verbatim overlap with expected considerations or evaluator-only profile text would leak a hint toward the answer (spec §10.10)."
+    }
+  ]
+}
