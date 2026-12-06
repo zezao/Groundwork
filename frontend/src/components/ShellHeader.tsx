@@ -1,3 +1,4 @@
+import type { Workbench } from "../lib/useWorkbench";
 import type { Theme } from "../lib/theme";
 import { Button } from "./Button";
 import { ThemeToggle } from "./ThemeToggle";
@@ -6,27 +7,49 @@ import { Wordmark } from "./Wordmark";
 export interface ShellHeaderProps {
   theme: Theme;
   onToggleTheme: () => void;
+  workbench: Workbench;
+  onOpenPalette: () => void;
+  onOpenShortcuts: () => void;
 }
 
+const PHASE_NAMES: Record<number, string> = {
+  1: "Phase 1 · Scoping",
+  2: "Phase 2 · Entities & API",
+  3: "Phase 3 · Architecture",
+  4: "Phase 4 · Evaluation",
+};
+
 /**
- * The 44px top command bar. The command palette, timer, and submission action
- * are visual placeholders until their features land in later milestones.
+ * The 44px top command bar. The command palette opens the Phase 1–2 add
+ * actions; the timer and submission action remain placeholders until later
+ * milestones.
  */
-export function ShellHeader({ theme, onToggleTheme }: ShellHeaderProps) {
+export function ShellHeader({
+  theme,
+  onToggleTheme,
+  workbench,
+  onOpenPalette,
+  onOpenShortcuts,
+}: ShellHeaderProps) {
+  const problemTitle = workbench.problem?.title ?? "No problem";
+  const phase = workbench.session?.current_phase ?? 1;
+  const phaseName = PHASE_NAMES[phase] ?? PHASE_NAMES[1];
+
   return (
     <header className="sticky top-0 z-40 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-4">
       <div className="flex min-w-0 items-center gap-3">
-        <Wordmark problemTitle="Untitled problem" />
+        <Wordmark problemTitle={problemTitle} />
         <span className="hidden shrink-0 rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant xl:inline">
-          Phase 1 · Scoping
+          {phaseName}
         </span>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="hidden items-center gap-3 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 text-on-surface-variant lg:flex"
+      <button
+        type="button"
+        onClick={onOpenPalette}
+        className="hidden items-center gap-3 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 text-on-surface-variant motion-state hover:border-primary hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:flex"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect
             x="3"
             y="4"
@@ -44,13 +67,39 @@ export function ShellHeader({ theme, onToggleTheme }: ShellHeaderProps) {
             strokeLinejoin="round"
           />
         </svg>
-        <span className="font-body text-body-sm">Add role, component, or connection…</span>
+        <span className="font-body text-body-sm">Add requirement, entity, or operation…</span>
         <span className="rounded-sm border border-outline-variant bg-surface-container-lowest px-1 font-mono text-mono-sm">
           ⌘K
         </span>
-      </div>
+      </button>
 
       <div className="flex shrink-0 items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          onClick={onOpenShortcuts}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect
+              x="2.5"
+              y="6"
+              width="19"
+              height="12"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <path
+              d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        </Button>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <div
           className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"

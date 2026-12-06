@@ -1,0 +1,458 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { SnapshotArtifacts } from "../contracts";
+import {
+  ApiError,
+  askClarification,
+  createSession,
+  fetchCatalog,
+  fetchClarifications,
+  fetchSession,
+  newIdempotencyKey,
+  saveArtifacts,
+  updatePhase,
+  type CatalogProblem,
+  type ClarificationAnswer,
+  type SessionResponse,
+} from "./api";
+import {
+  emptyArtifacts,
+  serializableArtifacts,
+} from "./artifacts";
+
+const SESSION_STORAGE_KEY = "groundwork-session-id";
+const AUTOSAVE_DELAY_MS = 700;
+
+export type LoadStatus = "loading" | "empty" | "error" | "ready";
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+export interface ClarificationBudget {
+  max: number;
+  remaining: number;
+}
+
+function readStoredSessionId(): string | null {
+  try {
+    return window.localStorage.getItem(SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeSessionId(sessionId: string): void {
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+  } catch {
+    // A convenience only; storage may be unavailable.
+  }
+}
+
+function clearStoredSessionId(): void {
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "Something went wrong.";
+}
+
+export interface Workbench {
+  status: LoadStatus;
+  loadError: string | null;
+  problems: CatalogProblem[];
+  problem: CatalogProblem | null;
+  session: SessionResponse | null;
+  artifacts: SnapshotArtifacts;
+  saveStatus: SaveStatus;
+  saveError: string | null;
+  clarifications: ClarificationAnswer[];
+  budget: ClarificationBudget | null;
+  askingClarification: boolean;
+  clarificationError: string | null;
+  starting: boolean;
+  changingPhase: boolean;
+  phaseError: string | null;
+  startSession: (problemId: string) => Promise<void>;
+  retryLoad: () => void;
+  updateArtifacts: (
+    updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
+  ) => void;
+  retrySave: () => void;
+  changePhase: (phase: number) => Promise<void>;
+  ask: (question: string) => Promise<boolean>;
+  retryClarification: () => Promise<boolean>;
+}
+
+export function useWorkbench(): Workbench {
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<CatalogProblem[]>([]);
+  const [problem, setProblem] = useState<CatalogProblem | null>(null);
+  const [session, setSession] = useState<SessionResponse | null>(null);
+  const [artifacts, setArtifacts] = useState<SnapshotArtifacts>(emptyArtifacts);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [clarifications, setClarifications] = useState<ClarificationAnswer[]>([]);
+  const [budget, setBudget] = useState<ClarificationBudget | null>(null);
+  const [askingClarification, setAskingClarification] = useState(false);
+  const [clarificationError, setClarificationError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [changingPhase, setChangingPhase] = useState(false);
+  const [phaseError, setPhaseError] = useState<string | null>(null);
+  const [loadNonce, setLoadNonce] = useState(0);
+
+  const sessionRef = useRef<SessionResponse | null>(null);
+  const artifactsRef = useRef<SnapshotArtifacts>(artifacts);
+  const dirtyRef = useRef(false);
+  const changeCounterRef = useRef(0);
+  const scheduleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveRunRef = useRef<Promise<void> | null>(null);
+  const forceRevisionRef = useRef(false);
+  const saveFailedRef = useRef(false);
+  const lastQuestionRef = useRef<{ question: string; key: string } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (scheduleRef.current !== null) {
+        clearTimeout(scheduleRef.current);
+        scheduleRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    artifactsRef.current = artifacts;
+  }, [artifacts]);
+
+  const applyProblems = useCallback(
+    (items: CatalogProblem[]) => {
+      setProblems(items);
+      for (const candidate of items) {
+        if (candidate.id === sessionRef.current?.problem_id) {
+          setProblem(candidate);
+        }
+      }
+    },
+    [],
+  );
+
+  const adoptSession = useCallback(
+    (next: SessionResponse, items: CatalogProblem[]) => {
+      sessionRef.current = next;
+      setSession(next);
+      const initial = next.artifacts ?? emptyArtifacts();
+      artifactsRef.current = initial;
+      setArtifacts(initial);
+      dirtyRef.current = false;
+      changeCounterRef.current = 0;
+      saveFailedRef.current = false;
+      setSaveStatus("saved");
+      setSaveError(null);
+      setProblem(items.find((item) => item.id === next.problem_id) ?? null);
+    },
+    [],
+  );
+
+  const loadClarifications = useCallback(async (sessionId: string) => {
+    try {
+      const history = await fetchClarifications(sessionId);
+      setClarifications(history.clarifications);
+      setBudget({
+        max: history.max_questions,
+        remaining: history.remaining_questions,
+      });
+    } catch (error) {
+      setClarificationError(errorMessage(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load(): Promise<void> {
+      setStatus("loading");
+      setLoadError(null);
+      let items: CatalogProblem[] = [];
+      try {
+        items = await fetchCatalog();
+        if (!cancelled) applyProblems(items);
+      } catch (error) {
+        if (!cancelled) setLoadError(errorMessage(error));
+      }
+
+      const stored = readStoredSessionId();
+      if (stored) {
+        try {
+          const existing = await fetchSession(stored);
+          if (cancelled) return;
+          adoptSession(existing, items);
+          setStatus("ready");
+          void loadClarifications(existing.id);
+          return;
+        } catch {
+          if (cancelled) return;
+          clearStoredSessionId();
+        }
+      }
+
+      if (cancelled) return;
+      setStatus(items.length > 0 ? "empty" : "error");
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyProblems, adoptSession, loadClarifications, loadNonce]);
+
+  const runSaveRef = useRef<(() => Promise<void>) | null>(null);
+
+  const runSave = useCallback((): Promise<void> => {
+    if (saveRunRef.current) {
+      return saveRunRef.current;
+    }
+
+    const run = (async () => {
+      while (dirtyRef.current && mountedRef.current) {
+        const current = sessionRef.current;
+        if (!current) {
+          return;
+        }
+        const version = changeCounterRef.current;
+        setSaveStatus("saving");
+        setSaveError(null);
+        const expected = forceRevisionRef.current ? null : current.revision;
+        try {
+          const updated = await saveArtifacts(
+            current.id,
+            serializableArtifacts(artifactsRef.current),
+            expected,
+          );
+          sessionRef.current = updated;
+          setSession(updated);
+          forceRevisionRef.current = false;
+          saveFailedRef.current = false;
+          setSaveStatus("saved");
+          if (changeCounterRef.current === version) {
+            dirtyRef.current = false;
+          }
+        } catch (error) {
+          if (
+            error instanceof ApiError &&
+            error.code === "session.revision_conflict" &&
+            typeof error.detail.current_revision === "number"
+          ) {
+            const latest = error.detail.current_revision;
+            sessionRef.current = { ...current, revision: latest };
+            forceRevisionRef.current = true;
+            continue;
+          }
+          saveFailedRef.current = true;
+          dirtyRef.current = true;
+          setSaveStatus("error");
+          setSaveError(errorMessage(error));
+          return;
+        }
+      }
+    })();
+
+    saveRunRef.current = run.finally(() => {
+      saveRunRef.current = null;
+      if (mountedRef.current && dirtyRef.current && !saveFailedRef.current) {
+        void runSaveRef.current?.();
+      }
+    });
+    return saveRunRef.current;
+  }, []);
+  useEffect(() => {
+    runSaveRef.current = runSave;
+  }, [runSave]);
+
+  const scheduleSave = useCallback(() => {
+    if (scheduleRef.current !== null) {
+      clearTimeout(scheduleRef.current);
+    }
+    scheduleRef.current = setTimeout(() => {
+      scheduleRef.current = null;
+      if (mountedRef.current) {
+        void runSave();
+      }
+    }, AUTOSAVE_DELAY_MS);
+  }, [runSave]);
+
+  const updateArtifacts = useCallback(
+    (updater: (current: SnapshotArtifacts) => SnapshotArtifacts) => {
+      const next = updater(artifactsRef.current);
+      artifactsRef.current = next;
+      setArtifacts(next);
+      changeCounterRef.current += 1;
+      dirtyRef.current = true;
+      saveFailedRef.current = false;
+      if (saveStatus !== "saving") {
+        setSaveStatus("saving");
+      }
+      scheduleSave();
+    },
+    [saveStatus, scheduleSave],
+  );
+
+  const retrySave = useCallback(() => {
+    forceRevisionRef.current = false;
+    dirtyRef.current = true;
+    saveFailedRef.current = false;
+    void runSave();
+  }, [runSave]);
+
+  const startSession = useCallback(
+    async (problemId: string) => {
+      setStarting(true);
+      setLoadError(null);
+      try {
+        const created = await createSession(problemId);
+        storeSessionId(created.id);
+        adoptSession(created, problems);
+        setStatus("ready");
+        setClarifications([]);
+        setBudget(null);
+        void loadClarifications(created.id);
+      } catch (error) {
+        setLoadError(errorMessage(error));
+      } finally {
+        setStarting(false);
+      }
+    },
+    [adoptSession, loadClarifications, problems],
+  );
+
+  const retryLoad = useCallback(() => {
+    setLoadNonce((nonce) => nonce + 1);
+  }, []);
+
+  const changePhase = useCallback(
+    async (phase: number) => {
+      const current = sessionRef.current;
+      if (!current) {
+        return;
+      }
+      if (phase === current.current_phase) {
+        return;
+      }
+      setChangingPhase(true);
+      setPhaseError(null);
+      await runSave();
+      if (saveFailedRef.current) {
+        setChangingPhase(false);
+        setPhaseError("Save your pending changes before changing phase.");
+        return;
+      }
+      const latest = sessionRef.current;
+      if (!latest) {
+        setChangingPhase(false);
+        return;
+      }
+      try {
+        const updated = await updatePhase(latest.id, phase, latest.revision);
+        sessionRef.current = updated;
+        setSession(updated);
+      } catch (error) {
+        setPhaseError(errorMessage(error));
+      } finally {
+        setChangingPhase(false);
+      }
+    },
+    [runSave],
+  );
+
+  const ask = useCallback(
+    async (question: string): Promise<boolean> => {
+      const current = sessionRef.current;
+      if (!current) {
+        return false;
+      }
+      const existing = lastQuestionRef.current;
+      const key =
+        existing?.question === question ? existing.key : newIdempotencyKey();
+      lastQuestionRef.current = { question, key };
+      setAskingClarification(true);
+      setClarificationError(null);
+      await runSave();
+      if (saveFailedRef.current) {
+        setAskingClarification(false);
+        setClarificationError(
+          "Save your pending changes before asking the interviewer.",
+        );
+        return false;
+      }
+      const latest = sessionRef.current;
+      if (!latest) {
+        setAskingClarification(false);
+        return false;
+      }
+      try {
+        const answer = await askClarification(latest.id, question, key);
+        setClarifications((previous) =>
+          previous.some((entry) => entry.id === answer.id)
+            ? previous
+            : [...previous, answer],
+        );
+        setBudget((previous) => ({
+          max: previous?.max ?? 5,
+          remaining: answer.remaining_questions,
+        }));
+        lastQuestionRef.current = null;
+        return true;
+      } catch (error) {
+        setClarificationError(errorMessage(error));
+        return false;
+      } finally {
+        setAskingClarification(false);
+      }
+    },
+    [runSave],
+  );
+
+  const retryClarification = useCallback(async () => {
+    const pending = lastQuestionRef.current;
+    if (pending) {
+      return ask(pending.question);
+    }
+    return false;
+  }, [ask]);
+
+  return {
+    status,
+    loadError,
+    problems,
+    problem,
+    session,
+    artifacts,
+    saveStatus,
+    saveError,
+    clarifications,
+    budget,
+    askingClarification,
+    clarificationError,
+    starting,
+    changingPhase,
+    phaseError,
+    startSession,
+    retryLoad,
+    updateArtifacts,
+    retrySave,
+    changePhase,
+    ask,
+    retryClarification,
+  };
+}

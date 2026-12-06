@@ -1,0 +1,205 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import App from "./App";
+import {
+  installFakeApi,
+  makeProblem,
+  makeSession,
+} from "./test/fakeApi";
+import { emptyArtifacts } from "./lib/artifacts";
+
+const SESSION_KEY = "groundwork-session-id";
+
+beforeEach(() => {
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  document.documentElement.classList.remove("dark");
+});
+
+function changeByLabel(label: string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("workbench Phase 1 and Phase 2 editors", () => {
+  it("starts a session, completes the Phase 1 gate, and unlocks Phase 2", async () => {
+    const api = installFakeApi();
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    expect(screen.getByText(makeProblem().public_prompt)).toBeInTheDocument();
+    expect(api.createCalls).toBe(1);
+
+    const schemaTab = screen.getByRole("tab", { name: "Schema & API" });
+    expect(schemaTab).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    changeByLabel("Functional requirement 1", "Create short links");
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    changeByLabel("Functional requirement 2", "Redirect short links");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
+    changeByLabel("Non-functional requirement 1", "p99 redirect latency < 100 ms");
+
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(0), {
+      timeout: 3000,
+    });
+    await waitFor(
+      () =>
+        expect(screen.getByRole("tab", { name: "Schema & API" })).not.toHaveAttribute(
+          "aria-disabled",
+          "true",
+        ),
+      { timeout: 3000 },
+    );
+    expect(screen.getByLabelText("Requirements gate: passed")).toBeInTheDocument();
+
+    const lastSave = api.saves[api.saves.length - 1];
+    expect(lastSave?.functional_requirements).toHaveLength(2);
+    expect(lastSave?.non_functional_requirements[0]?.text).toContain("100 ms");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Schema & API" }));
+    await waitFor(() => expect(api.phaseCalls).toContain(2), { timeout: 3000 });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add entity" }));
+    changeByLabel("Entity 1 name", "Link");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add operation" }));
+    changeByLabel("Path for operation 1", "/v1/links");
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Schema & API gate: passed")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+  });
+
+  it("keeps structured NFR targets optional and collapsed", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
+    expect(screen.queryByLabelText("Metric")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Structured target/ }));
+    expect(screen.getByLabelText("Metric")).toBeInTheDocument();
+    expect(api.createCalls).toBe(1);
+  });
+
+  it("adds the next row with Enter and through the command palette", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    const first = screen.getByLabelText("Functional requirement 1");
+    fireEvent.change(first, { target: { value: "Create links" } });
+    fireEvent.keyDown(first, { key: "Enter" });
+
+    expect(screen.getByLabelText("Functional requirement 2")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const palette = await screen.findByRole("dialog", { name: "Command palette" });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Add non-functional requirement/ }),
+    );
+    expect(palette).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Non-functional requirement 1")).toBeInTheDocument();
+  });
+
+  it("shows a retryable save error and saves on retry", async () => {
+    const session = makeSession({
+      artifacts: {
+        ...emptyArtifacts(),
+        functional_requirements: [{ id: "fr_1", priority: "P0", text: "Create links" }],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    api.failNextSaveWith = 500;
+
+    changeByLabel("Functional requirement 1", "Create and redirect links");
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Save failed")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(
+      () => expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+  });
+});
+
+describe("clarification panel", () => {
+  it("asks a grounded question and updates the budget", async () => {
+    const session = makeSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    const input = screen.getByLabelText("Clarifying question");
+    fireEvent.change(input, { target: { value: "How long are the short codes?" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(await screen.findAllByText("Short codes are exactly 7 characters.")).toHaveLength(1);
+    expect(screen.getByText("1 / 5")).toBeInTheDocument();
+    expect(screen.getByText("F_CODE_FORMAT")).toBeInTheDocument();
+    expect(api.clarifications).toHaveLength(1);
+  });
+
+  it("surfaces a provider failure with a retry", async () => {
+    const session = makeSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    api.failNextClarificationWith = 502;
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    const input = screen.getByLabelText("Clarifying question");
+    fireEvent.change(input, { target: { value: "Are custom aliases supported?" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(
+      await screen.findByText("The interviewer is temporarily unavailable."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findAllByText("Short codes are exactly 7 characters.")).toHaveLength(1);
+  });
+});
+
+describe("keyboard and accessibility", () => {
+  it("exposes field labels, toggles disclosures, and closes the shortcut map with Escape", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    expect(screen.getByLabelText("Functional requirement 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Priority for requirement 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
+    const disclosure = screen.getByRole("button", { name: /Structured target/ });
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Threshold")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "?" });
+    expect(
+      await screen.findByRole("dialog", { name: "Keyboard shortcuts" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
