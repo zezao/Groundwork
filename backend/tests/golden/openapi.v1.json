@@ -1,0 +1,1597 @@
+{
+  "components": {
+    "schemas": {
+      "ApiInterfaceType": {
+        "enum": [
+          "rest",
+          "graphql",
+          "grpc",
+          "websocket",
+          "sse",
+          "custom"
+        ],
+        "title": "ApiInterfaceType",
+        "type": "string"
+      },
+      "ApiOperation": {
+        "additionalProperties": false,
+        "description": "One interface operation.\n\n``supports_requirement_ids`` is optional at entry because the field is what\nthe ``requirements.unlinked_api`` static finding reads (spec \u00a710.7.1). An\nexplicit ``None`` means \"not recorded\"; an empty list means \"recorded as\nsupporting nothing\" and is treated the same by the finding.",
+        "properties": {
+          "auth": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth"
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consistency"
+          },
+          "custom_interface_type": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Interface Type"
+          },
+          "error_semantics": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Semantics"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "idempotency": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency"
+          },
+          "interface_type": {
+            "$ref": "#/components/schemas/ApiInterfaceType"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "ordering": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordering"
+          },
+          "pagination": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pagination"
+          },
+          "path_or_name": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Path Or Name",
+            "type": "string"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          },
+          "supports_requirement_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Requirement Ids"
+          }
+        },
+        "required": [
+          "id",
+          "interface_type",
+          "path_or_name"
+        ],
+        "title": "ApiOperation",
+        "type": "object"
+      },
+      "ArtifactRef": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "artifact_type": {
+            "$ref": "#/components/schemas/ArtifactType"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          }
+        },
+        "required": [
+          "artifact_type",
+          "artifact_id"
+        ],
+        "title": "ArtifactRef",
+        "type": "object"
+      },
+      "ArtifactType": {
+        "enum": [
+          "requirement",
+          "nfr",
+          "assumption",
+          "estimate",
+          "entity",
+          "api_operation",
+          "data_flow_step",
+          "graph_node",
+          "graph_edge",
+          "clarification",
+          "deep_dive_probe",
+          "deep_dive_turn"
+        ],
+        "title": "ArtifactType",
+        "type": "string"
+      },
+      "Assumption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "Assumption",
+        "type": "object"
+      },
+      "CatalogProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interviewer_profile_id": {
+            "title": "Interviewer Profile Id",
+            "type": "string"
+          },
+          "interviewer_profile_version": {
+            "title": "Interviewer Profile Version",
+            "type": "string"
+          },
+          "knowledge_profile_id": {
+            "title": "Knowledge Profile Id",
+            "type": "string"
+          },
+          "knowledge_profile_version": {
+            "title": "Knowledge Profile Version",
+            "type": "string"
+          },
+          "problem_version": {
+            "title": "Problem Version",
+            "type": "string"
+          },
+          "public_prompt": {
+            "title": "Public Prompt",
+            "type": "string"
+          },
+          "rubric_id": {
+            "title": "Rubric Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "difficulty",
+          "public_prompt",
+          "problem_version",
+          "knowledge_profile_id",
+          "knowledge_profile_version",
+          "rubric_id",
+          "rubric_version",
+          "interviewer_profile_id",
+          "interviewer_profile_version"
+        ],
+        "title": "CatalogProblem",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "problem_id": {
+            "default": "url-shortener",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Problem Id",
+            "type": "string"
+          }
+        },
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "DataFlow": {
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/DataFlowStep"
+            },
+            "maxItems": 500,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "title": "DataFlow",
+        "type": "object"
+      },
+      "DataFlowStep": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description"
+        ],
+        "title": "DataFlowStep",
+        "type": "object"
+      },
+      "Difficulty": {
+        "enum": [
+          "easy",
+          "medium",
+          "hard"
+        ],
+        "title": "Difficulty",
+        "type": "string"
+      },
+      "Entity": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/EntityField"
+            },
+            "maxItems": 500,
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "keys": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Keys",
+            "type": "array"
+          },
+          "lifecycle_notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Notes"
+          },
+          "name": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRelationship"
+            },
+            "maxItems": 500,
+            "title": "Relationships",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Entity",
+        "type": "object"
+      },
+      "EntityField": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "nullable": {
+            "default": false,
+            "title": "Nullable",
+            "type": "boolean"
+          },
+          "type": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "EntityField",
+        "type": "object"
+      },
+      "EntityRelationship": {
+        "additionalProperties": false,
+        "properties": {
+          "cardinality": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Cardinality",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "target_entity_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Target Entity Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_entity_id",
+          "cardinality"
+        ],
+        "title": "EntityRelationship",
+        "type": "object"
+      },
+      "Estimate": {
+        "additionalProperties": false,
+        "properties": {
+          "calculation": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculation"
+          },
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "implication": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implication"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "FunctionalRequirement": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "priority",
+          "text"
+        ],
+        "title": "FunctionalRequirement",
+        "type": "object"
+      },
+      "GateIssue": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "title": "Artifact Refs",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "GateIssue",
+        "type": "object"
+      },
+      "GateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase",
+          "passed"
+        ],
+        "title": "GateResult",
+        "type": "object"
+      },
+      "GateSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "phase_1": {
+            "$ref": "#/components/schemas/GateResult"
+          },
+          "phase_2": {
+            "$ref": "#/components/schemas/GateResult"
+          }
+        },
+        "required": [
+          "phase_1",
+          "phase_2"
+        ],
+        "title": "GateSummary",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "InterviewerProfileRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "InterviewerProfileRef",
+        "type": "object"
+      },
+      "KnowledgeProfileRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "KnowledgeProfileRef",
+        "type": "object"
+      },
+      "NonFunctionalRequirement": {
+        "additionalProperties": false,
+        "description": "An NFR, with optional structured target fields.\n\n``metric``/``threshold``/``unit``/``scope`` are populated only when the\ncandidate structures them. ``text`` is always the candidate's own wording,\nso the projection and the static checks never depend on parsing prose.",
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "NonFunctionalRequirement",
+        "type": "object"
+      },
+      "PhaseUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "phase": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Phase",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase"
+        ],
+        "title": "PhaseUpdateRequest",
+        "type": "object"
+      },
+      "Priority": {
+        "description": "Functional-requirement priority.\n\nV1 records P0 (must-have), P1 (should-have), and P2 (could-have). The spec\nrequires a priority but does not enumerate the scale; this is the chosen\nconvention and is flagged as a spec gap in ``docs/contracts.md``.",
+        "enum": [
+          "P0",
+          "P1",
+          "P2"
+        ],
+        "title": "Priority",
+        "type": "string"
+      },
+      "ProblemRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "ProblemRef",
+        "type": "object"
+      },
+      "RubricRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "RubricRef",
+        "type": "object"
+      },
+      "SaveArtifactsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "$ref": "#/components/schemas/SnapshotArtifacts"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "required": [
+          "artifacts"
+        ],
+        "title": "SaveArtifactsRequest",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "$ref": "#/components/schemas/SnapshotArtifacts"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_phase": {
+            "title": "Current Phase",
+            "type": "integer"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/GateSummary"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "problem_id": {
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "unlocked_phase": {
+            "title": "Unlocked Phase",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/SessionVersions"
+          }
+        },
+        "required": [
+          "id",
+          "problem_id",
+          "current_phase",
+          "unlocked_phase",
+          "revision",
+          "versions",
+          "artifacts",
+          "gates",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SessionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_phase": {
+            "title": "Current Phase",
+            "type": "integer"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "problem_id": {
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unlocked_phase": {
+            "title": "Unlocked Phase",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "problem_id",
+          "title",
+          "difficulty",
+          "current_phase",
+          "unlocked_phase",
+          "revision",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SessionSummary",
+        "type": "object"
+      },
+      "SessionVersions": {
+        "additionalProperties": false,
+        "properties": {
+          "interviewer_profile": {
+            "$ref": "#/components/schemas/InterviewerProfileRef"
+          },
+          "knowledge_profile": {
+            "$ref": "#/components/schemas/KnowledgeProfileRef"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ProblemRef"
+          },
+          "rubric": {
+            "$ref": "#/components/schemas/RubricRef"
+          }
+        },
+        "required": [
+          "problem",
+          "knowledge_profile",
+          "rubric",
+          "interviewer_profile"
+        ],
+        "title": "SessionVersions",
+        "type": "object"
+      },
+      "SnapshotArtifacts": {
+        "additionalProperties": false,
+        "properties": {
+          "api_operations": {
+            "items": {
+              "$ref": "#/components/schemas/ApiOperation"
+            },
+            "maxItems": 500,
+            "title": "Api Operations",
+            "type": "array"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "maxItems": 500,
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "data_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataFlow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "maxItems": 500,
+            "title": "Entities",
+            "type": "array"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "maxItems": 500,
+            "title": "Estimates",
+            "type": "array"
+          },
+          "functional_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/FunctionalRequirement"
+            },
+            "maxItems": 500,
+            "title": "Functional Requirements",
+            "type": "array"
+          },
+          "non_functional_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/NonFunctionalRequirement"
+            },
+            "maxItems": 500,
+            "title": "Non Functional Requirements",
+            "type": "array"
+          }
+        },
+        "title": "SnapshotArtifacts",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Groundwork",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/catalog/problems": {
+      "get": {
+        "operationId": "catalog_problems_api_catalog_problems_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogProblem"
+                  },
+                  "title": "Response Catalog Problems Api Catalog Problems Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalog Problems",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/problems/{problem_id}": {
+      "get": {
+        "operationId": "catalog_problem_api_catalog_problems__problem_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "problem_id",
+            "required": true,
+            "schema": {
+              "title": "Problem Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProblem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Catalog Problem",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "operationId": "index_api_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionSummary"
+                  },
+                  "title": "Response Index Api Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Index",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_sessions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}": {
+      "get": {
+        "operationId": "show_api_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/artifacts": {
+      "put": {
+        "operationId": "save_api_sessions__session_id__artifacts_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveArtifactsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/gates": {
+      "get": {
+        "operationId": "gates_api_sessions__session_id__gates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gates",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/phase": {
+      "patch": {
+        "operationId": "change_phase_api_sessions__session_id__phase_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhaseUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Phase",
+        "tags": [
+          "sessions"
+        ]
+      }
+    }
+  }
+}

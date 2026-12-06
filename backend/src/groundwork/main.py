@@ -14,7 +14,9 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .api.health import router as health_router
+from .catalog.api import router as catalog_router
 from .config import AppSettings, get_settings
+from .sessions.api import router as sessions_router
 
 
 def _frontend_dist(settings: AppSettings) -> Path:
@@ -31,6 +33,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.ensure_directories()
         yield
+        engine = getattr(_app.state, "engine", None)
+        if engine is not None:
+            await engine.dispose()
 
     app = FastAPI(
         title="Groundwork",
@@ -41,6 +46,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.include_router(health_router)
+    app.include_router(catalog_router)
+    app.include_router(sessions_router)
 
     dist = _frontend_dist(settings)
     index = dist / "index.html"

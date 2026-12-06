@@ -143,7 +143,66 @@ change under §17.5.
    creation timestamps remain in the snapshot and in both hashes; they are
    persisted history and never change on edit.
 
+## Milestone 1 catalog and session API
+
+The OpenAPI snapshot is checked in at
+`backend/tests/golden/openapi.v1.json`. Regenerate it deliberately with
+`UPDATE_OPENAPI=1 uv run pytest backend/tests/test_openapi_snapshot.py`; the
+diff is reviewed like any contract change.
+
+### Catalog
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/catalog/problems` | List public problem metadata. |
+| `GET` | `/api/catalog/problems/{problem_id}` | Public problem metadata for one problem. |
+
+Only public metadata is returned: id, title, difficulty, public prompt, and the
+problem, knowledge-profile, rubric, and interviewer-profile version references.
+Private facts, stress scenarios, concerns, rubric content, and the reference
+solution are not serialized.
+
+### Sessions
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/sessions` | Create a session pinned to the catalog versions. |
+| `GET` | `/api/sessions` | List session summaries, most recently updated first. |
+| `GET` | `/api/sessions/{session_id}` | Current draft, pinned versions, and gates. |
+| `GET` | `/api/sessions/{session_id}/gates` | Phase 1 and Phase 2 gate results. |
+| `PUT` | `/api/sessions/{session_id}/artifacts` | Replace the current Phase 1–2 artifact set. |
+| `PATCH` | `/api/sessions/{session_id}/phase` | Navigate; forward moves are gated. |
+
+`PUT .../artifacts` takes `{artifacts: SnapshotArtifacts, expected_revision?}`.
+The frozen artifact contracts reject unknown fields, so a malformed or unexpected
+field is a `422`. Dangling `supports_requirement_ids`, relationship targets, or
+duplicate IDs are also a `422` with `code: session.invalid_artifacts` and an
+issue list. Saves replace the whole set; there is no partial-patch shape.
+
+Every session write accepts an optional `Idempotency-Key` header. A replay with
+the same key and request returns the original response (including its revision)
+without writing again; reusing the key for a different request is a `409`
+`session.idempotency_conflict`. `expected_revision`, when supplied, is checked
+against the session's current revision and a mismatch is a `409`
+`session.revision_conflict`.
+
+### Phase gates
+
+The gates report completeness, not quality. `unlocked_phase` is the furthest
+phase the current artifacts permit: 1 always, 2 after the Phase 1 gate, 3 after
+both Phase 1 and Phase 2. Forward navigation beyond that is a `409`
+`session.phase_blocked` carrying the gate results; backward navigation is always
+allowed. Phase 4 needs an explicit submitted revision and is `409`
+`session.phase_not_available` in this milestone.
+
+- Phase 1 requires at least two functional requirements and at least one NFR
+  with a numeric target. The numeric-target test is the single lexical presence
+  rule from spec §10.7.1, shared with the static finding: a set, non-empty
+  structured `threshold`, or any digit in the text.
+- Phase 2 requires at least one core entity and at least one API/interface
+  operation with a path or operation name; a REST operation also needs an HTTP
+  method.
+
 ## Health
 
-Milestone 0 exposes only `GET /api/health`, which reports liveness and nothing
-sensitive.
+`GET /api/health` reports liveness and nothing sensitive.

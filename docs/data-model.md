@@ -11,7 +11,25 @@ Milestone 0 baseline contains:
 - `app_settings` — non-secret key/value settings.
 - `smoke_records` — a seed record proving data survives a restart.
 
-Interview-domain records arrive with the frozen-contract package.
+Milestone 1 adds the mutable interview session and an idempotency record
+(migration `0002_sessions_artifacts`):
+
+- `interview_sessions` — the mutable working session. It pins the problem,
+  knowledge-profile, rubric, and interviewer-profile IDs/versions at creation
+  (spec §14.2), stores the current Phase 1–2 artifacts as canonical JSON of the
+  frozen `SnapshotArtifacts` contract, and carries `current_phase`, a
+  monotonically increasing `revision` used for optimistic concurrency, and
+  creation/update timestamps.
+- `idempotency_records` — one row per caller-supplied `Idempotency-Key`, keyed
+  by the key and scoped to an operation. It stores the request hash and the exact
+  serialized response so a retried create/save/phase change returns the original
+  result instead of duplicating a session or advancing the revision twice. A
+  key reused for a different request is rejected.
+
+Catalog problem profiles are checked-in application data, not database rows.
+`backend/src/groundwork/catalog/data/url_shortener.json` is parsed and validated
+once per process; the private facts, stress scenarios, concerns, rubric, and
+reference solution never leave the backend through the catalog API.
 
 ## LLM settings keys
 
