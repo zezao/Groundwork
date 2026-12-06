@@ -337,6 +337,127 @@
         "title": "CatalogProblem",
         "type": "object"
       },
+      "ClarificationAnswerResponse": {
+        "additionalProperties": false,
+        "description": "One persisted clarification exchange plus the remaining question budget.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "capability_tier": {
+            "title": "Capability Tier",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "grounded": {
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "remaining_questions": {
+            "minimum": 0.0,
+            "title": "Remaining Questions",
+            "type": "integer"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "supporting_fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supporting Fact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "sequence",
+          "question",
+          "answer",
+          "supporting_fact_ids",
+          "grounded",
+          "provider",
+          "model",
+          "capability_tier",
+          "created_at",
+          "remaining_questions"
+        ],
+        "title": "ClarificationAnswerResponse",
+        "type": "object"
+      },
+      "ClarificationHistoryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "clarifications": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationAnswerResponse"
+            },
+            "title": "Clarifications",
+            "type": "array"
+          },
+          "max_questions": {
+            "minimum": 1.0,
+            "title": "Max Questions",
+            "type": "integer"
+          },
+          "remaining_questions": {
+            "minimum": 0.0,
+            "title": "Remaining Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clarifications",
+          "max_questions",
+          "remaining_questions"
+        ],
+        "title": "ClarificationHistoryResponse",
+        "type": "object"
+      },
+      "ClarificationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ClarificationRequest",
+        "type": "object"
+      },
       "CreateSessionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1859,6 +1980,115 @@
         "summary": "Save",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/clarifications": {
+      "get": {
+        "operationId": "clarification_history_api_sessions__session_id__clarifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clarification History",
+        "tags": [
+          "clarifications"
+        ]
+      },
+      "post": {
+        "operationId": "ask_clarification_api_sessions__session_id__clarifications_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationAnswerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Clarification",
+        "tags": [
+          "clarifications"
         ]
       }
     },

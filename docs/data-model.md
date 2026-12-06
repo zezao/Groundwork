@@ -30,6 +30,19 @@ Milestone 1 adds the mutable interview session and an idempotency record
   result instead of duplicating a session or advancing the revision twice. A
   key reused for a different request is rejected.
 
+The Phase 1 clarification slice adds (migration `0004_clarifications`):
+
+- `clarification_records` — one candidate question and its grounded answer,
+  keyed by `(session_id, sequence)` with a unique constraint so a retry cannot
+  duplicate an order. It stores the supporting fact IDs, grounding flag,
+  fallback rule IDs, provider/model/capability tier, prompt-template version,
+  and normalization/repair flags. It stores no prompt, key, or raw provider
+  payload. `InterviewService.load_exchanges` converts these rows into the frozen
+  `ClarificationExchange` shape a submitted `RevisionSnapshot` carries.
+- `validation_rule_counts` — counts of tier-1/tier-2 rule violations keyed by
+  stable rule ID. Only counts are stored; candidate text, prompts, and model
+  output are never recorded (spec §10.10).
+
 Catalog problem profiles are checked-in application data, not database rows.
 `backend/src/groundwork/catalog/data/url_shortener.json` is parsed and validated
 once per process; the private facts, stress scenarios, concerns, rubric, and

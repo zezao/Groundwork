@@ -27,6 +27,7 @@ from .artifacts import (
 )
 from .base import ContractModel
 from .builder import build_design_context_projection, to_design_context_turn
+from .clarification import ClarificationAnswerResult
 from .graph import (
     EdgeProtocol,
     GraphDocument,
@@ -133,6 +134,7 @@ __all__ = [
     "ArtifactRef",
     "ArtifactType",
     "Assumption",
+    "ClarificationAnswerResult",
     "ClarificationExchange",
     "ContractModel",
     "CriterionResult",

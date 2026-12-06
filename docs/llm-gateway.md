@@ -3,10 +3,11 @@
 Canonical rules: `docs/spec/spec.md` §10.1, §10.9, §11, §13, §15. This document
 is the module reference for `backend/src/groundwork/llm_gateway/`.
 
-Status: gateway, registry, per-provider key store, settings, and the manual
-smoke call implemented. ADR 0005 is board-approved and pins `litellm==1.108.9`
-exactly in the hash-verified `uv.lock`. ADR 0002's key-store implementation is
-awaiting the secrets review gate (spec §17.5).
+Status: gateway, registry, per-provider key store, settings, the manual
+smoke call, and the Phase 1 grounded clarification path implemented. ADR 0005
+is board-approved and pins `litellm==1.108.9` exactly in the hash-verified
+`uv.lock`. ADR 0002's key-store implementation is awaiting the secrets review
+gate (spec §17.5).
 
 ## Boundary
 
@@ -17,15 +18,15 @@ transport attempts, duration). They never see LiteLLM types or raw payloads.
 
 | Operation | Result model |
 |---|---|
-| `answer_clarification` | `ClarificationAnswerResult` (declared in `operations.py` provisionally) |
+| `answer_clarification` | `contracts.ClarificationAnswerResult` |
 | `generate_deep_dive_probe` | `contracts.ProbeGenerationResult` |
 | `continue_deep_dive` | `contracts.FollowUpResult` |
 | `evaluate_revision` | `contracts.JudgeOutput` |
 
 The gateway does not own product prompts or rules: the caller supplies the
 messages, and the gateway adds only structural output-format instructions. The
-Phase 1 clarification slice should move `ClarificationAnswerResult` into
-`groundwork.contracts`; it is flagged as an open gap on GRO-4.
+clarification result moved into `groundwork.contracts` with the Phase 1 slice
+(GRO-14); the `interview` module owns its grounding validation.
 
 ## Model transport
 

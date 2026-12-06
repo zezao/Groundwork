@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from groundwork.contracts import (
+    ClarificationAnswerResult,
     FollowUpResult,
     JudgeOutput,
     ProbeGenerationResult,
@@ -32,7 +33,7 @@ from .normalization import (
     normalize_payload,
     sanitized_parse_summary,
 )
-from .operations import ClarificationAnswerResult, OperationName
+from .operations import OperationName
 from .registry import CapabilityTier, ProviderRegistry, get_registry
 from .transport import (
     ModelMessage,

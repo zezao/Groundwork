@@ -2,13 +2,22 @@
 
 Foundation records are the non-secret settings table and a smoke record used to
 prove data survives a restart. The Milestone 1 vertical slice adds the mutable
-interview session (spec §9), its canonical graph draft, and a small idempotency
-record used by create/save retries (spec §5.2, §8.4).
+interview session (spec §9), its canonical graph draft, Phase 1 clarification
+history, per-rule validation counters, and a small idempotency record used by
+create/save/clarification retries (spec §5.2, §8.4, §10.10).
 """
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -97,4 +106,67 @@ class IdempotencyRecord(Base):
     response_json: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class ClarificationRecord(Base):
+    """One candidate clarification question and its grounded answer.
+
+    The sequence is stable within a session and constrained unique so a
+    concurrent retry cannot assign two answers the same order (spec §8.4).
+    ``supporting_fact_ids`` and ``fallback_rule_ids`` are JSON arrays of
+    identifiers only; no prompt, key, or raw provider payload is stored.
+    """
+
+    __tablename__ = "clarification_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "sequence", name="uq_clarification_session_sequence"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    supporting_fact_ids_json: Mapped[str] = mapped_column(
+        Text, nullable=False, default="[]"
+    )
+    grounded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fallback_rule_ids_json: Mapped[str] = mapped_column(
+        Text, nullable=False, default="[]"
+    )
+    provider: Mapped[str] = mapped_column(String(128), nullable=False)
+    model: Mapped[str] = mapped_column(String(256), nullable=False)
+    capability_tier: Mapped[str] = mapped_column(String(8), nullable=False)
+    prompt_template_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    normalization_applied: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    repair_attempted: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class ValidationRuleCount(Base):
+    """A count of tier-1/tier-2 rule violations, keyed by stable rule ID.
+
+    Only counts are stored. The rule message, candidate text, prompt, and
+    provider payload are never written here (spec §10.10).
+    """
+
+    __tablename__ = "validation_rule_counts"
+
+    rule_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )

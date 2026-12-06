@@ -13,9 +13,12 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from .api.deps import TargetResolver
 from .api.health import router as health_router
 from .catalog.api import router as catalog_router
 from .config import AppSettings, get_settings
+from .interview.api import router as interview_router
+from .llm_gateway import LLMGateway
 from .sessions.api import router as sessions_router
 
 
@@ -26,7 +29,12 @@ def _frontend_dist(settings: AppSettings) -> Path:
     return repo_root / "frontend" / "dist"
 
 
-def create_app(settings: AppSettings | None = None) -> FastAPI:
+def create_app(
+    settings: AppSettings | None = None,
+    *,
+    llm_gateway: LLMGateway | None = None,
+    clarification_target_resolver: TargetResolver | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -45,9 +53,12 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.llm_gateway = llm_gateway
+    app.state.clarification_target_resolver = clarification_target_resolver
     app.include_router(health_router)
     app.include_router(catalog_router)
     app.include_router(sessions_router)
+    app.include_router(interview_router)
 
     dist = _frontend_dist(settings)
     index = dist / "index.html"
