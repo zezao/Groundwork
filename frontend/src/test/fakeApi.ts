@@ -8,7 +8,11 @@ import type {
   GateSummary,
   SessionResponse,
 } from "../lib/api";
-import type { SnapshotArtifacts } from "../contracts";
+import type {
+  GraphDocument,
+  GraphLayout,
+  SnapshotArtifacts,
+} from "../contracts";
 import { emptyArtifacts } from "../lib/artifacts";
 
 let counter = 0;
@@ -128,6 +132,7 @@ export interface FakeApi {
   problems: CatalogProblem[];
   clarifications: ClarificationAnswer[];
   saves: SnapshotArtifacts[];
+  graphSaves: Array<{ document: GraphDocument; layout: GraphLayout }>;
   failNextSaveWith: number | null;
   failNextClarificationWith: number | null;
   createCalls: number;
@@ -164,6 +169,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     problems,
     clarifications,
     saves: [],
+    graphSaves: [],
     failNextSaveWith: null,
     failNextClarificationWith: null,
     createCalls: 0,
@@ -247,6 +253,46 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
             ? 3
             : 2
           : 1,
+      };
+      return jsonResponse(200, session);
+    }
+
+    if (method === "PUT" && tail === "/graph") {
+      if (api.failNextSaveWith !== null) {
+        const status = api.failNextSaveWith;
+        api.failNextSaveWith = null;
+        return jsonResponse(status, {
+          detail: { code: "save.failed", message: "The save failed." },
+        });
+      }
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        document: GraphDocument;
+        layout: GraphLayout;
+        expected_revision: number | null;
+      };
+      if (
+        body.expected_revision !== null &&
+        body.expected_revision !== session.revision
+      ) {
+        return jsonResponse(409, {
+          detail: {
+            code: "session.revision_conflict",
+            message: "revision conflict",
+            current_revision: session.revision,
+          },
+        });
+      }
+      api.graphSaves.push({ document: body.document, layout: body.layout });
+      session = {
+        ...session,
+        graph_document: body.document,
+        graph_layout: body.layout,
+        revision: session.revision + 1,
+        gates: computeGates(
+          session.artifacts,
+          body.document.nodes.length,
+          body.document.edges.length,
+        ),
       };
       return jsonResponse(200, session);
     }

@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+
+import type { GraphDocument, GraphEdge, GraphLayout, GraphNode } from "../../contracts";
+import { NO_HIGHLIGHT } from "../../lib/graph";
+import {
+  edgeAriaLabel,
+  edgeDashArray,
+  edgeStrokeColor,
+  toFlowEdges,
+  toFlowNodes,
+} from "./adapter";
+
+const service: GraphNode = {
+  id: "node_1",
+  role: "service",
+  custom_role_name: null,
+  label: "Redirect service",
+  technology: "Node",
+  subtitle: null,
+  icon_key: "server",
+  annotations: [],
+};
+
+const database: GraphNode = {
+  id: "node_2",
+  role: "database",
+  custom_role_name: null,
+  label: "Link store",
+  technology: "Postgres",
+  subtitle: null,
+  icon_key: null,
+  annotations: [],
+};
+
+const edge: GraphEdge = {
+  id: "edge_1",
+  source_node_id: "node_1",
+  target_node_id: "node_2",
+  label: "Read link",
+  protocol: { kind: "sql", custom_name: null },
+  interaction_pattern: "synchronous",
+  custom_interaction_name: null,
+  purpose: "Look up the target URL",
+  annotations: [],
+};
+
+const document: GraphDocument = {
+  schema_version: 1,
+  nodes: [service, database],
+  edges: [edge],
+};
+
+const layout: GraphLayout = {
+  schema_version: 1,
+  positions: { node_1: { x: 40, y: 60 }, node_2: { x: 280, y: 60 } },
+};
+
+describe("React Flow adapter", () => {
+  it("maps canonical nodes to positioned React Flow nodes", () => {
+    const nodes = toFlowNodes(document, layout, null, NO_HIGHLIGHT);
+    expect(nodes).toHaveLength(2);
+    expect(nodes[0]).toMatchObject({
+      id: "node_1",
+      type: "groundwork",
+      position: { x: 40, y: 60 },
+      selected: false,
+      data: { node: service, highlighted: false },
+    });
+  });
+
+  it("applies selection and contextual highlight without touching the document", () => {
+    const nodes = toFlowNodes(
+      document,
+      layout,
+      { kind: "node", id: "node_2" },
+      { nodes: ["node_1"], edges: [] },
+    );
+    expect(nodes[0]?.data.highlighted).toBe(true);
+    expect(nodes[0]?.selected).toBe(false);
+    expect(nodes[1]?.selected).toBe(true);
+    expect(document.nodes[1]).toBe(database);
+  });
+
+  it("maps edges with the direction convention in the accessible label", () => {
+    const edges = toFlowEdges(document, null, NO_HIGHLIGHT);
+    expect(edges).toHaveLength(1);
+    expect(edges[0]).toMatchObject({
+      id: "edge_1",
+      source: "node_1",
+      target: "node_2",
+      type: "groundwork",
+      data: { edge, highlighted: false },
+    });
+    expect(edges[0]?.ariaLabel).toBe(
+      "Connection Read link, from Redirect service to Link store, synchronous.",
+    );
+    expect(edgeAriaLabel(edge, document)).toContain(
+      "from Redirect service to Link store",
+    );
+  });
+
+  it("encodes the interaction pattern with line style, not color alone", () => {
+    expect(edgeDashArray("synchronous")).toBeUndefined();
+    expect(edgeDashArray("unspecified")).toBeUndefined();
+    expect(edgeDashArray("asynchronous")).toBe("6 4");
+    expect(edgeDashArray("streaming")).toBe("1.5 3.5");
+    expect(edgeStrokeColor(false, false)).toBe(
+      "var(--gw-on-surface-variant)",
+    );
+    expect(edgeStrokeColor(true, false)).toBe("var(--gw-primary)");
+    expect(edgeStrokeColor(false, true)).toBe("var(--gw-info)");
+  });
+
+  it("colors the edge marker for selection and contextual highlight", () => {
+    const selected = toFlowEdges(
+      document,
+      { kind: "edge", id: "edge_1" },
+      NO_HIGHLIGHT,
+    )[0];
+    const highlighted = toFlowEdges(document, null, {
+      nodes: [],
+      edges: ["edge_1"],
+    })[0];
+    expect(selected?.markerEnd).toMatchObject({
+      color: "var(--gw-primary)",
+    });
+    expect(highlighted?.markerEnd).toMatchObject({
+      color: "var(--gw-info)",
+    });
+  });
+});

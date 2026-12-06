@@ -206,6 +206,26 @@ export function saveArtifacts(
   );
 }
 
+export function saveGraph(
+  sessionId: string,
+  document: GraphDocument,
+  layout: GraphLayout,
+  expectedRevision: number | null,
+): Promise<SessionResponse> {
+  return request<SessionResponse>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/graph`,
+    {
+      method: "PUT",
+      headers: { "Idempotency-Key": newIdempotencyKey() },
+      body: JSON.stringify({
+        document,
+        layout,
+        expected_revision: expectedRevision,
+      }),
+    },
+  );
+}
+
 export function updatePhase(
   sessionId: string,
   phase: number,

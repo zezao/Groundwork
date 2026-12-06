@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
+import type { NodeRole } from "./contracts";
+
 import { CanvasPane } from "./components/CanvasPane";
+import type { CanvasSelection } from "./components/canvas/adapter";
 import { GateStrip } from "./components/GateStrip";
 import { ShellHeader } from "./components/ShellHeader";
 import { SpecDrawer } from "./components/SpecDrawer";
@@ -22,12 +25,20 @@ import {
   newRequirementId,
 } from "./lib/artifacts";
 import {
+  createNode,
+  insertNode,
+  nextPosition,
+  PALETTE_ROLES,
+  ROLE_META,
+} from "./lib/graph";
+import {
   applyTheme,
   getInitialTheme,
   nextTheme,
   setStoredTheme,
   type Theme,
 } from "./lib/theme";
+import { useCanvasHighlight } from "./lib/useCanvasHighlight";
 import { useWorkbench } from "./lib/useWorkbench";
 
 export default function App() {
@@ -35,6 +46,9 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [canvasSelection, setCanvasSelection] =
+    useState<CanvasSelection | null>(null);
+  const { highlight: canvasHighlight } = useCanvasHighlight();
   const workbench = useWorkbench();
 
   useEffect(() => {
@@ -76,6 +90,20 @@ export default function App() {
       setStoredTheme(next);
       return next;
     });
+  }
+
+  function addComponent(
+    role: NodeRole,
+    custom?: { customRoleName?: string; label?: string },
+  ): void {
+    const node = createNode(workbench.graph.document, role, {
+      customRoleName: custom?.customRoleName,
+      label: custom?.label,
+    });
+    workbench.updateGraph((state) =>
+      insertNode(state, node, nextPosition(state)),
+    );
+    setCanvasSelection({ kind: "node", id: node.id });
   }
 
   const { artifacts, updateArtifacts, session } = workbench;
@@ -187,6 +215,25 @@ export default function App() {
       );
     }
 
+    for (const role of PALETTE_ROLES) {
+      commands.push({
+        id: `add-component-${role}`,
+        label: `Add ${ROLE_META[role].label.toLowerCase()} component`,
+        hint: "Canvas",
+        run: () => addComponent(role),
+      });
+    }
+    commands.push({
+      id: "add-component-custom",
+      label: "Add custom component",
+      hint: "Canvas",
+      run: () =>
+        addComponent("custom", {
+          customRoleName: "Custom",
+          label: "Custom component",
+        }),
+    });
+
     commands.push(
       {
         id: "go-scope",
@@ -236,9 +283,10 @@ export default function App() {
         <CanvasPane
           drawerOpen={drawerOpen}
           onOpenDrawer={() => setDrawerOpen(true)}
-          hasSession={session !== null}
-          nodeCount={session?.graph_document.nodes.length ?? 0}
-          edgeCount={session?.graph_document.edges.length ?? 0}
+          workbench={workbench}
+          selection={canvasSelection}
+          highlight={canvasHighlight}
+          onSelectionChange={setCanvasSelection}
         />
       </main>
       <GateStrip
