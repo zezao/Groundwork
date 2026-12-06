@@ -11,6 +11,17 @@ in any agent workspace** (spec §10.11). Do not look for them, ask for them, or
 tune prompts against them. The manifest records only the held-out fixture's ID
 and class.
 
+**Authorship and acceptance.** The board owns the fixture set and its
+acceptance (spec §10.11). The technical lead or implementing agents may draft
+the human-readable fixtures; drafts are non-authoritative until the board
+records either a review of the drafted content, which preserves the `verified`
+path, or acceptance of agent-authored fixtures without review, which caps the
+set at `unverified` and is recorded in the calibration report and the
+verified-model registry notes. The judge model is never used to generate
+fixtures. If the board does not author a held-out fixture, the calibration
+report must state that no independent held-out fixture was used and that the
+result is `unverified`.
+
 ## Authoring kit (Milestone 0)
 
 - `authoring.md` — the human-readable fixture format, proposed for board

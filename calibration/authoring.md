@@ -7,7 +7,11 @@ only the human-readable authoring surface and the mechanical conversion rules.
 
 ## Why this shape
 
-The board authors calibration fixtures. The candidate document therefore uses
+The board owns calibration fixtures and their acceptance. The technical lead or
+implementing agents may draft them; drafts are non-authoritative until the board
+records a review, which preserves the `verified` path, or unreviewed acceptance,
+which caps the set at `unverified` (spec §10.11). The judge model is never used
+to generate fixtures. The candidate document therefore uses
 the same Markdown sections as `docs/walkthrough/example.md`, which is already
 contract-representable. The converter reads that document, never a transient
 JSON shape, so a change to the frozen snapshot schema does not force the author
@@ -316,7 +320,10 @@ resulting `DesignContextProjection` to the checked-in golden file.
 
 ## Deliberately out of scope
 
-- Fixture **content** and the held-out fixture. The board authors those.
+- **Authoritative** fixture content and any held-out fixture. The technical
+  lead or agents may draft ordinary fixture content, but the board alone
+  records review or acceptance (§10.11). A held-out fixture is always authored
+  and held outside the repository and every agent workspace.
 - The calibration runner, metric computation, report format, and verified-model
   registry (Milestone 2 tasks).
 - Judge prompt and rubric content.
@@ -334,6 +341,10 @@ resulting `DesignContextProjection` to the checked-in golden file.
 6. Commit the two authored files. Do not commit `calibration/generated/`.
 
 The board approves this format before fixture content is authored against it.
+The technical lead or agents may then draft content for board acceptance under
+§10.11; a draft is not authoritative until that acceptance is recorded. The
+board reviews the drafted content to preserve the `verified` path, or accepts it
+without review, which caps the set at `unverified`.
 If the format needs to change after authoring starts, add a version note here
 and keep the converter able to read the previous shape instead of rewriting
 human work.
