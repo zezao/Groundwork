@@ -169,9 +169,25 @@ solution are not serialized.
 | `POST` | `/api/sessions` | Create a session pinned to the catalog versions. |
 | `GET` | `/api/sessions` | List session summaries, most recently updated first. |
 | `GET` | `/api/sessions/{session_id}` | Current draft, pinned versions, and gates. |
-| `GET` | `/api/sessions/{session_id}/gates` | Phase 1 and Phase 2 gate results. |
+| `GET` | `/api/sessions/{session_id}/gates` | Phase 1, Phase 2, and Phase 3 gate results. |
 | `PUT` | `/api/sessions/{session_id}/artifacts` | Replace the current Phase 1–2 artifact set. |
+| `PUT` | `/api/sessions/{session_id}/graph` | Replace the canonical graph draft and its separate layout. |
 | `PATCH` | `/api/sessions/{session_id}/phase` | Navigate; forward moves are gated. |
+
+`PUT .../graph` takes `{document: GraphDocument, layout: GraphLayout, expected_revision?}`.
+Both shapes are the frozen contracts; raw React Flow objects never appear on the
+wire. The session response carries `graph_document`, `graph_layout`,
+`content_hash`, and `semantic_content_hash` computed over the same
+`RevisionSnapshot` shape submission will use. A layout-only change updates the
+layout and `content_hash` but leaves `semantic_content_hash` identical, so it
+does not stale an evaluation.
+
+A graph draft may be incomplete: `graph.no_connected_component` is a Phase 3
+gate failure, not a save error, so drafts autosave. A structurally malformed
+document (duplicate IDs, dangling endpoints, self-connections, unsupported
+schema versions, blank labels, or layout positions for unknown nodes) is a `422`
+with `code: session.invalid_graph` and an issue list. A combined payload beyond
+the byte limit is a `413` `session.graph_too_large`.
 
 `PUT .../artifacts` takes `{artifacts: SnapshotArtifacts, expected_revision?}`.
 The frozen artifact contracts reject unknown fields, so a malformed or unexpected
@@ -202,6 +218,10 @@ allowed. Phase 4 needs an explicit submitted revision and is `409`
 - Phase 2 requires at least one core entity and at least one API/interface
   operation with a path or operation name; a REST operation also needs an HTTP
   method.
+- Phase 3 requires at least two structurally valid nodes connected by at least
+  one valid edge. The gate is deterministic and structural; it never judges
+  architecture quality. Its messages are neutral facts about the graph, not
+  PASS/PARTIAL/FAIL verdicts. Layout positions never affect the result.
 
 ## Health
 

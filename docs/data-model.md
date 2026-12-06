@@ -12,14 +12,18 @@ Milestone 0 baseline contains:
 - `smoke_records` — a seed record proving data survives a restart.
 
 Milestone 1 adds the mutable interview session and an idempotency record
-(migration `0002_sessions_artifacts`):
+(migration `0002_sessions_artifacts`), plus the canonical graph columns
+(migration `0003_session_graph`):
 
 - `interview_sessions` — the mutable working session. It pins the problem,
   knowledge-profile, rubric, and interviewer-profile IDs/versions at creation
   (spec §14.2), stores the current Phase 1–2 artifacts as canonical JSON of the
   frozen `SnapshotArtifacts` contract, and carries `current_phase`, a
   monotonically increasing `revision` used for optimistic concurrency, and
-  creation/update timestamps.
+  creation/update timestamps. `graph_document_json` and `graph_layout_json`
+  store the canonical `GraphDocument` and the presentation-only `GraphLayout`
+  separately, so a layout-only save never changes the semantic graph. Their
+  JSON is canonical and contains no React Flow objects.
 - `idempotency_records` — one row per caller-supplied `Idempotency-Key`, keyed
   by the key and scoped to an operation. It stores the request hash and the exact
   serialized response so a retried create/save/phase change returns the original

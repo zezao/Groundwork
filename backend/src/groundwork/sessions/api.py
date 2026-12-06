@@ -14,12 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from groundwork.api.deps import get_db
 from groundwork.catalog import UnknownProblemError
+from groundwork.graph import GraphTooLargeError, InvalidGraphError
 
 from .gates import GateSummary
 from .schemas import (
     CreateSessionRequest,
     PhaseUpdateRequest,
     SaveArtifactsRequest,
+    SaveGraphRequest,
     SessionResponse,
     SessionSummary,
 )
@@ -33,6 +35,7 @@ from .service import (
     get_session,
     list_sessions,
     save_artifacts,
+    save_graph,
     update_phase,
 )
 from .validation import ArtifactValidationError
@@ -116,6 +119,35 @@ def _invalid_artifacts(error: ArtifactValidationError) -> HTTPException:
     )
 
 
+def _invalid_graph(error: InvalidGraphError) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail=_detail(
+            "session.invalid_graph",
+            "the graph draft is structurally invalid",
+            issues=[
+                {
+                    "code": issue.code,
+                    "message": issue.message,
+                    "artifact_id": issue.artifact_id,
+                }
+                for issue in error.issues
+            ],
+        ),
+    )
+
+
+def _graph_too_large(error: GraphTooLargeError) -> HTTPException:
+    return HTTPException(
+        status_code=413,
+        detail=_detail(
+            "session.graph_too_large",
+            f"the graph draft is {error.size} bytes; the limit is {error.limit} bytes",
+            limit_bytes=error.limit,
+        ),
+    )
+
+
 @router.post("", response_model=SessionResponse, status_code=201)
 async def create(
     request: CreateSessionRequest,
@@ -184,6 +216,30 @@ async def save(
         raise _idempotency_conflict(error) from error
     except ArtifactValidationError as error:
         raise _invalid_artifacts(error) from error
+    return response
+
+
+@router.put("/{session_id}/graph", response_model=SessionResponse)
+async def save_graph_route(
+    session_id: str,
+    request: SaveGraphRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    idempotency_key: IdempotencyKey = None,
+) -> SessionResponse:
+    try:
+        response, _status = await save_graph(
+            db, session_id, request, _key(idempotency_key)
+        )
+    except SessionNotFoundError as error:
+        raise _session_not_found(error) from error
+    except RevisionConflictError as error:
+        raise _revision_conflict(error) from error
+    except IdempotencyConflictError as error:
+        raise _idempotency_conflict(error) from error
+    except InvalidGraphError as error:
+        raise _invalid_graph(error) from error
+    except GraphTooLargeError as error:
+        raise _graph_too_large(error) from error
     return response
 
 

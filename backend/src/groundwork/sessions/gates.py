@@ -9,9 +9,15 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from groundwork.contracts import ArtifactRef, ArtifactType, SnapshotArtifacts
+from groundwork.contracts import (
+    ArtifactRef,
+    ArtifactType,
+    GraphDocument,
+    SnapshotArtifacts,
+)
 from groundwork.contracts.artifacts import ApiInterfaceType, ApiOperation
 from groundwork.evaluation.static_findings import has_numeric_target
+from groundwork.graph.service import gate_errors
 
 
 class GateIssue(BaseModel):
@@ -35,6 +41,7 @@ class GateSummary(BaseModel):
 
     phase_1: GateResult
     phase_2: GateResult
+    phase_3: GateResult
 
 
 def _requirement_ref(requirement_id: str) -> ArtifactRef:
@@ -150,10 +157,29 @@ def phase_2_gate(artifacts: SnapshotArtifacts) -> GateResult:
     return GateResult(phase=2, passed=not issues, issues=issues)
 
 
-def evaluate_gates(artifacts: SnapshotArtifacts) -> GateSummary:
+def phase_3_gate(document: GraphDocument) -> GateResult:
+    """Report whether the architecture draft meets the Phase 3 minimum.
+
+    The gate is deterministic and structural only (spec §4, §8.3): it never
+    judges architecture quality and never requires a reference topology. The
+    messages are neutral facts, not verdicts.
+    """
+
+    issues = [
+        GateIssue(code=error.code, message=error.message)
+        for error in gate_errors(document)
+    ]
+    return GateResult(phase=3, passed=not issues, issues=issues)
+
+
+def evaluate_gates(
+    artifacts: SnapshotArtifacts, graph_document: GraphDocument | None = None
+) -> GateSummary:
+    document = graph_document or GraphDocument()
     return GateSummary(
         phase_1=phase_1_gate(artifacts),
         phase_2=phase_2_gate(artifacts),
+        phase_3=phase_3_gate(document),
     )
 
 

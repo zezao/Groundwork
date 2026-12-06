@@ -92,6 +92,16 @@ It never rejects an unexpected technology, topology, role outside the curated
 palette, or number of components. Payload bounds are enforced by the field
 constraints (`MAX_NODES`, `MAX_EDGES`, annotation limits).
 
+### Draft saves versus the gate
+
+`groundwork.graph.service` splits the frozen validator's output for the draft
+API. A saved artifact is not necessarily complete (spec §5.2), so the
+connected-component minimum (`graph.no_connected_component`) is owned by the
+Phase 3 gate and does not block a save. Every other structural error is a hard
+draft defect and rejects the save. Layout positions must name existing nodes and
+use the supported layout version. The combined document-plus-layout payload is
+also capped by `MAX_GRAPH_PAYLOAD_BYTES`.
+
 ## Adapters
 
 - `GraphDocument` + `GraphLayout` → React Flow nodes/edges for rendering/editing.
