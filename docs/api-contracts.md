@@ -120,8 +120,9 @@ objects never appear in either contract.
 
 ## Conventions chosen by the contract package
 
-The spec leaves these details open; they are recorded so review can accept or
-change them before they harden. None changes the spec.
+The spec leaves these details open; the board accepted them with the contract
+package on 2026-12-06. None changes the spec, and changing one now is a contract
+change under §17.5.
 
 1. **Priority scale** is `P0`/`P1`/`P2`; the spec requires a priority but does
    not enumerate values.

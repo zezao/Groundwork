@@ -1,7 +1,7 @@
 # 0003 — Immutable evaluation revisions
 
-- Status: Proposed (Milestone 0 contract package; requires board review per
-  spec §17.5)
+- Status: Accepted (board approved the Milestone 0 contract package on
+  2026-12-06 per spec §17.5)
 - Date: 2026-12-05
 
 ## Context
