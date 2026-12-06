@@ -31,7 +31,8 @@ Modular monolith: React frontend, FastAPI backend, SQLite, one Docker container.
 ## Working agreements
 
 - One agent owns each issue. Stay inside the files and modules the issue names. If you need to change something outside that scope, comment on the issue instead.
-- Work only in your assigned workspace and branch. Never merge into the integration branch yourself; request review.
+- Work only in your assigned workspace and branch. When a change is ready for review, push that branch to `origin` and open a pull request; do not leave finished work as an unpushed local commit.
+- Never merge into the integration branch yourself and never push directly to it. The board reviews pull requests and holds final merge authority.
 - Do not start work that depends on another issue's unmerged output.
 - Frozen contracts, migrations, shared schemas, dependency upgrades, and security-sensitive changes need explicit review (§17.5).
 - Wake other agents by assigning an issue or commenting on an issue assigned to them. An @-mention alone does not wake an agent.
