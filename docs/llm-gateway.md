@@ -1,0 +1,128 @@
+# LLM gateway
+
+Canonical rules: `docs/spec/spec.md` §10.1, §10.9, §11, §13, §15. This document
+is the module reference for `backend/src/groundwork/llm_gateway/`.
+
+Status: gateway and registry implemented; the exact LiteLLM pin is proposed in
+ADR 0005 and awaits board approval before it is added to the lockfile.
+
+## Boundary
+
+All provider calls go through `LLMGateway`. Domain modules call one named
+operation and receive a validated Pydantic object plus `OperationMetadata`
+(provider, model, capability tier, whether a repair or normalization was used,
+transport attempts, duration). They never see LiteLLM types or raw payloads.
+
+| Operation | Result model |
+|---|---|
+| `answer_clarification` | `ClarificationAnswerResult` (declared in `operations.py` provisionally) |
+| `generate_deep_dive_probe` | `contracts.ProbeGenerationResult` |
+| `continue_deep_dive` | `contracts.FollowUpResult` |
+| `evaluate_revision` | `contracts.JudgeOutput` |
+
+The gateway does not own product prompts or rules: the caller supplies the
+messages, and the gateway adds only structural output-format instructions. The
+Phase 1 clarification slice should move `ClarificationAnswerResult` into
+`groundwork.contracts`; it is flagged as an open gap on GRO-4.
+
+## Model transport
+
+`ModelTransport` is the replaceable boundary. `LiteLLMTransport` is the only
+module allowed to import LiteLLM or a provider SDK; an AST import-boundary test
+enforces this for `litellm`, `openai`, `anthropic`, and other provider SDKs.
+
+Each call:
+
+- passes the credential as the per-call `api_key` argument (never environment
+  variables, process globals, prompts, or LiteLLM module state);
+- passes the configured `base_url` only when the registry allows it and it is
+  `http`/`https` with a host;
+- forces telemetry, verbose/debug info, message logging, and all
+  success/failure/async/audit callbacks off;
+- maps any provider exception to a `TransportError` category and drops the
+  original exception text (it may echo the key or prompt).
+
+## Provider registry
+
+`providers.json` is checked-in data; adding a provider is an entry plus
+documentation, not code. V1 ships:
+
+- **DeepSeek** (`deepseek/` prefix, enabled): `deepseek-chat` and
+  `deepseek-reasoner`, tier **B**. DeepSeek's documented structured-output
+  support is JSON-object mode with a blank-output caveat, so it runs at tier B.
+  Model identifiers are confirmed against provider documentation and this file
+  when the pin is installed.
+- **Custom** (empty prefix, `is_custom`): the user supplies a LiteLLM model
+  string and optionally a base URL. Defaults to tier **C** and is always
+  `unverified` for calibration.
+
+`ProviderEntry` validates provider IDs with the same rule as the secrets module
+(`^[a-z0-9][a-z0-9_-]{0,39}$`), unique IDs/models, and the custom/prefix rules.
+
+## Capability tiers
+
+| Tier | Transport mechanism | Prompt |
+|---|---|---|
+| A | `response_format.type = json_schema` (named, strict) | no schema injection |
+| B | `response_format.type = json_object` | schema + illustrative example injected into the system message |
+| C | no response format | schema + illustrative example injected into the system message |
+
+In every tier the gateway parses and validates with Pydantic itself; it never
+trusts the provider or LiteLLM to guarantee the shape.
+
+## Output handling
+
+1. **Deterministic pre-parse normalization** (`normalization.py`), applied
+   identically in every tier: strip a leading BOM, strip surrounding whitespace,
+   unwrap one Markdown code fence (``` or ~~~, with an optional `json` tag), and
+   extract exactly one top-level JSON object when prose surrounds it. Blank
+   content, no object, and more than one top-level object are left unchanged and
+   therefore fail parsing. Normalization is formatting cleanup, is not a repair,
+   and increments a per-operation count (count only, never content).
+2. **Parse + validate** against the operation's result model. Unknown fields are
+   rejected (contract models are `extra="forbid"`).
+3. **One constrained repair** on a malformed result: resend the conversation
+   with the bad output and a repair instruction containing the JSON Schema, an
+   example shape, and a sanitized failure summary (field locations and error
+   types only — never values or prompt text). A second failure raises
+   `GatewayError(MALFORMED_OUTPUT)`. Normalization may run again on the repair
+   output but does not consume the repair attempt.
+
+## Reliability
+
+- Default per-call timeout: 60 s (configurable at construction).
+- Bounded provider retries: at most 3 attempts, default 2. Only retryable
+  categories are retried (`rate_limit`, `timeout`, `provider_unavailable`);
+  authentication, unsupported capability, and malformed output are not. A
+  provider `retry_after` is honored up to 10 s.
+- Provider failures are recoverable and never discard a saved candidate answer;
+  callers decide how to surface them.
+
+## Errors, logging, telemetry
+
+Errors collapse to `authentication`, `rate_limit`, `timeout`,
+`malformed_output`, `provider_unavailable`, and `unsupported_capability`, each
+with a fixed public message. Logging records only operation, duration, and
+outcome category — never keys, prompts, candidate content, or raw provider
+payloads. `redact()` is available for any caller that must show a bounded
+diagnostic. Egress and telemetry-off behavior is covered by
+`backend/tests/gateway/test_egress_and_telemetry.py` using an injected fake
+LiteLLM module; the live-provider check belongs to the manual smoke call after
+the pin is installed.
+
+## Tests
+
+`backend/tests/gateway/` covers all three tiers with canned provider-shaped
+responses (valid, blank, malformed, fenced, prose-wrapped, two-object,
+no-object), the single repair, normalization not consuming a repair, registry
+and tier resolution, import boundary, egress/telemetry-off, timeouts and bounded
+retries, and error/secret sanitization. No test contacts a real provider.
+
+## Pinning
+
+LiteLLM must be exact-pinned in the hash-verified `uv.lock` and installed with
+`uv sync --frozen`. ADR 0005 records the proposed version
+(`1.108.9`, 2026-11-14), the advisory review, excluded malicious releases, and
+the artifact hashes. It is intentionally not in `pyproject.toml` yet: adding a
+dependency that runs with access to credentials needs board approval (spec
+§17.5).
