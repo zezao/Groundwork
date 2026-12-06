@@ -1,0 +1,29 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: groundwork:dev
+    ports:
+      # Loopback only: the service is never exposed to the LAN or public network.
+      - "127.0.0.1:8000:8000"
+    environment:
+      GROUNDWORK_DATA_DIR: /app/data
+      GROUNDWORK_SECRETS_DIR: /app/secrets
+    volumes:
+      # Host-mounted persistent data and per-provider secret files (spec §7, §11).
+      - ./data:/app/data
+      - ./secrets:/app/secrets
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health').read()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

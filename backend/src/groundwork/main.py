@@ -1,0 +1,64 @@
+"""FastAPI application factory.
+
+The single-container deployment builds the frontend to static assets and serves
+them from this application (spec §7). In development the Vite dev server runs
+separately and proxies ``/api`` here.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from .api.health import router as health_router
+from .config import AppSettings, get_settings
+
+
+def _frontend_dist(settings: AppSettings) -> Path:
+    if settings.frontend_dist is not None:
+        return settings.frontend_dist
+    repo_root = Path(__file__).resolve().parents[3]
+    return repo_root / "frontend" / "dist"
+
+
+def create_app(settings: AppSettings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        settings.ensure_directories()
+        yield
+
+    app = FastAPI(
+        title="Groundwork",
+        version="0.1.0",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.include_router(health_router)
+
+    dist = _frontend_dist(settings)
+    index = dist / "index.html"
+    if index.is_file():
+        assets = dist / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
+        async def serve_frontend(full_path: str) -> Response:
+            if full_path.startswith("api/"):
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+            candidate = (dist / full_path).resolve()
+            if full_path and candidate.is_file() and dist.resolve() in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(index)
+
+    return app
+
+
+app = create_app()
