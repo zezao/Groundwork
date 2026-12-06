@@ -20,6 +20,7 @@ contract shapes below are the reviewed baseline that surface must use.
 | Revision | `RevisionSnapshot`, `RevisionRecord` | `1` |
 | Judge | `JudgeInput`, `JudgeOutput`, `StaticFinding`, `CriterionResult`, `Evidence` | `1` / `1` |
 | Deep Dives | `DeepDiveProbe`, `DeepDiveTurn`, `ProbeGenerationResult`, `FollowUpResult` | `1` |
+| Clarification | `ClarificationAnswerResult` (model output), `ClarificationExchange` (projection/snapshot) | — |
 | Normalization | excerpt normalization and elision matching | `1` |
 
 All contract models set `extra="forbid"` and are immutable. Unknown fields are
@@ -201,6 +202,37 @@ without writing again; reusing the key for a different request is a `409`
 `session.idempotency_conflict`. `expected_revision`, when supplied, is checked
 against the session's current revision and a mismatch is a `409`
 `session.revision_conflict`.
+
+### Phase 1 clarifications
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/sessions/{session_id}/clarifications` | Ask one grounded question from the pinned profile. |
+| `GET` | `/api/sessions/{session_id}/clarifications` | Persisted history and the remaining question budget. |
+
+`POST` takes `{question: string}` and accepts an optional `Idempotency-Key`.
+The response contains the exchange (`id`, `sequence`, `question`, `answer`,
+`supporting_fact_ids`, `grounded`), the provider/model/capability tier used, and
+`remaining_questions`. The five-question budget is enforced by the backend; a
+sixth question is a `409` `clarification.limit_reached`.
+
+The answer is grounded only in the pinned profile's answerable facts. The
+backend validates every `supporting_fact_id`, then applies the shared tier-1 and
+tier-2 rules plus the clarification technology/pattern rule. An unsupported or
+invalid answer is replaced with the standard "not specified" fallback
+(`grounded: false`, empty fact IDs), never with a weakened claim. The GET
+response reports `max_questions` and the remaining budget.
+
+Failures are recoverable and structured: a provider failure is a `502`
+`clarification.provider_failed` with a sanitized `category`; an unconfigured
+provider/key is a `409` `clarification.not_configured`; a pinned-version
+mismatch is a `409` `clarification.profile_version_mismatch`; and a reused key
+with a different request is a `409` `clarification.idempotency_conflict`. A
+provider failure persists nothing, so a retry cannot duplicate or lose an
+answer. Counts of rejected rules are recorded by rule ID only, never content.
+
+The clarification history is loaded for a submitted snapshot through
+`InterviewService.load_exchanges`; the submission task consumes that helper.
 
 ### Phase gates
 

@@ -51,6 +51,7 @@ make dev
 make keys ARGS="set deepseek"          # hidden prompt, or append --stdin
 make settings ARGS="set-active deepseek deepseek-chat"
 make smoke-llm                          # one live gateway call
+make smoke-clarification                # one live grounded Phase 1 question
 ```
 
 The application is served at http://127.0.0.1:8000 (container) or

@@ -6,6 +6,8 @@ retries, and error normalization. Only the transport submodule may import
 LiteLLM or a provider SDK; telemetry stays disabled.
 """
 
+from groundwork.contracts import ClarificationAnswerResult
+
 from .errors import GatewayError, GatewayErrorCategory, redact
 from .gateway import (
     LLMGateway,
@@ -14,10 +16,7 @@ from .gateway import (
     OperationResult,
 )
 from .normalization import NormalizationResult, normalize_payload
-from .operations import (
-    ClarificationAnswerResult,
-    OperationName,
-)
+from .operations import OperationName
 from .registry import (
     CapabilityTier,
     ProviderEntry,

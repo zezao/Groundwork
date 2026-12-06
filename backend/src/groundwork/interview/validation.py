@@ -1,0 +1,141 @@
+"""Deterministic grounding and tier-1/tier-2 validation for clarification.
+
+Canonical rules: spec §4 (Phase 1), §10.2, and §10.10. Model output is untrusted.
+The backend resolves every supporting fact ID against the pinned profile's
+answerable facts, applies the shared candidate-facing lint rules, and adds the
+clarification-specific technology/pattern rule. Any failure replaces the answer
+with the standard "not specified" fallback; a clarification answer is never
+silently weakened or rewritten into a different claim.
+
+A rejection is recorded by stable rule ID (counts only, never content).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from groundwork.contracts import ClarificationAnswerResult
+from groundwork.deep_dives.validation import RuleViolation, validate_answer_text
+
+from .policy import NOT_SPECIFIED_TEXT, ClarificationProfileView, fact_corpus
+from .technology_terms import TECHNOLOGY_AND_PATTERN_TERMS
+
+#: Tier-1 grounding rule ids.
+RULE_MISSING_SUPPORTING_FACT = "tier1.missing_supporting_fact"
+RULE_UNKNOWN_SUPPORTING_FACT = "tier1.unknown_supporting_fact"
+RULE_EMPTY_ANSWER = "tier1.empty_answer"
+
+#: Tier-2 clarification rule id (spec §10.2).
+RULE_TECHNOLOGY_NAME = "tier2.technology_name"
+
+
+@dataclass(frozen=True)
+class ClarificationDecision:
+    """What the backend will persist and return for one model answer."""
+
+    answer: str
+    supporting_fact_ids: tuple[str, ...]
+    grounded: bool
+    violations: tuple[RuleViolation, ...]
+
+    @property
+    def fallback_applied(self) -> bool:
+        return not self.grounded
+
+
+def decide_clarification(
+    result: ClarificationAnswerResult, view: ClarificationProfileView
+) -> ClarificationDecision:
+    """Accept a grounded answer or substitute the not-specified fallback."""
+
+    answer = result.answer.strip()
+    if not answer:
+        return _fallback(
+            (RuleViolation(RULE_EMPTY_ANSWER, "the answer is blank"),)
+        )
+    if _is_not_specified(answer):
+        return ClarificationDecision(
+            answer=NOT_SPECIFIED_TEXT,
+            supporting_fact_ids=(),
+            grounded=False,
+            violations=(),
+        )
+
+    citations = tuple(dict.fromkeys(result.supporting_fact_ids))
+    violations: list[RuleViolation] = []
+    if not citations:
+        violations.append(
+            RuleViolation(
+                RULE_MISSING_SUPPORTING_FACT,
+                "the answer cites no supporting fact",
+            )
+        )
+    if any(citation not in view.answerable_fact_ids for citation in citations):
+        violations.append(
+            RuleViolation(
+                RULE_UNKNOWN_SUPPORTING_FACT,
+                "the answer cites a fact that is not in the answerable fact set",
+            )
+        )
+
+    violations.extend(
+        validate_answer_text(
+            answer,
+            allowed_quantities=view.allowed_quantities,
+            expected_considerations=view.expected_considerations,
+        )
+    )
+    technology_violation = _technology_name_violation(answer, view)
+    if technology_violation is not None:
+        violations.append(technology_violation)
+
+    if violations:
+        return _fallback(tuple(violations))
+    return ClarificationDecision(
+        answer=answer,
+        supporting_fact_ids=citations,
+        grounded=True,
+        violations=(),
+    )
+
+
+def _fallback(violations: tuple[RuleViolation, ...]) -> ClarificationDecision:
+    return ClarificationDecision(
+        answer=NOT_SPECIFIED_TEXT,
+        supporting_fact_ids=(),
+        grounded=False,
+        violations=violations,
+    )
+
+
+def _is_not_specified(answer: str) -> bool:
+    normalized = " ".join(answer.split()).casefold()
+    return normalized == " ".join(NOT_SPECIFIED_TEXT.split()).casefold()
+
+
+def _technology_name_violation(
+    answer: str, view: ClarificationProfileView
+) -> RuleViolation | None:
+    corpus = fact_corpus(view.facts)
+    for term in TECHNOLOGY_AND_PATTERN_TERMS:
+        pattern = _term_pattern(term)
+        if pattern.search(answer) and pattern.search(corpus) is None:
+            return RuleViolation(
+                RULE_TECHNOLOGY_NAME,
+                "the answer names a technology or pattern absent from the facts",
+            )
+    return None
+
+
+_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
+
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    cached = _PATTERN_CACHE.get(term)
+    if cached is not None:
+        return cached
+    escaped = re.escape(term).replace(r"\ ", r"\s+")
+    pattern = re.compile(rf"\b{escaped}(?:s|es)?\b", re.IGNORECASE)
+    _PATTERN_CACHE[term] = pattern
+    return pattern

@@ -106,6 +106,29 @@ _UNIT_FORMS: dict[str, str] = {
     "kb": "KB",
     "byte": "bytes",
     "bytes": "bytes",
+    "character": "characters",
+    "characters": "characters",
+    "char": "characters",
+    "chars": "characters",
+    "percent": "%",
+    "per cent": "%",
+    "percentage": "%",
+    "redirect/day": "redirects/day",
+    "redirects/day": "redirects/day",
+    "redirect per day": "redirects/day",
+    "redirects per day": "redirects/day",
+    "link/day": "links/day",
+    "links/day": "links/day",
+    "link per day": "links/day",
+    "links per day": "links/day",
+    "click_event/s": "click_events/s",
+    "click_events/s": "click_events/s",
+    "click event per second": "click_events/s",
+    "click events per second": "click_events/s",
+    "click_event/day": "click_events/day",
+    "click_events/day": "click_events/day",
+    "click event per day": "click_events/day",
+    "click events per day": "click_events/day",
     "x": "x",
     "\u00d7": "x",
 }
@@ -172,9 +195,45 @@ def validate_interviewer_text(
 
     return [
         *_check_question_count(text),
+        *_check_candidate_facing_text(
+            text,
+            allowed_quantities=context.allowed_quantities,
+            expected_considerations=context.expected_considerations,
+        ),
+    ]
+
+
+def validate_answer_text(
+    text: str,
+    *,
+    allowed_quantities: Iterable[Quantity] = (),
+    expected_considerations: Iterable[str] = (),
+) -> list[RuleViolation]:
+    """Run the tier-1/tier-2 rules that apply to a clarification answer.
+
+    A clarification answer is prose, not a question, so the single-question
+    rule does not apply. Every other candidate-facing rule does (spec §10.2,
+    §10.10): verdict vocabulary, unsourced quantities, and near-verbatim overlap
+    with profile content.
+    """
+
+    return _check_candidate_facing_text(
+        text,
+        allowed_quantities=tuple(allowed_quantities),
+        expected_considerations=tuple(expected_considerations),
+    )
+
+
+def _check_candidate_facing_text(
+    text: str,
+    *,
+    allowed_quantities: tuple[Quantity, ...],
+    expected_considerations: tuple[str, ...],
+) -> list[RuleViolation]:
+    return [
         *_check_verdict_vocabulary(text),
-        *_check_quantities(text, context.allowed_quantities),
-        *_check_expected_consideration_overlap(text, context.expected_considerations),
+        *_check_quantities(text, allowed_quantities),
+        *_check_expected_consideration_overlap(text, expected_considerations),
     ]
 
 
