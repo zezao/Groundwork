@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm clean
+.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm calibration calibration-check clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -41,6 +41,12 @@ settings: migrate ## Show or change the active provider/model (ARGS="show").
 
 smoke-llm: migrate ## Manual real-provider smoke call using the stored key.
 	uv run python -m groundwork.cli.smoke_llm
+
+calibration: ## Run the calibration fixture CLI (ARGS="validate|convert|check ...").
+	uv run calibration $(ARGS)
+
+calibration-check: ## Validate and convert fixtures offline (no provider calls).
+	uv run calibration check
 
 clean: ## Remove local build and cache output (keeps data and secrets).
 	rm -rf frontend/dist .pytest_cache .mypy_cache .ruff_cache
