@@ -3,8 +3,10 @@
 Canonical rules: `docs/spec/spec.md` §10.1, §10.9, §11, §13, §15. This document
 is the module reference for `backend/src/groundwork/llm_gateway/`.
 
-Status: gateway and registry implemented. ADR 0005 is board-approved and pins
-`litellm==1.108.9` exactly in the hash-verified `uv.lock`.
+Status: gateway, registry, per-provider key store, settings, and the manual
+smoke call implemented. ADR 0005 is board-approved and pins `litellm==1.108.9`
+exactly in the hash-verified `uv.lock`. ADR 0002's key-store implementation is
+awaiting the secrets review gate (spec §17.5).
 
 ## Boundary
 
@@ -107,8 +109,24 @@ outcome category — never keys, prompts, candidate content, or raw provider
 payloads. `redact()` is available for any caller that must show a bounded
 diagnostic. Egress and telemetry-off behavior is covered by
 `backend/tests/gateway/test_egress_and_telemetry.py` using an injected fake
-LiteLLM module; the live-provider check belongs to the manual smoke call after
-the pin is installed.
+LiteLLM module.
+
+## Selection, credentials, and the smoke call
+
+`SettingsService` (`groundwork.settings`) owns the active provider/model, the
+optional evaluation-model override, per-provider base URLs, and configured
+status. `resolve_target` combines a stored selection with a key read from
+`groundwork.secrets` at call time and returns a `ModelTarget` whose `repr` and
+serialization exclude the key. Configured status is derived from the credential
+file, never from SQLite.
+
+`python -m groundwork.cli.smoke_llm` (or `make smoke-llm`) is the only live
+path: it resolves the active target, calls `answer_clarification` through the
+real `LiteLLMTransport`, and prints the provider, model, tier, endpoint, and a
+redacted answer. It never prints the key. Automated tests inject a canned
+transport and assert the key is passed per call, never reaches a prompt, and
+never appears in output. A live run requires a key stored through
+`python -m groundwork.cli.keys set deepseek`.
 
 ## Tests
 
