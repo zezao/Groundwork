@@ -11,8 +11,12 @@ answer. Then read the scorecard. At the end, run the consistency audit for the
 Milestone 0 contract and tier-1/tier-2 checks.
 
 Probe 1 corresponds to concern `hot_link_read_concentration`.
-Probe 2 corresponds to a stress scenario and would be rendered with a `HYPOTHETICAL`
-chip by the application, derived from `stress_scenario_id`, not from the question text.
+Probe 2 is the same concern, `hot_link_read_concentration`, under the stress scenario
+`viral_link_5000_rps`. It would be rendered with a `HYPOTHETICAL` chip by the application,
+derived from `stress_scenario_id`, not from the question text. Until the catalog
+milestone authors the URL Shortener problem profile (§14), the declared facts used here
+are stand-ins: a baseline of 50 redirects/s for a popular link, and a scenario of
+5,000 redirects/s (100× the baseline).
 
 ## Probe 1
 
@@ -82,7 +86,7 @@ Computed by code before the judge runs; facts, not criteria, with no status. Ass
 | `requirements.unlinked_api` | FR2 is not listed as supported by any API operation. | FR2 |
 | `deep_dives.unanswered_probe` | Probe 2 has no candidate response in this revision. | probe 2 |
 
-No `graph.orphan_node` finding: all six nodes are reachable from `browser` along directed edges, and every edge direction follows the convention in §8.3. No `requirements.nfr_without_numeric_target` finding: NFR1, NFR2, and NFR3 each contain a numeric target.
+No `graph.orphan_node` finding: all six nodes are reachable from `browser` along directed edges, and every edge direction follows the convention in §8.3. No `requirements.nfr_without_numeric_target` finding: NFR1, NFR2, and NFR3 each have a digit in their text or a set structured threshold.
 
 Evaluator: `deepseek / <model>` — `UNVERIFIED` (no calibration report for this
 combination, §10.11).

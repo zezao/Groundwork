@@ -30,7 +30,8 @@ rejected, so nothing can reach a prompt without being in a schema (§8.5 rule 2)
 - Functional requirements carry `id`, `priority`, and `text`.
 - NFRs carry `id` and the candidate's `text`, plus optional structured
   `metric`, `threshold`, `unit`, and `scope`. Static checks never parse prose to
-  recover a target.
+  recover a target: a numeric target is present when `threshold` is set
+  (non-null and non-empty) or when `text` contains a digit (§10.7.1).
 - Assumptions and estimates are minimal. Estimates may carry optional
   `calculation` and `implication`.
 - Entities carry `name`, optional `purpose`, typed `fields` (with independent

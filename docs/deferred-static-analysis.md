@@ -23,7 +23,7 @@ Candidates, not exhaustive:
 
 - `graph.no_entry_node` — the graph has no `client` or `external_system` node, so `graph.orphan_node` could not run.
 - `entity.without_primary_key` — an entity declaring no primary identifier.
-- `requirements.nfr_without_scope` — an NFR with a numeric target but no declared scope (endpoint, region, window).
+- `requirements.nfr_without_scope` — an NFR with a numeric target but no declared scope (endpoint, region, window). Because checks never read scope from prose (§10.7.1), it would read only the structured `scope` field and so fire on every prose NFR. Add it only if structured targets become required or `scope` gets a default; revisit after Checkpoint B.
 - `api.operation_without_error_semantics` — an operation declaring no error behavior.
 - `graph.disconnected_components` — more than one connected component in an otherwise non-trivial graph.
 - `graph.custom_role_without_name` — a custom role with no `custom_role_name`.

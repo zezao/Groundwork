@@ -170,7 +170,10 @@ def _nfr_without_numeric_target_findings(
                         artifact_id=requirement.id,
                     )
                 ],
-                fact_text=f"{requirement.id} records no numeric target.",
+                fact_text=(
+                    f"{requirement.id} has no digit in its text "
+                    "and no structured threshold."
+                ),
             )
         )
     return findings
@@ -179,13 +182,13 @@ def _nfr_without_numeric_target_findings(
 def _has_numeric_target(requirement: NonFunctionalRequirement) -> bool:
     """Presence of a numeric target, not recovery of a structured value.
 
-    A structured ``threshold`` is authoritative when the candidate supplied one.
-    Otherwise a numeric token in the candidate's own wording is the presence
-    signal; the check never rewrites or reinterprets the text. The distinction
-    is recorded in ``docs/contracts.md``.
+    A structured ``threshold`` is authoritative when the candidate supplied one
+    (non-null and non-empty). Otherwise a numeric token in the candidate's own
+    wording is the presence signal; the check never rewrites or reinterprets the
+    text. The distinction is recorded in ``docs/contracts.md``.
     """
 
-    if requirement.threshold is not None:
+    if requirement.threshold is not None and requirement.threshold.strip():
         return True
     return _HAS_DIGIT.search(requirement.text) is not None
 
