@@ -344,11 +344,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <!-- Bottom Canvas Controls + Edge Legend -->
         <div class="flex items-center justify-between gap-gutter-md z-10">
-          <div class="inline-flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+          <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+            <div class="flex items-center gap-gutter-md flex-wrap">
             <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
             <span class="font-mono text-mono-sm text-dark-on-surface">── Sync</span>
             <span class="font-mono text-mono-sm text-dark-primary">- - Async</span>
             <span class="font-mono text-mono-sm text-sky-400">··· Stream</span>
+          </div>
+            <span class="font-body text-[11px] text-dark-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
           <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm font-mono text-mono-sm">
             <span>−</span><span class="px-1">100%</span><span>+</span>
@@ -382,6 +385,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <input type="text" value="Publish message" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
           </label>
 
+          <details class="border-t border-dark-outline-variant pt-gutter-sm group">
+            <summary class="cursor-pointer select-none flex items-center justify-between font-label text-label-sm text-dark-on-surface-variant hover:text-dark-on-surface list-none">
+              <span>More details</span>
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="pt-gutter-md flex flex-col gap-gutter-md">
+
           <!-- Protocol / Transport (Independent Field) -->
           <label class="flex flex-col gap-1">
             <span class="font-label text-label-sm text-dark-on-surface-variant">Protocol / Transport</span>
@@ -399,7 +409,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
           <!-- Interaction Pattern (Independent Field) -->
           <div class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">Interaction Pattern</span>
+            <div class="flex items-center justify-between"><span class="font-label text-label-sm text-dark-on-surface-variant">Interaction Pattern</span><span class="font-mono text-[11px] text-dark-on-surface-variant">Default: Unspecified</span></div>
             <div class="grid grid-cols-2 gap-1.5">
               <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant font-label text-label-sm text-dark-on-surface text-left flex items-center justify-between">
                 <span>Synchronous</span>
@@ -414,7 +424,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <span class="font-mono text-[11px]">···</span>
               </button>
               <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant font-label text-label-sm text-dark-on-surface text-left flex items-center justify-between">
-                <span>Custom / Unsp.</span>
+                <span>Unspecified</span>
                 <span class="font-mono text-[11px]">—</span>
               </button>
             </div>
@@ -431,6 +441,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-label text-label-sm text-dark-on-surface-variant">Annotations</span>
             <textarea rows="3" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0 resize-none">At-least-once delivery with idempotency key; partitioned by channel_id for causal order.</textarea>
           </label>
+            </div>
+          </details>
         </div>
 
         <!-- Inspector Footer -->

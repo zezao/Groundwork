@@ -343,11 +343,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <!-- Bottom Canvas Controls + Edge Legend -->
         <div class="flex items-center justify-between gap-gutter-md z-10">
-          <div class="inline-flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+            <div class="flex items-center gap-gutter-md flex-wrap">
             <span class="font-label text-label-sm text-light-on-surface-variant">EDGES</span>
             <span class="font-mono text-mono-sm text-light-on-surface">── Sync</span>
             <span class="font-mono text-mono-sm text-light-primary">- - Async</span>
             <span class="font-mono text-mono-sm text-info">··· Stream</span>
+          </div>
+            <span class="font-body text-[11px] text-light-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
           <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm font-mono text-mono-sm">
             <span>−</span><span class="px-1">100%</span><span>+</span>
@@ -386,6 +389,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-label text-label-sm text-light-on-surface-variant">Display Name</span>
             <input type="text" value="Message Bus" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
           </label>
+
+          <details class="border-t border-light-outline-variant pt-gutter-sm group">
+            <summary class="cursor-pointer select-none flex items-center justify-between font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface list-none">
+              <span>More details</span>
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="pt-gutter-md flex flex-col gap-gutter-md">
 
           <!-- Optional Technology -->
           <label class="flex flex-col gap-1">
@@ -426,6 +436,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-label text-label-sm text-light-on-surface-variant">Annotations</span>
             <textarea rows="3" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0 resize-none">Distributes persisted messages to delivery workers with per-channel partition ordering.</textarea>
           </label>
+            </div>
+          </details>
         </div>
 
         <!-- Inspector Footer -->

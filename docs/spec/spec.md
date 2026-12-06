@@ -1,9 +1,9 @@
 # Groundwork — Product & Implementation Specification
 
-**Brand wordmark:** Groundwork  
-**Canonical product name:** Groundwork  
-**Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate  
-**Revision:** v3.8  
+**Brand wordmark:** Groundwork
+**Canonical product name:** Groundwork
+**Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
+**Revision:** v3.9
 **Last updated:** December 5, 2026
 
 ---
@@ -549,8 +549,8 @@ The design system should be applied consistently across the workbench, catalog, 
 - Light theme: white surfaces and a calm, light neutral application background. Dark theme: the dark surface scale defined in the design-system document.
 - Cobalt/indigo as the primary interaction and canvas-focus color.
 - Subtle borders and tonal surface differences instead of heavy card borders or shadows.
-- Warm amber reserved for bottlenecks, warnings, and stale-revision states.
-- Semantic success, warning, error, and informational colors used consistently.
+- Warm amber (the `warning` token) reserved for bottlenecks, warnings, stale-revision states, the unverified-evaluator notice, and the PARTIAL verdict.
+- Semantic success, warning, error, and informational colors used consistently. PASS, PARTIAL, and FAIL map to `success`, `warning`, and `error`; the application-rendered HYPOTHETICAL label (§4) uses `info`; static findings (§10.7.1) use neutral tokens only and carry no status color or verdict icon. The full mapping is in `docs/design/design-system.md`.
 - Light and dark themes are both V1 requirements (see Themes below).
 
 Key design-system reference values:
@@ -589,8 +589,8 @@ Groundwork V1 ships with a light theme and a dark theme.
 - Every color is consumed as a semantic token (for example a CSS variable mapped into the component library). Hard-coded color values outside the token files are not allowed, including in the React Flow canvas, node and edge components, and status or chart components. A lint or test check enforces this.
 - A theme switcher (an icon button in the application header, placed as shown in the design bundle) toggles between light and dark. On first load the app follows the operating system's color-scheme preference and falls back to light. After the user toggles, their choice takes precedence over the OS setting.
 - The preference is a per-browser convenience kept in browser storage, not in SQLite and not in exports. Reads and writes must tolerate storage being unavailable. The theme is applied before first paint so the wrong theme never flashes.
-- Semantics do not change between themes. Edge line patterns and labels remain the encoding for edge types, never color alone. PASS / PARTIAL / FAIL and status chips keep their text and icon cues. Amber stays reserved for warnings, bottlenecks, and stale states.
-- Both themes meet the same contrast and focus-visibility requirements.
+- Semantics do not change between themes. Edge line patterns and labels remain the encoding for edge types, never color alone. PASS / PARTIAL / FAIL and status chips keep their text and icon cues. Amber stays reserved for warnings, bottlenecks, stale states, and the PARTIAL verdict.
+- Both themes meet the same contrast and focus-visibility requirements: WCAG 2.2 AA, that is 4.5:1 for text and 3:1 for UI components and meaningful graphics, checked by a token-level contrast test (§15). Semantic hues therefore have dark-theme values of their own.
 
 ### 6.3 Workbench layout
 
@@ -1554,7 +1554,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 - Settings: per-provider key state, active-model selection, and the unverified-model warning; keys are never rendered after save.
 - The scorecard shows the evaluating provider and model with its verification label.
 - Layout checks target the supported desktop viewport (≥ 1280 × 720) only.
-- Theme switching: light, dark, and OS-follow behavior; no flash on load; persistence when storage is unavailable; no hard-coded colors outside the token files. Key screens, including the canvas and the scorecard, are checked in both themes.
+- Theme switching: light, dark, and OS-follow behavior; no flash on load; persistence when storage is unavailable; no hard-coded colors outside the token files. Key screens, including the canvas and the scorecard, are checked in both themes. A token-level test checks every semantic text/background pair in both themes against the contrast ratios in §6.2.
 
 ### End-to-end
 
@@ -1876,6 +1876,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 
 ## Revision history
 
+- **v3.9 — December 5, 2026:** Colour semantics made explicit (§6.2): PASS/PARTIAL/FAIL map to `success`/`warning`/`error`, the HYPOTHETICAL label uses `info`, static findings are neutral, and amber also covers the PARTIAL verdict and the unverified-evaluator notice. Contrast target stated as WCAG 2.2 AA in both themes with a token-level test (§6.2, §15), after finding that the light-theme `success`, `warning`, and `info` values fall to about 3:1 on dark surfaces. Design system and Stitch screens updated to match (`docs/design/design-system.md`, Stitch bundle v5). Unchanged: everything else in v3.8.
 - **v3.8 — December 5, 2026:** Added the `DesignContextProjection` (§8.5): one deterministic, versioned, typed model input covering all artifacts and the graph, consumed by both interviewer and judge, with golden-file tests; projection versions and a fingerprint are recorded on probes and evaluations but are not hash inputs. Defined the edge direction convention (§8.3), made `graph.orphan_node` use entry nodes (`client`, `external_system`) and skip when none exist, and tied `requirements.unlinked_api` to a named optional `supports_requirement_ids` field (§4, §10.7.1). Made evidence anchoring robust: versioned excerpt normalization, elision, optional excerpts for short fields, display from the revision, candidate-role rule (§10.10). Added gateway pre-parse normalization for fenced or wrapped JSON that does not consume the repair attempt (§10.1). Tier-2: allowed-quantities list in the prompt, per-rule configuration, rejection counters, and owner review of the first measured rate (§10.3, §10.10). Added entry-effort requirements (§6.8) and an early human workload probe. Resequenced milestones: a thin real-provider path for URL Shortener Deep Dives from Milestone 1 (key and provider set by CLI), real evaluation wired into the app in Milestone 2, Checkpoint B on the real provider, and a first small conformance run at Milestone 1 exit. Contracts are delivered as one contract package, with a review-capacity limit (§17.2). Added spec slices so agents read only the sections their issue lists (§17.6). Clarified what the `verified` label claims (§10.11). Added `make hooks` and the commit-attribution section requirements (§16, §17.4). Revision history reordered newest first. Unchanged: the validation tiers' structure, the calibration gates, dual hashing, the key store, the Deep Dive state machine, and the privacy rules.
 - **v3.7 — December 5, 2026:** Added static findings (§10.7.1) — deterministic facts about the immutable revision, supplied to the judge and displayed separately from criteria, never carrying a status and never gating. The `StaticFinding` container is generic and versioned; the check-kind set is versioned application configuration, so new kinds are additive and do not version the contract. V1 ships four check kinds (`graph.orphan_node`, `requirements.unlinked_api`, `requirements.nfr_without_numeric_target`, `deep_dives.unanswered_probe`). Tier-2 false positives are now measured alongside false negatives (§10.10, §10.11) because a rejected question is a visible failure to the candidate. Deferred items and permanent non-goals recorded outside the spec in `docs/deferred-static-analysis.md`. Unchanged: vertical-slice sequencing, the calibration gate and its metrics, the graph contract and dual hashing, the key store, and all v3.4–v3.6 decisions.
 - **v3.6 — December 5, 2026:** Removed Checkpoint A as a named checkpoint. Its two autonomous-mode functions are absorbed: contract representability becomes a Milestone 0 exit condition, and the tier-1/tier-2 "read as written" checks become continuous unit tests. The human-workload question, which autonomous mode could not measure, is formally deferred to Checkpoint B, which now explicitly must answer it alongside Deep Dive groundedness and scorecard legibility. Walkthrough material moves from `docs/checkpoint-a/` to `docs/walkthrough/` and remains a calibration-fixture seed. §16.1 renamed to a single human checkpoint. Unchanged: vertical-slice sequencing, the calibration gate, the graph contract and dual hashing, the validation tiers, the key store, and all v3.4/v3.5 decisions other than the Checkpoint A removal.

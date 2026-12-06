@@ -9,7 +9,15 @@ Groundwork is a local-first, self-hostable system design interview workbench bui
 
 ## Colors
 
-The system uses a **light-first** palette anchored in crisp white surfaces (`#FFFFFF` cards and nodes over a `#FBF8FC` / `#F6F2F7` canvas) with blueprint cobalt (`#004AC6` / `#2563EB`) for active canvas focus, selected nodes, and primary pill actions. Warm signal amber (`#D97706` / `#FEF3C7`) is reserved for bottleneck annotations and stale-revision notices, while semantic `success` and `info` hues are reserved strictly for deterministic gate checks, HTTP method tags, and rubric verdicts.
+The system uses a **light-first** palette anchored in crisp white surfaces (`#FFFFFF` cards and nodes over a `#FBF8FC` / `#F6F2F7` canvas) with blueprint cobalt (`#004AC6` / `#2563EB`) for active canvas focus, selected nodes, and primary pill actions. Warm signal amber (the `warning` token) marks bottleneck annotations, stale-revision notices, the unverified-evaluator notice, and the PARTIAL verdict. `success`, `warning`, `error`, and `info` are semantic hues with fixed meanings (table below) and are never used decoratively.
+
+| Meaning | Token | Note |
+|---|---|---|
+| PASS / PARTIAL / FAIL verdicts | `success` / `warning` / `error` | Text label and icon always accompany the color. |
+| Deterministic gate satisfied; HTTP method tags | `success`; `info` | |
+| HYPOTHETICAL chip (stress scenario) | `info` | Rendered by the application from `stress_scenario_id`, not from the question text. |
+| Stale revision; unverified evaluator; bottleneck annotation | `warning` | |
+| Static findings | none (neutral tokens only: `surface-container`, `outline-variant`, `on-surface-variant`) | Findings are facts, not verdicts: no status color, badge, or verdict icon. |
 
 ```yaml
 colors:
@@ -95,6 +103,20 @@ colors:
     inverse-surface: "#E4E1E6"
     inverse-on-surface: "#303033"
     inverse-primary: "#0053DB"
+    # Semantic hues for dark surfaces. The unscoped success/warning/info above are the
+    # light-theme values (about 3:1 on dark surfaces) and must not be used as text there.
+    success: "#6EE7B7"
+    on-success: "#022C22"
+    success-container: "#022C22"
+    on-success-container: "#6EE7B7"
+    warning: "#FCD34D"
+    on-warning: "#451A03"
+    warning-container: "#451A03"
+    on-warning-container: "#FCD34D"
+    info: "#7DD3FC"
+    on-info: "#082F49"
+    info-container: "#082F49"
+    on-info-container: "#7DD3FC"
 ```
 
 ## Typography
@@ -245,17 +267,38 @@ motion:
 ## Voice & Content Strategy
 
 - **Tone of voice:** Direct, analytical, and engineering-precise. Zero chatbot pleasantries or motivational filler.
-- **Capitalisation:** Sentence case for section headings, actions, and spec labels; uppercase monospace reserved for HTTP verbs (`GET`, `POST`, `PUT`), protocol tags (`gRPC`, `WS`), and rubric verdicts (`PASS`, `PARTIAL`, `FAIL`).
-- **Button and action labels:** Concrete verb phrases (`Ask interviewer`, `Add entity`, `Wire node`, `Submit snapshot`, `Run judge`).
+- **Capitalisation:** Sentence case for section headings, actions, and spec labels. Uppercase is reserved for short labels that name a category or state: HTTP verbs (`GET`, `POST`, `PUT`), protocol tags (`gRPC`, `WS`), rubric verdicts (`PASS`, `PARTIAL`, `FAIL`), status chips and eyebrows (`DEEP DIVE`, `HYPOTHETICAL`, `EVIDENCE`, `STALE`), and node role labels (`SERVICE`, `EVENT BROKER`). Never for sentences or buttons.
+- **Button and action labels:** Concrete verb phrases (`Ask interviewer`, `Add entity`, `Add component`, `Submit response`, `Review & finish`, `Confirm & evaluate`). Evaluation starts only from `Confirm & evaluate` in the submission review; no workbench label offers to run the judge on demand.
 - **Numbers and units:** Explicit units (`QPS`, `ms`, `MB/s`, `GB/day`, `99.99%`) formatted with `tabular-nums`.
+- **Evaluation content:** The scorecard shows criteria, statuses, evidence, static findings, and the evaluator label. Never a single numeric score, percentage, grade, or a headline that judges the design (use a neutral one such as "Evaluation completed"). PASS, PARTIAL, and FAIL appear as separate counts, never as a total.
+- **Static findings:** A short factual sentence plus an artifact reference chip, with the caption "Facts computed by the app before the judge ran. They are not criteria and do not affect the outcome." No status color, badge, icon, or verdict word.
+- **Reserved words:** "Verified" and "unverified" describe only the evaluator's calibration status, never a criterion. Verdict words (pass, fail, partial, score, correct, incorrect) appear only in the scorecard, never in interviewer text or the Deep Dive panel.
+- **Interviewer text:** One question per turn.
 
 ## Components
 
 Components are implemented in React from the tokens in this document and the screens in `docs/design/stitch/`. The Stitch HTML there is reference only. Build these families first: Badge (numeric, dot), Button (primary, icon, with icon), Table (standard, interactive, selectable), Tabs (horizontal, with icon), and the typography scale above. Match the states the screens show: default, hover, focus-visible, selected, disabled, loading, and error.
 
+Then build the product-specific components, each in both themes and in every state it can have:
+
+- **Selection Inspector:** one component for nodes and edges. The main fields are visible (role and label for a node; label for an edge) and the rest sit behind a collapsed "More details" disclosure, marked "Optional" (spec §6.8).
+- **Disclosure (expander):** keyboard operable, used by the inspector and the editors.
+- **Command palette and keycap:** `⌘K` and the other shortcuts in the shortcut map.
+- **Status chips:** verdict (`PASS`, `PARTIAL`, `FAIL`), `HYPOTHETICAL` (`info`), `STALE` (`warning`), and the evaluator label (Verified or Unverified, with the "What does verified mean?" link). Text and icon always accompany color.
+- **Artifact reference chip:** `type: id`, shared by evidence items, static findings, and the "Highlighted on canvas" line.
+- **Evidence item:** reference chip, then the quoted excerpt.
+- **Static finding row:** neutral surface, factual sentence, reference chip, no status.
+- **Requirement-link chips:** `FR1`, `+ FR`, for the optional "Supports requirements" field on API operations.
+- **Deep Dive panel:** probe list with progress, the active question card, the composer with draft, saved, submitting, and error states, and the retry, skip, and finish actions.
+- **Edge legend:** solid, dashed, and dotted patterns, with the line "Arrows point from the caller or publisher to the receiver."
+- **Save-state indicator and gate-strip segments:** saved, gate complete, graph valid, ready for submission, evaluation state, and Deep Dive state, kept distinct (spec §6.6).
+- **Banners:** unverified evaluator and stale revision, both `warning`.
+
 ## Using this document in code
 
 - **Tokens.** Colors, typography, spacing, radii, and motion in the YAML above are the source of truth. Expose them as semantic tokens (for example CSS variables). Components reference tokens, never raw values.
-- **Themes.** `colors.light` and `colors.dark` are the two theme palettes; the unscoped semantic hues (success, warning, info) apply to both unless overridden. Both themes must meet the same contrast and focus-visibility requirements.
+- **Themes.** `colors.light` and `colors.dark` are the two theme palettes. The unscoped `success`, `warning`, and `info` families are the light-theme values; `colors.dark` overrides all three (as it does `error`). Both themes must meet the same contrast and focus-visibility requirements.
+- **Contrast.** Both themes meet WCAG 2.2 AA: 4.5:1 for text and 3:1 for UI components and meaningful graphics. A token-level test checks every text/background pair in both themes and fails the build below those ratios. Hairline dividers (`outline-variant`) are decorative; a boundary that is the only cue for a component uses `outline`. In the light theme `outline` is 4.3:1 on the page background, so it is for borders and never for text: secondary text uses `on-surface-variant`. Also in the light theme, `success` and `warning` used directly as text reach 4.5:1 on `surface`, `surface-container-lowest`, and `surface-container-low`, but only 4.3:1 on `surface-container`; on that surface and above, use a chip (`on-*-container` on `*-container`, about 8:1) instead of bare colored text.
+- **No raw palette values.** Components never use Tailwind palette classes (`emerald-300`, `amber-950/80`, and similar) or hex values. The Stitch dark screens do, as a drafting shortcut; map each to the dark semantic token above.
 - **Desktop only.** The layout targets 1280px and wider. There are no mobile layouts.
 - **Meaning without color.** Edge types are encoded by line pattern and label, and verdicts and status chips carry text or an icon as well as color.

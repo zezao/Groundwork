@@ -246,7 +246,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </a>
             </div>
             <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface text-balance">
-              Strong Architectural Baseline — 8 of 9 Criteria Passed
+              Evaluation completed
             </h2>
             <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant text-pretty">
               Your scoping math, idempotent message API, and WebSocket-to-Event-Broker topology align with production SLAs. One trade-off gap remains on hot-group fan-out backpressure.
@@ -255,12 +255,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
           <!-- Overall Metric & Outcome Breakdown -->
           <div class="flex items-center gap-gutter-lg shrink-0 bg-dark-surface-container-low border border-dark-outline-variant rounded-xl px-gutter-xl py-gutter-md">
-            <div class="flex flex-col">
-              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">OVERALL SCORE</span>
-              <span data-design-text-token="display-lg" class="font-display text-display-lg text-dark-primary tabular-nums">8.6</span>
-              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant">out of 10.0</span>
-            </div>
-            <div class="h-14 w-px bg-dark-outline-variant"></div>
             <div class="flex flex-col gap-gutter-xs">
               <span class="font-label text-label-sm text-dark-on-surface-variant">OUTCOME</span>
               <div class="flex items-center gap-gutter-xs">
@@ -289,7 +283,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono text-mono-sm">PASS</span>
             </div>
             <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
-              3/3 criteria verified · 2/5 clarification questions used · QPS &amp; storage math grounded.
+              3 of 3 criteria PASS · 2/5 clarification questions used · QPS &amp; storage math grounded.
             </p>
           </div>
 
@@ -300,7 +294,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono text-mono-sm">PASS</span>
             </div>
             <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
-              3/3 criteria verified · Snowflake IDs, partition keys, and idempotent write contracts defined.
+              3 of 3 criteria PASS · Snowflake IDs, partition keys, and idempotent write contracts defined.
             </p>
           </div>
 
@@ -311,7 +305,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60 font-mono text-mono-sm shrink-0">PARTIAL</span>
             </div>
             <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
-              2/3 criteria verified · Component responsibilities, data flows &amp; Deep Dive reasoning sound; backpressure trade-off partial.
+              2 of 3 criteria PASS · Component responsibilities, data flows &amp; Deep Dive reasoning sound; backpressure trade-off partial.
             </p>
           </div>
 
@@ -470,6 +464,27 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </article>
 
           </div>
+          <!-- Static Findings (Deterministic pre-judge facts) -->
+          <section class="mt-gutter-md bg-dark-surface-container-lowest border border-dark-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">
+                Static findings
+              </h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant">
+                Facts computed by the app before the judge ran. They are not criteria and do not affect the outcome.
+              </p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <span class="font-body text-body-sm text-dark-on-surface">FR2 is not listed as supported by any API operation.</span>
+                <span class="px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant shrink-0">api: list_messages</span>
+              </div>
+              <div class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <span class="font-body text-body-sm text-dark-on-surface">Probe 2 has no candidate response in this revision.</span>
+                <span class="px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant shrink-0">deep_dive: 2</span>
+              </div>
+            </div>
+          </section>
         </div>
 
         <!-- RIGHT: Unlocked Reference Solution & Immutable Revision Policy (5 cols) -->

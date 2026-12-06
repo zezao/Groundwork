@@ -375,7 +375,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <!-- Bottom Canvas Controls + Compact Edge Legend -->
         <div class="flex items-end justify-between gap-gutter-md flex-wrap z-10">
           <!-- Compact Edge-Style Legend -->
-          <div class="inline-flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
+          <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+            <div class="flex items-center gap-gutter-md flex-wrap">
             <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
             <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-on-surface">
               <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
@@ -398,6 +399,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </svg>
               <span>Streaming</span>
             </span>
+          </div>
+            <span class="font-body text-[11px] text-dark-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
 
           <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
