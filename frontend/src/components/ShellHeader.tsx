@@ -67,7 +67,9 @@ export function ShellHeader({
             strokeLinejoin="round"
           />
         </svg>
-        <span className="font-body text-body-sm">Add requirement, entity, or operation…</span>
+        <span className="font-body text-body-sm">
+          Add requirement, entity, component, or operation…
+        </span>
         <span className="rounded-sm border border-outline-variant bg-surface-container-lowest px-1 font-mono text-mono-sm">
           ⌘K
         </span>

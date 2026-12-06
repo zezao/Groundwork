@@ -10,6 +10,7 @@ import {
   fetchSession,
   newIdempotencyKey,
   saveArtifacts,
+  saveGraph,
   updatePhase,
   type CatalogProblem,
   type ClarificationAnswer,
@@ -19,6 +20,11 @@ import {
   emptyArtifacts,
   serializableArtifacts,
 } from "./artifacts";
+import {
+  emptyGraphState,
+  serializableGraph,
+  type GraphState,
+} from "./graph";
 
 const SESSION_STORAGE_KEY = "groundwork-session-id";
 const AUTOSAVE_DELAY_MS = 700;
@@ -72,6 +78,7 @@ export interface Workbench {
   problem: CatalogProblem | null;
   session: SessionResponse | null;
   artifacts: SnapshotArtifacts;
+  graph: GraphState;
   saveStatus: SaveStatus;
   saveError: string | null;
   clarifications: ClarificationAnswer[];
@@ -86,6 +93,7 @@ export interface Workbench {
   updateArtifacts: (
     updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
   ) => void;
+  updateGraph: (updater: (current: GraphState) => GraphState) => void;
   retrySave: () => void;
   changePhase: (phase: number) => Promise<void>;
   ask: (question: string) => Promise<boolean>;
@@ -99,6 +107,7 @@ export function useWorkbench(): Workbench {
   const [problem, setProblem] = useState<CatalogProblem | null>(null);
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [artifacts, setArtifacts] = useState<SnapshotArtifacts>(emptyArtifacts);
+  const [graph, setGraph] = useState<GraphState>(emptyGraphState);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [clarifications, setClarifications] = useState<ClarificationAnswer[]>([]);
@@ -112,8 +121,13 @@ export function useWorkbench(): Workbench {
 
   const sessionRef = useRef<SessionResponse | null>(null);
   const artifactsRef = useRef<SnapshotArtifacts>(artifacts);
-  const dirtyRef = useRef(false);
+  const graphRef = useRef<GraphState>(graph);
+  const artifactsDirtyRef = useRef(false);
+  const graphDirtyRef = useRef(false);
+  const layoutDirtyRef = useRef(false);
   const changeCounterRef = useRef(0);
+  const graphVersionRef = useRef(0);
+  const layoutVersionRef = useRef(0);
   const scheduleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveRunRef = useRef<Promise<void> | null>(null);
   const forceRevisionRef = useRef(false);
@@ -136,6 +150,10 @@ export function useWorkbench(): Workbench {
     artifactsRef.current = artifacts;
   }, [artifacts]);
 
+  useEffect(() => {
+    graphRef.current = graph;
+  }, [graph]);
+
   const applyProblems = useCallback(
     (items: CatalogProblem[]) => {
       setProblems(items);
@@ -155,8 +173,18 @@ export function useWorkbench(): Workbench {
       const initial = next.artifacts ?? emptyArtifacts();
       artifactsRef.current = initial;
       setArtifacts(initial);
-      dirtyRef.current = false;
+      const initialGraph: GraphState = {
+        document: next.graph_document ?? emptyGraphState().document,
+        layout: next.graph_layout ?? emptyGraphState().layout,
+      };
+      graphRef.current = initialGraph;
+      setGraph(initialGraph);
+      artifactsDirtyRef.current = false;
+      graphDirtyRef.current = false;
+      layoutDirtyRef.current = false;
       changeCounterRef.current = 0;
+      graphVersionRef.current = 0;
+      layoutVersionRef.current = 0;
       saveFailedRef.current = false;
       setSaveStatus("saved");
       setSaveError(null);
@@ -225,28 +253,57 @@ export function useWorkbench(): Workbench {
     }
 
     const run = (async () => {
-      while (dirtyRef.current && mountedRef.current) {
+      while (
+        mountedRef.current &&
+        (artifactsDirtyRef.current ||
+          graphDirtyRef.current ||
+          layoutDirtyRef.current)
+      ) {
         const current = sessionRef.current;
         if (!current) {
           return;
         }
-        const version = changeCounterRef.current;
         setSaveStatus("saving");
         setSaveError(null);
         const expected = forceRevisionRef.current ? null : current.revision;
+        const needsGraph = graphDirtyRef.current || layoutDirtyRef.current;
         try {
-          const updated = await saveArtifacts(
-            current.id,
-            serializableArtifacts(artifactsRef.current),
-            expected,
-          );
-          sessionRef.current = updated;
-          setSession(updated);
-          forceRevisionRef.current = false;
-          saveFailedRef.current = false;
-          setSaveStatus("saved");
-          if (changeCounterRef.current === version) {
-            dirtyRef.current = false;
+          if (needsGraph) {
+            const graphVersion = graphVersionRef.current;
+            const layoutVersion = layoutVersionRef.current;
+            const snapshot = serializableGraph(graphRef.current);
+            const updated = await saveGraph(
+              current.id,
+              snapshot.document,
+              snapshot.layout,
+              expected,
+            );
+            sessionRef.current = updated;
+            setSession(updated);
+            forceRevisionRef.current = false;
+            saveFailedRef.current = false;
+            setSaveStatus("saved");
+            if (graphVersionRef.current === graphVersion) {
+              graphDirtyRef.current = false;
+            }
+            if (layoutVersionRef.current === layoutVersion) {
+              layoutDirtyRef.current = false;
+            }
+          } else {
+            const version = changeCounterRef.current;
+            const updated = await saveArtifacts(
+              current.id,
+              serializableArtifacts(artifactsRef.current),
+              expected,
+            );
+            sessionRef.current = updated;
+            setSession(updated);
+            forceRevisionRef.current = false;
+            saveFailedRef.current = false;
+            setSaveStatus("saved");
+            if (changeCounterRef.current === version) {
+              artifactsDirtyRef.current = false;
+            }
           }
         } catch (error) {
           if (
@@ -260,7 +317,6 @@ export function useWorkbench(): Workbench {
             continue;
           }
           saveFailedRef.current = true;
-          dirtyRef.current = true;
           setSaveStatus("error");
           setSaveError(errorMessage(error));
           return;
@@ -270,7 +326,13 @@ export function useWorkbench(): Workbench {
 
     saveRunRef.current = run.finally(() => {
       saveRunRef.current = null;
-      if (mountedRef.current && dirtyRef.current && !saveFailedRef.current) {
+      if (
+        mountedRef.current &&
+        (artifactsDirtyRef.current ||
+          graphDirtyRef.current ||
+          layoutDirtyRef.current) &&
+        !saveFailedRef.current
+      ) {
         void runSaveRef.current?.();
       }
     });
@@ -292,25 +354,48 @@ export function useWorkbench(): Workbench {
     }, AUTOSAVE_DELAY_MS);
   }, [runSave]);
 
+  const markDirty = useCallback(() => {
+    saveFailedRef.current = false;
+    setSaveStatus("saving");
+    scheduleSave();
+  }, [scheduleSave]);
+
   const updateArtifacts = useCallback(
     (updater: (current: SnapshotArtifacts) => SnapshotArtifacts) => {
       const next = updater(artifactsRef.current);
       artifactsRef.current = next;
       setArtifacts(next);
       changeCounterRef.current += 1;
-      dirtyRef.current = true;
-      saveFailedRef.current = false;
-      if (saveStatus !== "saving") {
-        setSaveStatus("saving");
-      }
-      scheduleSave();
+      artifactsDirtyRef.current = true;
+      markDirty();
     },
-    [saveStatus, scheduleSave],
+    [markDirty],
+  );
+
+  const updateGraph = useCallback(
+    (updater: (current: GraphState) => GraphState) => {
+      const previous = graphRef.current;
+      const next = updater(previous);
+      if (next === previous) {
+        return;
+      }
+      graphRef.current = next;
+      setGraph(next);
+      if (next.document !== previous.document) {
+        graphDirtyRef.current = true;
+        graphVersionRef.current += 1;
+      }
+      if (next.layout !== previous.layout) {
+        layoutDirtyRef.current = true;
+        layoutVersionRef.current += 1;
+      }
+      markDirty();
+    },
+    [markDirty],
   );
 
   const retrySave = useCallback(() => {
     forceRevisionRef.current = false;
-    dirtyRef.current = true;
     saveFailedRef.current = false;
     void runSave();
   }, [runSave]);
@@ -438,6 +523,7 @@ export function useWorkbench(): Workbench {
     problem,
     session,
     artifacts,
+    graph,
     saveStatus,
     saveError,
     clarifications,
@@ -450,6 +536,7 @@ export function useWorkbench(): Workbench {
     startSession,
     retryLoad,
     updateArtifacts,
+    updateGraph,
     retrySave,
     changePhase,
     ask,

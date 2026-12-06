@@ -181,3 +181,49 @@
     display: flex;
   }
 }
+
+@layer utilities {
+  .gw-flow {
+    --xy-background-color: var(--gw-surface-container-low);
+    --xy-background-pattern-color: var(--gw-outline-variant);
+    --xy-edge-stroke: var(--gw-on-surface-variant);
+    --xy-edge-stroke-selected: var(--gw-primary);
+    --xy-connectionline-stroke: var(--gw-primary);
+    --xy-handle-background-color: var(--gw-outline);
+    --xy-handle-border-color: var(--gw-surface-container-lowest);
+    --xy-controls-button-background-color: var(--gw-surface-container-lowest);
+    --xy-controls-button-background-color-hover: var(--gw-surface-container);
+    --xy-controls-button-border-color: var(--gw-outline-variant);
+    --xy-controls-button-color: var(--gw-on-surface);
+    --xy-controls-button-color-hover: var(--gw-on-surface);
+    --xy-controls-box-shadow: none;
+    --xy-attribution-background-color: transparent;
+  }
+
+  .gw-flow .react-flow__controls {
+    box-shadow: none;
+  }
+
+  .gw-flow .react-flow__controls-button {
+    border-bottom: 1px solid var(--gw-outline-variant);
+  }
+
+  .gw-flow .react-flow__controls-button svg {
+    fill: currentColor;
+  }
+
+  .gw-flow .react-flow__attribution {
+    background: transparent;
+  }
+
+  .gw-flow .react-flow__attribution a {
+    color: var(--gw-on-surface-variant);
+  }
+
+  .gw-handle {
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--gw-surface-container-lowest);
+    background: var(--gw-outline);
+  }
+}

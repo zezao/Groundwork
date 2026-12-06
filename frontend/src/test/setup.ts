@@ -43,6 +43,18 @@ if (!hasWorkingLocalStorage()) {
   });
 }
 
+if (typeof window.ResizeObserver === "undefined") {
+  class ResizeObserverMock {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(window, "ResizeObserver", {
+    configurable: true,
+    value: ResizeObserverMock,
+  });
+}
+
 /*
  * Component tests must not make real network calls. Tests that exercise the
  * catalog/session/clarification API replace `globalThis.fetch` with a stub

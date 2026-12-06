@@ -158,7 +158,14 @@ export function CommandPalette({
 }
 
 const SHORTCUTS: Array<{ keys: string; description: string }> = [
-  { keys: "⌘K / Ctrl K", description: "Open the command palette." },
+  {
+    keys: "⌘K / Ctrl K",
+    description: "Open the command palette to add a component or artifact.",
+  },
+  {
+    keys: "Backspace / Delete",
+    description: "Remove the selected component or connection.",
+  },
   { keys: "Enter", description: "Add the next row in a list." },
   { keys: "Tab / Shift+Tab", description: "Move between fields." },
   { keys: "Enter", description: "Ask the clarification question." },
