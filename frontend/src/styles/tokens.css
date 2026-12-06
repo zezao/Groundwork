@@ -1,0 +1,114 @@
+/*
+ * Groundwork semantic colour tokens.
+ *
+ * This is the only frontend file allowed to contain raw palette values
+ * (hex codes). Everything else references these custom properties directly or
+ * through the Tailwind theme mapping in `index.css`.
+ *
+ * Source of truth: docs/design/design-system.md (colors YAML). The unscoped
+ * success/warning/info families in the design document are the light-theme
+ * values; `.dark` overrides them (as it does error) for dark surfaces.
+ */
+:root {
+  color-scheme: light;
+
+  --gw-success: #15803d;
+  --gw-on-success: #ffffff;
+  --gw-success-container: #dcfce7;
+  --gw-on-success-container: #14532d;
+  --gw-warning: #b45309;
+  --gw-on-warning: #ffffff;
+  --gw-warning-container: #fef3c7;
+  --gw-on-warning-container: #78350f;
+  --gw-info: #0369a1;
+  --gw-on-info: #ffffff;
+  --gw-info-container: #e0f2fe;
+  --gw-on-info-container: #0c4a6e;
+
+  --gw-primary: #004ac6;
+  --gw-on-primary: #ffffff;
+  --gw-primary-container: #2563eb;
+  --gw-on-primary-container: #eeefff;
+  --gw-secondary: #495c95;
+  --gw-on-secondary: #ffffff;
+  --gw-secondary-container: #acbfff;
+  --gw-on-secondary-container: #394c84;
+  --gw-tertiary: #943700;
+  --gw-on-tertiary: #ffffff;
+  --gw-tertiary-container: #bc4800;
+  --gw-on-tertiary-container: #ffede6;
+  --gw-error: #ba1a1a;
+  --gw-on-error: #ffffff;
+  --gw-error-container: #ffdad6;
+  --gw-on-error-container: #93000a;
+  --gw-background: #fbf8fc;
+  --gw-on-background: #1b1b1e;
+  --gw-surface: #fbf8fc;
+  --gw-surface-dim: #dcd9dd;
+  --gw-surface-bright: #fbf8fc;
+  --gw-surface-container-lowest: #ffffff;
+  --gw-surface-container-low: #f6f2f7;
+  --gw-surface-container: #f0edf1;
+  --gw-surface-container-high: #eae7eb;
+  --gw-surface-container-highest: #e4e1e6;
+  --gw-on-surface: #1b1b1e;
+  --gw-surface-variant: #dfe1f4;
+  --gw-on-surface-variant: #434655;
+  --gw-outline: #737686;
+  --gw-outline-variant: #c3c6d7;
+  --gw-inverse-surface: #303033;
+  --gw-inverse-on-surface: #f3f0f4;
+  --gw-inverse-primary: #b4c5ff;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --gw-primary: #b4c5ff;
+  --gw-on-primary: #002a78;
+  --gw-primary-container: #2563eb;
+  --gw-on-primary-container: #eeefff;
+  --gw-secondary: #b4c5ff;
+  --gw-on-secondary: #182d63;
+  --gw-secondary-container: #33467e;
+  --gw-on-secondary-container: #a4b6f5;
+  --gw-tertiary: #ffb596;
+  --gw-on-tertiary: #581e00;
+  --gw-tertiary-container: #bc4800;
+  --gw-on-tertiary-container: #ffede6;
+  --gw-error: #ffb4ab;
+  --gw-on-error: #690005;
+  --gw-error-container: #93000a;
+  --gw-on-error-container: #ffdad6;
+  --gw-background: #131316;
+  --gw-on-background: #e4e1e6;
+  --gw-surface: #131316;
+  --gw-surface-dim: #131316;
+  --gw-surface-bright: #39393c;
+  --gw-surface-container-lowest: #0e0e11;
+  --gw-surface-container-low: #1b1b1e;
+  --gw-surface-container: #1f1f22;
+  --gw-surface-container-high: #2a2a2d;
+  --gw-surface-container-highest: #353438;
+  --gw-on-surface: #e4e1e6;
+  --gw-surface-variant: #434655;
+  --gw-on-surface-variant: #c3c6d7;
+  --gw-outline: #8d90a0;
+  --gw-outline-variant: #434655;
+  --gw-inverse-surface: #e4e1e6;
+  --gw-inverse-on-surface: #303033;
+  --gw-inverse-primary: #0053db;
+
+  --gw-success: #6ee7b7;
+  --gw-on-success: #022c22;
+  --gw-success-container: #022c22;
+  --gw-on-success-container: #6ee7b7;
+  --gw-warning: #fcd34d;
+  --gw-on-warning: #451a03;
+  --gw-warning-container: #451a03;
+  --gw-on-warning-container: #fcd34d;
+  --gw-info: #7dd3fc;
+  --gw-on-info: #082f49;
+  --gw-info-container: #082f49;
+  --gw-on-info-container: #7dd3fc;
+}

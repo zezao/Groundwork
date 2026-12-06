@@ -1,0 +1,62 @@
+"""LLM gateway module (spec §10.1).
+
+Owns named LLM operations, the provider registry, structured-output capability
+tiers, pre-parse normalization, parsing and a single repair, timeouts, bounded
+retries, and error normalization. Only the transport submodule may import
+LiteLLM or a provider SDK; telemetry stays disabled.
+"""
+
+from .errors import GatewayError, GatewayErrorCategory, redact
+from .gateway import (
+    LLMGateway,
+    ModelTarget,
+    OperationMetadata,
+    OperationResult,
+)
+from .normalization import NormalizationResult, normalize_payload
+from .operations import (
+    ClarificationAnswerResult,
+    OperationName,
+)
+from .registry import (
+    CapabilityTier,
+    ProviderEntry,
+    ProviderModel,
+    ProviderRegistry,
+    get_registry,
+    load_registry,
+)
+from .transport import (
+    LiteLLMTransport,
+    ModelMessage,
+    ModelTransport,
+    TransportError,
+    TransportRequest,
+    TransportResponse,
+)
+
+__all__ = [
+    "CapabilityTier",
+    "ClarificationAnswerResult",
+    "GatewayError",
+    "GatewayErrorCategory",
+    "LLMGateway",
+    "LiteLLMTransport",
+    "ModelMessage",
+    "ModelTarget",
+    "ModelTransport",
+    "NormalizationResult",
+    "OperationMetadata",
+    "OperationName",
+    "OperationResult",
+    "ProviderEntry",
+    "ProviderModel",
+    "ProviderRegistry",
+    "TransportError",
+    "TransportRequest",
+    "TransportResponse",
+    "get_registry",
+    "load_registry",
+    "normalize_payload",
+    "redact",
+]

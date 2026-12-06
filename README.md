@@ -35,7 +35,30 @@ Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://g
 
 ## Running it
 
-Setup instructions will be added when the foundation milestone (Milestone 0) is complete.
+Prerequisites: Docker (for the container), or `uv`, `pnpm`, and Node for local
+development.
+
+```sh
+# Single container (loopback only, persistent data and secret volumes)
+docker compose up --build
+
+# Local development (backend on :8000, Vite on :5173)
+make install
+make hooks   # after configuring owner.name and owner.email
+make dev
+
+# Provider key and model selection (no Settings screen until Milestone 4)
+make keys ARGS="set deepseek"          # hidden prompt, or append --stdin
+make settings ARGS="set-active deepseek deepseek-chat"
+make smoke-llm                          # one live gateway call
+```
+
+The application is served at http://127.0.0.1:8000 (container) or
+http://127.0.0.1:5173 (dev). `GET /api/health` reports liveness only. Data is
+stored in `./data`; provider keys are stored one file per provider under
+`./secrets/providers/`. Neither is committed. Keys are never written to
+SQLite, logs, exports, or prompts; `make smoke-llm` prints the provider, model,
+endpoint, and answer but never the key. See `docs/security-and-privacy.md`.
 
 ## License
 

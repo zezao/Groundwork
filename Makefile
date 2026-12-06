@@ -1,0 +1,47 @@
+SHELL := /bin/bash
+
+.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm clean
+
+install: ## Install backend and frontend dependencies from the lockfiles.
+	uv sync --frozen
+	pnpm --dir frontend install --frozen-lockfile
+
+dev: ## Run migrations, the FastAPI backend (reload), and the Vite dev server.
+	./scripts/dev.sh
+
+test: ## Run backend and frontend test suites.
+	uv run pytest
+	pnpm --dir frontend test
+
+lint: ## Lint backend and frontend sources.
+	uv run ruff check backend scripts
+	pnpm --dir frontend run lint
+
+typecheck: ## Type-check backend and frontend sources.
+	uv run mypy backend/src
+	pnpm --dir frontend run typecheck
+
+build: ## Build the frontend static assets.
+	pnpm --dir frontend run build
+
+hooks: ## Install .githooks and align the local identity with the owner.
+	./scripts/install-hooks.sh
+
+migrate: ## Apply database migrations to the configured data directory.
+	uv run alembic upgrade head
+
+seed: migrate ## Seed the foundation smoke record (idempotent).
+	uv run python -m groundwork.seed
+
+keys: ## Manage per-provider API keys, for example ARGS="set deepseek".
+	uv run python -m groundwork.cli.keys $(ARGS)
+
+settings: migrate ## Show or change the active provider/model (ARGS="show").
+	uv run python -m groundwork.cli.settings $(ARGS)
+
+smoke-llm: migrate ## Manual real-provider smoke call using the stored key.
+	uv run python -m groundwork.cli.smoke_llm
+
+clean: ## Remove local build and cache output (keeps data and secrets).
+	rm -rf frontend/dist .pytest_cache .mypy_cache .ruff_cache
+	find backend -type d -name __pycache__ -prune -exec rm -rf {} +

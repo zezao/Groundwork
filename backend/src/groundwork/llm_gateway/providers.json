@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "providers": [
+    {
+      "provider_id": "deepseek",
+      "display_name": "DeepSeek",
+      "litellm_model_prefix": "deepseek/",
+      "credential_fields": ["api_key"],
+      "allow_custom_base_url": true,
+      "default_base_url": "https://api.deepseek.com",
+      "default_capability_tier": "B",
+      "is_custom": false,
+      "enabled": true,
+      "models": [
+        {
+          "model_id": "deepseek-chat",
+          "display_name": "DeepSeek Chat",
+          "capability_tier": "B",
+          "suggested": true
+        },
+        {
+          "model_id": "deepseek-reasoner",
+          "display_name": "DeepSeek Reasoner",
+          "capability_tier": "B",
+          "suggested": false
+        }
+      ]
+    },
+    {
+      "provider_id": "custom",
+      "display_name": "Custom (OpenAI-compatible or local)",
+      "litellm_model_prefix": "",
+      "credential_fields": ["api_key"],
+      "allow_custom_base_url": true,
+      "default_base_url": null,
+      "default_capability_tier": "C",
+      "is_custom": true,
+      "enabled": true,
+      "models": []
+    }
+  ]
+}

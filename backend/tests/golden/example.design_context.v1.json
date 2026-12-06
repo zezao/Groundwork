@@ -1,0 +1,370 @@
+{
+  "api_operations": [
+    {
+      "auth": null,
+      "consistency": "read-after-write",
+      "custom_interface_type": null,
+      "error_semantics": null,
+      "id": "api_get_code",
+      "idempotency": null,
+      "interface_type": "rest",
+      "method": "GET",
+      "ordering": null,
+      "pagination": null,
+      "path_or_name": "/{code}",
+      "purpose": "redirect to the original URL.",
+      "request": null,
+      "response": "302 Location: long_url; 404 unknown code",
+      "supports_requirement_ids": null
+    },
+    {
+      "auth": null,
+      "consistency": null,
+      "custom_interface_type": null,
+      "error_semantics": null,
+      "id": "api_get_links_code_stats",
+      "idempotency": null,
+      "interface_type": "rest",
+      "method": "GET",
+      "ordering": null,
+      "pagination": null,
+      "path_or_name": "/links/{code}/stats",
+      "purpose": "return click totals.",
+      "request": null,
+      "response": "200 {total, daily: [{day, count}]}",
+      "supports_requirement_ids": [
+        "FR3"
+      ]
+    },
+    {
+      "auth": "none",
+      "consistency": null,
+      "custom_interface_type": null,
+      "error_semantics": null,
+      "id": "api_post_links",
+      "idempotency": "not specified",
+      "interface_type": "rest",
+      "method": "POST",
+      "ordering": null,
+      "pagination": null,
+      "path_or_name": "/links",
+      "purpose": "create a short link.",
+      "request": "{long_url}",
+      "response": "201 {code, short_url}",
+      "supports_requirement_ids": [
+        "FR1"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "Short codes are 7 characters from [a-zA-Z0-9]."
+    },
+    {
+      "id": "A2",
+      "text": "Links do not expire."
+    },
+    {
+      "id": "A3",
+      "text": "Custom aliases are out of scope."
+    }
+  ],
+  "clarifications": [],
+  "data_flow": null,
+  "deep_dive_turns": [],
+  "entities": [
+    {
+      "fields": [
+        {
+          "constraints": [],
+          "name": "code",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "constraints": [],
+          "name": "day",
+          "nullable": false,
+          "type": "date"
+        },
+        {
+          "constraints": [],
+          "name": "count",
+          "nullable": false,
+          "type": "integer"
+        }
+      ],
+      "id": "click_daily",
+      "keys": [
+        "code",
+        "day"
+      ],
+      "lifecycle_notes": null,
+      "name": "click_daily",
+      "purpose": null,
+      "relationships": []
+    },
+    {
+      "fields": [
+        {
+          "constraints": [
+            "7 chars",
+            "primary key",
+            "unique"
+          ],
+          "name": "code",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "constraints": [],
+          "name": "long_url",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "constraints": [],
+          "name": "created_at",
+          "nullable": false,
+          "type": "timestamp"
+        },
+        {
+          "constraints": [],
+          "name": "owner_id",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "id": "link",
+      "keys": [],
+      "lifecycle_notes": null,
+      "name": "link",
+      "purpose": null,
+      "relationships": []
+    }
+  ],
+  "estimates": [
+    {
+      "calculation": null,
+      "id": "E1",
+      "implication": null,
+      "text": "100M redirects/day is about 1,160 req/s average; assume 5x peak, about 5,800 req/s."
+    },
+    {
+      "calculation": null,
+      "id": "E2",
+      "implication": null,
+      "text": "1M new links/day is about 12 writes/s average."
+    },
+    {
+      "calculation": null,
+      "id": "E3",
+      "implication": null,
+      "text": "About 37 GB of link records per year at ~100 bytes each."
+    }
+  ],
+  "functional_requirements": [
+    {
+      "id": "FR1",
+      "priority": "P0",
+      "text": "A user can paste a long URL and receive a short link."
+    },
+    {
+      "id": "FR2",
+      "priority": "P0",
+      "text": "A visitor who opens a short link is redirected to the original URL."
+    },
+    {
+      "id": "FR3",
+      "priority": "P1",
+      "text": "A user can see the total number of clicks for a short link."
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_cache",
+        "interaction_pattern": "synchronous",
+        "label": "Lookup code",
+        "protocol": {
+          "custom_name": null,
+          "kind": "redis"
+        },
+        "purpose": null,
+        "source_node_id": "link_api",
+        "target_node_id": "redirect_cache"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_consume",
+        "interaction_pattern": "asynchronous",
+        "label": "Consume click",
+        "protocol": {
+          "custom_name": null,
+          "kind": "kafka"
+        },
+        "purpose": null,
+        "source_node_id": "click_events",
+        "target_node_id": "aggregator"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_create",
+        "interaction_pattern": "synchronous",
+        "label": "Create / stats",
+        "protocol": {
+          "custom_name": null,
+          "kind": "http_rest"
+        },
+        "purpose": null,
+        "source_node_id": "browser",
+        "target_node_id": "link_api"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_db",
+        "interaction_pattern": "synchronous",
+        "label": "Read on miss / write",
+        "protocol": {
+          "custom_name": null,
+          "kind": "sql"
+        },
+        "purpose": null,
+        "source_node_id": "link_api",
+        "target_node_id": "link_store"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_emit",
+        "interaction_pattern": "asynchronous",
+        "label": "Emit click",
+        "protocol": {
+          "custom_name": null,
+          "kind": "kafka"
+        },
+        "purpose": null,
+        "source_node_id": "link_api",
+        "target_node_id": "click_events"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_incr",
+        "interaction_pattern": "asynchronous",
+        "label": "Increment counts",
+        "protocol": {
+          "custom_name": null,
+          "kind": "sql"
+        },
+        "purpose": null,
+        "source_node_id": "aggregator",
+        "target_node_id": "link_store"
+      },
+      {
+        "annotations": [],
+        "custom_interaction_name": null,
+        "id": "e_redirect",
+        "interaction_pattern": "synchronous",
+        "label": "Redirect",
+        "protocol": {
+          "custom_name": null,
+          "kind": "http_rest"
+        },
+        "purpose": null,
+        "source_node_id": "browser",
+        "target_node_id": "link_api"
+      }
+    ],
+    "nodes": [
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "aggregator",
+        "label": "Aggregator",
+        "role": "worker",
+        "subtitle": null,
+        "technology": null
+      },
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "browser",
+        "label": "Browser",
+        "role": "client",
+        "subtitle": null,
+        "technology": null
+      },
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "click_events",
+        "label": "Click Events",
+        "role": "message_queue",
+        "subtitle": null,
+        "technology": "Kafka"
+      },
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "link_api",
+        "label": "Link API",
+        "role": "service",
+        "subtitle": null,
+        "technology": "FastAPI"
+      },
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "link_store",
+        "label": "Link Store",
+        "role": "database",
+        "subtitle": null,
+        "technology": "Postgres"
+      },
+      {
+        "annotations": [],
+        "custom_role_name": null,
+        "id": "redirect_cache",
+        "label": "Redirect Cache",
+        "role": "cache",
+        "subtitle": null,
+        "technology": "Redis"
+      }
+    ],
+    "schema_version": 1
+  },
+  "non_functional_requirements": [
+    {
+      "id": "NFR1",
+      "metric": null,
+      "scope": null,
+      "text": "p99 redirect latency < 100 ms.",
+      "threshold": null,
+      "unit": null
+    },
+    {
+      "id": "NFR2",
+      "metric": null,
+      "scope": null,
+      "text": "Redirect availability 99.99%.",
+      "threshold": null,
+      "unit": null
+    },
+    {
+      "id": "NFR3",
+      "metric": null,
+      "scope": null,
+      "text": "Click statistics may lag by up to 5 minutes and must not add latency to redirects.",
+      "threshold": null,
+      "unit": null
+    }
+  ],
+  "schema_version": 1
+}

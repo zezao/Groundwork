@@ -1,0 +1,183 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+/*
+ * Groundwork theme mapping. Semantic colour custom properties from
+ * `styles/tokens.css` are exposed as Tailwind colour utilities, so components
+ * write `bg-surface` / `text-on-surface-variant` and never a raw palette class
+ * or hex value.
+ */
+@theme {
+  --color-success: var(--gw-success);
+  --color-on-success: var(--gw-on-success);
+  --color-success-container: var(--gw-success-container);
+  --color-on-success-container: var(--gw-on-success-container);
+  --color-warning: var(--gw-warning);
+  --color-on-warning: var(--gw-on-warning);
+  --color-warning-container: var(--gw-warning-container);
+  --color-on-warning-container: var(--gw-on-warning-container);
+  --color-info: var(--gw-info);
+  --color-on-info: var(--gw-on-info);
+  --color-info-container: var(--gw-info-container);
+  --color-on-info-container: var(--gw-on-info-container);
+
+  --color-primary: var(--gw-primary);
+  --color-on-primary: var(--gw-on-primary);
+  --color-primary-container: var(--gw-primary-container);
+  --color-on-primary-container: var(--gw-on-primary-container);
+  --color-secondary: var(--gw-secondary);
+  --color-on-secondary: var(--gw-on-secondary);
+  --color-secondary-container: var(--gw-secondary-container);
+  --color-on-secondary-container: var(--gw-on-secondary-container);
+  --color-tertiary: var(--gw-tertiary);
+  --color-on-tertiary: var(--gw-on-tertiary);
+  --color-tertiary-container: var(--gw-tertiary-container);
+  --color-on-tertiary-container: var(--gw-on-tertiary-container);
+  --color-error: var(--gw-error);
+  --color-on-error: var(--gw-on-error);
+  --color-error-container: var(--gw-error-container);
+  --color-on-error-container: var(--gw-on-error-container);
+  --color-background: var(--gw-background);
+  --color-on-background: var(--gw-on-background);
+  --color-surface: var(--gw-surface);
+  --color-surface-dim: var(--gw-surface-dim);
+  --color-surface-bright: var(--gw-surface-bright);
+  --color-surface-container-lowest: var(--gw-surface-container-lowest);
+  --color-surface-container-low: var(--gw-surface-container-low);
+  --color-surface-container: var(--gw-surface-container);
+  --color-surface-container-high: var(--gw-surface-container-high);
+  --color-surface-container-highest: var(--gw-surface-container-highest);
+  --color-on-surface: var(--gw-on-surface);
+  --color-surface-variant: var(--gw-surface-variant);
+  --color-on-surface-variant: var(--gw-on-surface-variant);
+  --color-outline: var(--gw-outline);
+  --color-outline-variant: var(--gw-outline-variant);
+  --color-inverse-surface: var(--gw-inverse-surface);
+  --color-inverse-on-surface: var(--gw-inverse-on-surface);
+  --color-inverse-primary: var(--gw-inverse-primary);
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Commissioner", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Commissioner", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Commissioner", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 42px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 700;
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 30px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 700;
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 24px;
+  --text-headline-md--letter-spacing: -0.1px;
+  --text-headline-md--font-weight: 700;
+  --text-headline-sm: 15px;
+  --text-headline-sm--line-height: 22px;
+  --text-headline-sm--letter-spacing: 0px;
+  --text-headline-sm--font-weight: 700;
+  --text-title-md: 14px;
+  --text-title-md--line-height: 20px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 700;
+  --text-title-sm: 13px;
+  --text-title-sm--line-height: 18px;
+  --text-title-sm--letter-spacing: 0px;
+  --text-title-sm--font-weight: 700;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 500;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 500;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0.1px;
+  --text-body-sm--font-weight: 500;
+  --text-label-lg: 13px;
+  --text-label-lg--line-height: 18px;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 700;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 700;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.3px;
+  --text-label-sm--font-weight: 700;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-md--letter-spacing: 0px;
+  --text-mono-md--font-weight: 700;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--letter-spacing: 0px;
+  --text-mono-sm--font-weight: 400;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--gw-surface);
+    color: var(--gw-on-surface);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--gw-primary-container);
+    color: var(--gw-on-primary-container);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gw-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .motion-state {
+    transition-duration: 90ms;
+    transition-timing-function: ease-out;
+  }
+
+  .motion-surface-enter {
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .drafting-grid {
+    background-image: radial-gradient(var(--gw-outline-variant) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .viewport-notice {
+    display: none;
+  }
+}
+
+@media (max-width: 1279px) {
+  .viewport-notice {
+    display: flex;
+  }
+}
