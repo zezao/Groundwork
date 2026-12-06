@@ -24,7 +24,11 @@ from .schemas import (
     SubmitTurnRequest,
     TurnView,
 )
-from .service import DeepDiveService
+from .service import (
+    DeepDiveService,
+    load_persisted_probes,
+    load_persisted_turns,
+)
 
 __all__ = [
     "DeepDiveBudgetExhaustedError",
@@ -39,6 +43,8 @@ __all__ = [
     "DeepDiveSessionNotFoundError",
     "DeepDiveStateResponse",
     "DeepDiveValidationError",
+    "load_persisted_probes",
+    "load_persisted_turns",
     "ProbeDetailResponse",
     "ProbeView",
     "SubmitTurnRequest",

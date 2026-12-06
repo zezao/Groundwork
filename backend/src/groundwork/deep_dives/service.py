@@ -999,40 +999,12 @@ class DeepDiveService:
     async def _load_probes(
         self, db: AsyncSession, session_id: str
     ) -> list[DeepDiveProbe]:
-        records = await db.scalars(
-            select(DeepDiveProbeRecord)
-            .where(DeepDiveProbeRecord.session_id == session_id)
-            .order_by(DeepDiveProbeRecord.probe_order)
-        )
-        return [_probe_from_record(record) for record in records.all()]
+        return await load_persisted_probes(db, session_id)
 
     async def _load_turns(
         self, db: AsyncSession, session_id: str
     ) -> list[DeepDiveTurn]:
-        records = await db.scalars(
-            select(DeepDiveTurnRecord)
-            .where(DeepDiveTurnRecord.session_id == session_id)
-            .order_by(DeepDiveTurnRecord.created_at, DeepDiveTurnRecord.sequence)
-        )
-        probe_order = {
-            record.probe_id: record.probe_order
-            for record in (
-                await db.scalars(
-                    select(DeepDiveProbeRecord).where(
-                        DeepDiveProbeRecord.session_id == session_id
-                    )
-                )
-            ).all()
-        }
-        turns = [_turn_from_record(record) for record in records.all()]
-        turns.sort(
-            key=lambda turn: (
-                probe_order.get(turn.probe_id, 0),
-                turn.sequence,
-                turn.turn_id,
-            )
-        )
-        return turns
+        return await load_persisted_turns(db, session_id)
 
     async def _load_probe_turns(
         self, db: AsyncSession, probe_id: str
@@ -1161,6 +1133,55 @@ class DeepDiveService:
                 )
             )
             await db.execute(statement)
+
+
+async def load_persisted_probes(
+    db: AsyncSession, session_id: str
+) -> list[DeepDiveProbe]:
+    """Load a session's persisted probes for a submitted revision.
+
+    Exposed as a module-level helper so the submission/evaluation slice can
+    assemble an immutable ``RevisionSnapshot`` without constructing a provider
+    service (spec §9, §10.7).
+    """
+
+    records = await db.scalars(
+        select(DeepDiveProbeRecord)
+        .where(DeepDiveProbeRecord.session_id == session_id)
+        .order_by(DeepDiveProbeRecord.probe_order)
+    )
+    return [_probe_from_record(record) for record in records.all()]
+
+
+async def load_persisted_turns(
+    db: AsyncSession, session_id: str
+) -> list[DeepDiveTurn]:
+    """Load a session's persisted turns in stable probe/sequence order."""
+
+    records = await db.scalars(
+        select(DeepDiveTurnRecord)
+        .where(DeepDiveTurnRecord.session_id == session_id)
+        .order_by(DeepDiveTurnRecord.created_at, DeepDiveTurnRecord.sequence)
+    )
+    probe_order = {
+        record.probe_id: record.probe_order
+        for record in (
+            await db.scalars(
+                select(DeepDiveProbeRecord).where(
+                    DeepDiveProbeRecord.session_id == session_id
+                )
+            )
+        ).all()
+    }
+    turns = [_turn_from_record(record) for record in records.all()]
+    turns.sort(
+        key=lambda turn: (
+            probe_order.get(turn.probe_id, 0),
+            turn.sequence,
+            turn.turn_id,
+        )
+    )
+    return turns
 
 
 def _probe_from_record(record: DeepDiveProbeRecord) -> DeepDiveProbe:

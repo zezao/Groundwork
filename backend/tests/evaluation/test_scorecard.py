@@ -1,0 +1,163 @@
+"""Mocked scorecard: labels, evidence anchoring, static findings (spec §4, §10.7-§10.10)."""
+
+from __future__ import annotations
+
+from evaluation_support import (
+    create_session,
+    insert_unanswered_probe,
+    seed_design,
+    submit,
+)
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from groundwork.contracts import (
+    ArtifactRef,
+    Evidence,
+    RevisionSnapshot,
+    check_evidence,
+)
+from groundwork.evaluation.mock_evaluator import build_projection
+from groundwork.evaluation.static_findings import (
+    KIND_NFR_WITHOUT_NUMERIC_TARGET,
+    KIND_ORPHAN_NODE,
+    KIND_UNANSWERED_PROBE,
+    KIND_UNLINKED_API,
+)
+
+MOCK_LABEL = "Mocked evaluator (not a real model)"
+
+
+async def test_static_findings_are_separate_deterministic_facts(
+    api_client: AsyncClient,
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    session_id = await create_session(api_client)
+    await seed_design(
+        api_client,
+        session_id,
+        unlinked_p0=True,
+        vague_nfr=True,
+        orphan=True,
+    )
+    await insert_unanswered_probe(db_factory, session_id)
+
+    response = await submit(api_client, session_id)
+    assert response.status_code == 201, response.text
+    scorecard = response.json()
+
+    findings = scorecard["static_findings"]
+    kinds = {finding["kind"] for finding in findings}
+    assert kinds == {
+        KIND_ORPHAN_NODE,
+        KIND_UNLINKED_API,
+        KIND_NFR_WITHOUT_NUMERIC_TARGET,
+        KIND_UNANSWERED_PROBE,
+    }
+    for finding in findings:
+        assert set(finding) == {
+            "finding_id",
+            "kind",
+            "artifact_refs",
+            "fact_text",
+        }
+        assert "status" not in finding
+        assert finding["artifact_refs"]
+
+    unlinked = next(
+        finding for finding in findings if finding["kind"] == KIND_UNLINKED_API
+    )
+    assert unlinked["fact_text"] == (
+        "fr_redirect is not listed as supported by any API operation."
+    )
+    nfr = next(
+        finding
+        for finding in findings
+        if finding["kind"] == KIND_NFR_WITHOUT_NUMERIC_TARGET
+    )
+    assert "no digit in its text and no structured threshold" in nfr["fact_text"]
+
+    # Findings are never criteria.
+    criterion_ids = {item["criterion_id"] for item in scorecard["criteria"]}
+    assert not criterion_ids & kinds
+
+
+async def test_mock_scorecard_is_labeled_and_never_verified(
+    api_client: AsyncClient,
+) -> None:
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+
+    scorecard = (await submit(api_client, session_id)).json()
+    evaluator = scorecard["evaluator"]
+    assert evaluator["kind"] == "mock"
+    assert evaluator["label"] == MOCK_LABEL
+    assert evaluator["is_mock"] is True
+    assert evaluator["verified"] is False
+    assert evaluator["calibration_status"] == "unverified"
+    assert "not a language model" in evaluator["notice"]
+
+    assert len(scorecard["criteria"]) == 11
+    assert {item["status"] for item in scorecard["criteria"]} <= {
+        "pass",
+        "partial",
+        "fail",
+    }
+    dimensions = {item["dimension"] for item in scorecard["dimensions"]}
+    assert dimensions == {
+        "Scoping & NFRs",
+        "Data Model & APIs",
+        "Architecture, Deep Dives & Trade-offs",
+    }
+    assert scorecard["reference_solution_unlocked"] is True
+    assert scorecard["reference_solution"] is not None
+
+
+async def test_every_evidence_item_anchors_to_the_revision(
+    api_client: AsyncClient,
+) -> None:
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+    scorecard = (await submit(api_client, session_id)).json()
+
+    detail = (
+        await api_client.get(
+            f"/api/sessions/{session_id}/revisions/{scorecard['revision_id']}"
+        )
+    ).json()
+    snapshot = RevisionSnapshot.model_validate(detail["snapshot"])
+    projection = build_projection(snapshot)
+
+    evidence_count = 0
+    for criterion in scorecard["criteria"]:
+        for item in criterion["evidence"]:
+            evidence_count += 1
+            evidence = Evidence(
+                reference=ArtifactRef.model_validate(item["reference"]),
+                excerpt=item["excerpt"],
+            )
+            check = check_evidence(projection, evidence)
+            assert check.ok, (criterion["criterion_id"], item, check.reason)
+            assert item["display_text"]
+    assert evidence_count > 0
+
+
+async def test_reevaluating_a_revision_keeps_the_prior_evaluation(
+    api_client: AsyncClient,
+) -> None:
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+    first = (await submit(api_client, session_id)).json()
+
+    response = await api_client.post(
+        f"/api/sessions/{session_id}/revisions/{first['revision_id']}/evaluate"
+    )
+    assert response.status_code == 201, response.text
+    second = response.json()
+    assert second["revision_id"] == first["revision_id"]
+    assert second["evaluation_id"] != first["evaluation_id"]
+
+    revisions = (
+        await api_client.get(f"/api/sessions/{session_id}/revisions")
+    ).json()
+    assert len(revisions) == 1

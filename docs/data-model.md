@@ -65,8 +65,31 @@ The Deep Dive slice adds (migration `0005_deep_dives`):
 
 `DeepDiveService.load_history` converts these rows into the frozen
 `DeepDiveProbe`/`DeepDiveTurn` shapes a submitted `RevisionSnapshot` carries.
-Interviewer sessions, probes, and turns are also what the future submission
-slice uses to disclose Deep Dive coverage.
+The module-level `load_persisted_probes`/`load_persisted_turns` helpers expose
+the same rows to the submission slice. `InterviewService.load_exchanges` and
+`load_clarification_exchanges` expose the clarification history it snapshots.
+
+The submission and evaluation slice adds (migration
+`0006_revisions_evaluations`):
+
+- `interview_revisions` — one immutable submitted revision, keyed by
+  `(session_id, revision_number)` so a retry cannot duplicate a number. It stores
+  the canonical `RevisionSnapshot` JSON, both SHA-256 hashes, the five hash-input
+  version references, the graph/design projection schema versions, the excerpt
+  normalization version, and the canonical `DesignContextProjection` fingerprint.
+  Rows are inserted once and never updated, so later edits cannot rewrite a
+  prior snapshot.
+- `evaluations` — one evaluation bound to exactly one revision. It records the
+  evaluator provider/model/capability tier and `calibration_status`, the
+  `evaluator_kind`/`evaluator_label`/`is_mock` marker, the evaluated
+  `semantic_content_hash`, the rubric/judge-prompt/evaluation-schema/graph/
+  projection/normalization/check-kind-set versions, the projection fingerprint,
+  a `status` (`pending`/`running`/`completed`/`failed`/`interrupted`), the
+  structured result (criteria plus backend-merged static findings), sanitized
+  error information, and created/completed timestamps. A revision may have more
+  than one evaluation if a retry or re-evaluation is requested; completed rows
+  are never overwritten. Startup recovery marks a stale `running`/`pending` row
+  `interrupted`.
 
 Catalog problem profiles are checked-in application data, not database rows.
 `backend/src/groundwork/catalog/data/url_shortener.json` is parsed and validated

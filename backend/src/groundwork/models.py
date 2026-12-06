@@ -5,7 +5,9 @@ prove data survives a restart. The Milestone 1 vertical slice adds the mutable
 interview session (spec §9), its canonical graph draft, Phase 1 clarification
 history, Deep Dive probes and conversation turns, per-rule validation counters,
 and a small idempotency record used by create/save/clarification/Deep Dive
-retries (spec §5.2, §5.6, §8.4, §10.10).
+retries (spec §5.2, §5.6, §8.4, §10.10). It also adds immutable interview
+revisions with their dual hashes and the evaluations bound to them (spec §5.4,
+§9).
 """
 
 from datetime import UTC, datetime
@@ -263,3 +265,110 @@ class DeepDiveTurnRecord(Base):
         DateTime(timezone=True), default=utcnow, nullable=False
     )
 
+
+
+class InterviewRevision(Base):
+    """One immutable submitted revision (spec §9).
+
+    The snapshot payload, both SHA-256 hashes, the five hash-input version
+    references, and the projection/normalization versions are stored once and
+    never mutated. ``(session_id, revision_number)`` is unique so a retry cannot
+    create two revisions with the same monotonic number.
+    """
+
+    __tablename__ = "interview_revisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id",
+            "revision_number",
+            name="uq_interview_revision_session_number",
+        ),
+    )
+
+    revision_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot_json: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    semantic_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    versions_json: Mapped[str] = mapped_column(Text, nullable=False)
+    graph_context_projection_schema_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    design_context_projection_schema_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    excerpt_normalization_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    design_context_fingerprint: Mapped[str] = mapped_column(
+        String(64), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class EvaluationRecord(Base):
+    """One evaluation bound to exactly one immutable revision (spec §9).
+
+    A revision may be evaluated more than once if a retry or re-evaluation is
+    explicitly requested; completed evaluations are never overwritten. The
+    result payload carries the criteria and the backend-merged static findings.
+    ``status`` is one of ``pending``, ``running``, ``completed``, ``failed`` or
+    ``interrupted``. Startup recovery moves a stale ``running`` row to
+    ``interrupted`` so a retry can run against the same revision.
+    """
+
+    __tablename__ = "evaluations"
+
+    evaluation_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_revisions.revision_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    provider: Mapped[str] = mapped_column(String(128), nullable=False)
+    model: Mapped[str] = mapped_column(String(256), nullable=False)
+    capability_tier: Mapped[str] = mapped_column(String(32), nullable=False)
+    calibration_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    evaluator_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    evaluator_label: Mapped[str] = mapped_column(String(128), nullable=False)
+    is_mock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    semantic_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    rubric_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    rubric_version: Mapped[str] = mapped_column(String(128), nullable=False)
+    judge_prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    evaluation_schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    graph_schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    graph_context_projection_schema_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    design_context_projection_schema_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    excerpt_normalization_version: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    design_context_fingerprint: Mapped[str] = mapped_column(
+        String(64), nullable=False
+    )
+    check_kind_set_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
