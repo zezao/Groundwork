@@ -2,7 +2,7 @@
 
 Groundwork is a local-first, desktop-only web app for practicing system design interviews: four phases, an adaptive architecture-aware interviewer, and an evidence-linked scorecard. It is an open-source portfolio project built by AI agents coordinated in Paperclip, under a human product owner (the "board").
 
-**Current milestone: 0 — Foundation.** (The human owner updates this line when a milestone exits. Milestones and exit conditions: spec §16.)
+**Current milestone: 1 — URL Shortener vertical slice.** (The Technical Lead updates this line when a milestone exits. Milestones and exit conditions: spec §16.)
 
 ## Source of truth
 
