@@ -1,7 +1,6 @@
 # 0002 — Local secret files
 
-- Status: Proposed (Milestone 0; secret implementation owned by the key-store
-  and gateway issue)
+- Status: Accepted (board-approved 2026-12-06)
 - Date: 2026-12-05
 
 ## Context

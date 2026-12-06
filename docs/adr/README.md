@@ -7,7 +7,7 @@ cross-module architecture decisions (spec §17.5).
 | ADR | Title | Status |
 |---|---|---|
 | 0001 | Modular monolith | Accepted |
-| 0002 | Local secret files | Proposed |
+| 0002 | Local secret files | Accepted |
 | 0003 | Immutable evaluation revisions | Accepted |
 | 0004 | Bounded Deep Dive orchestration | Accepted |
 | 0005 | LiteLLM transport and pinning | Accepted |
