@@ -8,6 +8,8 @@ no status and its ``fact_text`` never contains verdict vocabulary.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from example_material import ExampleMaterial
 from pydantic import ValidationError
@@ -49,6 +51,7 @@ from groundwork.evaluation.static_findings import (
     KIND_ORPHAN_NODE,
     KIND_UNANSWERED_PROBE,
     KIND_UNLINKED_API,
+    _has_numeric_target,
     compute_static_findings,
 )
 
@@ -291,6 +294,9 @@ def test_nfr_without_numeric_target_positive() -> None:
     assert [finding.kind for finding in findings] == [
         KIND_NFR_WITHOUT_NUMERIC_TARGET
     ]
+    assert findings[0].fact_text == (
+        "NFR1 has no digit in its text and no structured threshold."
+    )
 
 
 def test_nfr_with_numeric_target_in_text_negative() -> None:
@@ -314,6 +320,69 @@ def test_nfr_with_structured_threshold_negative() -> None:
             _snapshot(graph=GraphDocument(nodes=[], edges=[]), nfrs=[nfr])
         )
         == []
+    )
+
+
+def test_nfr_with_zero_threshold_counts_as_set() -> None:
+    nfr = NonFunctionalRequirement(
+        id="NFR1", text="Redirects must be fast.", threshold="0"
+    )
+    assert (
+        compute_static_findings(
+            _snapshot(graph=GraphDocument(nodes=[], edges=[]), nfrs=[nfr])
+        )
+        == []
+    )
+
+
+def test_empty_threshold_is_not_set() -> None:
+    assert (
+        _has_numeric_target(
+            SimpleNamespace(threshold="", text="Redirects must be fast.")
+        )
+        is False
+    )
+
+
+def test_whitespace_threshold_is_not_set() -> None:
+    nfr = NonFunctionalRequirement(
+        id="NFR1", text="Redirects must be fast.", threshold="   "
+    )
+    findings = compute_static_findings(
+        _snapshot(graph=GraphDocument(nodes=[], edges=[]), nfrs=[nfr])
+    )
+    assert [finding.kind for finding in findings] == [
+        KIND_NFR_WITHOUT_NUMERIC_TARGET
+    ]
+
+
+def test_digits_in_any_form_pass() -> None:
+    nfr = NonFunctionalRequirement(
+        id="NFR1", text="p99 latency must be low."
+    )
+    assert (
+        compute_static_findings(
+            _snapshot(graph=GraphDocument(nodes=[], edges=[]), nfrs=[nfr])
+        )
+        == []
+    )
+
+
+def test_number_written_as_word_does_not_pass() -> None:
+    nfr = NonFunctionalRequirement(
+        id="NFR1", text="The page must load in five seconds."
+    )
+    findings = compute_static_findings(
+        _snapshot(graph=GraphDocument(nodes=[], edges=[]), nfrs=[nfr])
+    )
+    assert [finding.kind for finding in findings] == [
+        KIND_NFR_WITHOUT_NUMERIC_TARGET
+    ]
+
+
+def test_empty_text_without_threshold_has_no_numeric_target() -> None:
+    assert (
+        _has_numeric_target(SimpleNamespace(threshold=None, text="")) is False
     )
 
 

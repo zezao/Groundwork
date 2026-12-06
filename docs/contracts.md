@@ -3,7 +3,7 @@
 Status: records the conventions chosen while encoding the walkthrough material for
 Milestone 0, and the resulting gaps. The frozen package itself is documented in
 `docs/api-contracts.md`; canonical rules stay in `docs/spec/spec.md` §8, §10.7.1,
-§10.10, and §15. Only the human owner edits the spec.
+§10.10, and §15. Changes to the spec follow the normal review and merge path.
 
 ## Package conventions (reference, not repeated)
 
@@ -19,10 +19,11 @@ had to invent to encode `docs/walkthrough/`. They are generic rules or fixture
 data, not example-specific code paths.
 
 1. **NFR numeric target.** `requirements.nfr_without_numeric_target` reads the
-   optional structured `threshold` when the candidate supplied one. When it did
-   not, a numeric token in the candidate's own `text` counts as the presence of
-   a target. The check detects presence; it never recovers a metric, threshold,
-   unit, or scope from prose. (See gap G1.)
+   optional structured `threshold` when the candidate supplied one (non-null and
+   non-empty). When it did not, a numeric token in the candidate's own `text`
+   counts as the presence of a target. The check detects presence; it never
+   recovers a metric, threshold, unit, or scope from prose. One definition,
+   §10.7.1, is shared with the Phase 2 gate. (G1 resolved in spec v3.11.)
 2. **Question count.** A probe asks exactly one question. For the tier-2 rule a
    "question" is one interrogative sentence (a `?`) or one imperative prompt
    phrase (`walk me through`, `explain`, `describe`, `show me`, `tell me`,
@@ -51,29 +52,29 @@ data, not example-specific code paths.
    (See gap G2.)
 7. **Static-finding fact text.** Deterministic templates: an unreachable node,
    `FRn is not listed as supported by any API operation.`,
-   `NFRn records no numeric target.`, and
+   `NFRn has no digit in its text and no structured threshold.`, and
    `Probe n has no candidate response in this revision.` None contains verdict
    vocabulary.
-8. **Probe 2 concern.** The walkthrough names `hot_link_read_concentration` for
-   Probe 1 but not Probe 2's concern or stress-scenario ID. The harness reuses
-   Probe 1's concern and the fixture scenario ID. (See gap G3.)
+8. **Probe 2 concern.** The walkthrough now names `hot_link_read_concentration`
+   for both probes and `viral_link_5000_rps` for Probe 2's stress scenario, so
+   the harness reads both directly. (G3 resolved.)
 
 ## Gaps
 
-- **G1 — NFR prose versus structured targets.** `example.md` supplies NFRs as
-  prose, while `docs/api-contracts.md` says static checks never parse prose to
-  recover a target. M0-3 resolves this by treating a digit in the text as the
-  presence signal when no structured `threshold` exists. Before Milestone 1,
-  decide whether walkthrough/artifact entry must supply structured NFR targets
-  or whether the presence rule is the intended long-term reading.
+- **G1 — NFR prose versus structured targets — resolved in spec v3.11.**
+  `example.md` supplies NFRs as prose, and static checks never parse prose to
+  recover a target. Spec §10.7.1 now defines one lexical presence rule (a set,
+  non-null and non-empty `threshold`, else a digit in `text`) shared by the
+  finding and the Phase 2 gate. Whether structured targets become required stays
+  open, deferred to Checkpoint B evidence.
 - **G2 — problem profile not authored.** Declared facts, concerns, expected
   considerations, and stress scenarios live in the versioned problem knowledge
   profile (§14), which the catalog milestone authors. Until then the walkthrough
   harness's fixture is the only source; the checks themselves are generic.
-- **G3 — Probe 2 metadata absent from the walkthrough.** The document does not
-  name Probe 2's concern or `stress_scenario_id`, although the application is
-  specified to derive the `HYPOTHETICAL` label from `stress_scenario_id`. The
-  harness assigns both. A future revision of `walkthrough.md` should name them.
+- **G3 — Probe 2 metadata absent from the walkthrough — resolved.**
+  `walkthrough.md` now names `hot_link_read_concentration` and the
+  `viral_link_5000_rps` scenario for Probe 2, so the harness reads both instead
+  of assigning them.
 - **G4 — dangling `docs/contracts.md` reference.** The M0-2 contract package
   referred to `docs/contracts.md` for chosen conventions, but the file did not
   exist. This file fills that reference.

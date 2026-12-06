@@ -3,7 +3,7 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.10
+**Revision:** v3.11
 **Last updated:** December 6, 2026
 
 ---
@@ -140,14 +140,14 @@ The candidate receives a short, typically one- or two-sentence problem statement
 #### Candidate artifacts
 
 1. **Functional requirements** — prioritized user-visible capabilities, phrased as what users or clients need to do.
-2. **Non-functional requirements (NFRs)** — quality attributes relevant to the problem, quantified where meaningful. Targets should identify a metric, threshold, unit, and scope where possible (for example, `p99 read latency < 200 ms`).
+2. **Non-functional requirements (NFRs)** — quality attributes relevant to the problem, quantified where meaningful. Targets should identify a metric, threshold, unit, and scope where possible (for example, `p99 read latency < 200 ms`). Each NFR is free text (always required) plus optional structured target fields: `metric`, `threshold`, `unit`, and `scope`. The structured fields sit behind progressive disclosure (§6.8) and are never required. How a numeric target is recognized is defined once, in §10.7.1.
 3. **Assumptions** — explicit decisions made where the prompt or clarifications do not provide enough information.
 4. **Capacity estimates** — optional, with a place to record calculations and their implications. Candidates should estimate quantities when they affect an architectural decision; they should not be forced to perform arithmetic that does not inform the design.
 
 #### Gate
 
 - At least **two functional requirements**.
-- At least **one measurable NFR with a numeric target**.
+- At least **one NFR that records a numeric target** (the definition is in §10.7.1). The gate is permissive by design: it checks that a number was recorded, not that the target is sensible. When it fails, the message says how to satisfy it: write a number in the NFR text, or set its structured target.
 
 The gate checks that the minimum artifacts exist and are structurally valid. It does not judge whether the requirements are the best possible requirements; that belongs to the evaluation.
 
@@ -429,7 +429,7 @@ A numerical aggregate score is **out of scope for V1**. The scorecard displays c
 
 The scorecard also names the provider and model that produced it and shows whether that model is verified or unverified against Groundwork's calibration set (§10.11).
 
-**Static findings.** In addition to criteria, the scorecard shows a separate list of *static findings* — deterministic facts about the immutable revision computed by ordinary application code before the judge is invoked (§10.7.1). A static finding is a **fact**, never a verdict: "FR3 is not listed as supported by any API operation", "node `worker_1` is not reachable from any client or external system", "NFR2 contains no numeric target". Each finding is displayed with its artifact references so the candidate can locate it. Findings never carry a PASS/PARTIAL/FAIL status, are never counted as criteria, and never contribute to a score. The judge receives the findings in its input and decides their significance in its rationales; the scorecard shows the fact and the judge's treatment of it separately, so a candidate can see what the code proved and what the model judged.
+**Static findings.** In addition to criteria, the scorecard shows a separate list of *static findings* — deterministic facts about the immutable revision computed by ordinary application code before the judge is invoked (§10.7.1). A static finding is a **fact**, never a verdict: "FR3 is not listed as supported by any API operation", "node `worker_1` is not reachable from any client or external system", "NFR2 has no digit in its text and no structured threshold". Each finding is displayed with its artifact references so the candidate can locate it. Findings never carry a PASS/PARTIAL/FAIL status, are never counted as criteria, and never contribute to a score. The judge receives the findings in its input and decides their significance in its rationales; the scorecard shows the fact and the judge's treatment of it separately, so a candidate can see what the code proved and what the model judged.
 
 #### Evidence requirements
 
@@ -1192,7 +1192,9 @@ The container is fixed for V1. The **set of check kinds** is versioned applicati
 
 - `graph.orphan_node` — a node not reachable, along directed edges under the direction convention (§8.3), from any entry node. Entry nodes are nodes with role `client` or `external_system`. If the graph has no entry node, the check does not run and produces no finding, rather than flagging every node. The `fact_text` states reachability only (for example, "node `worker_1` is not reachable from any client or external system along directed edges"). It never says the node is unused or wrong, because a reversed edge and an unmodelled trigger (a scheduler, say) produce the same fact.
 - `requirements.unlinked_api` — a P0 functional requirement that no API operation lists in `supports_requirement_ids`. The field is optional at entry, so the fact is that no link was recorded, not that no operation serves the requirement; the `fact_text` says "not listed as supported by any API operation" and the judge decides what that means.
-- `requirements.nfr_without_numeric_target` — an NFR containing no numeric target.
+- `requirements.nfr_without_numeric_target` — an NFR that records no numeric target.
+
+  **Numeric target (the one definition, shared with the Phase 2 gate).** An NFR records a numeric target when its structured `threshold` is set — non-null and non-empty — or, when it is not, when its `text` contains at least one digit. This is a lexical presence test. No check and no gate ever recovers a metric, threshold, unit, or scope from text; the structured fields are read only when the candidate supplied them. The test is permissive and imperfect by design: "p99 latency must be low" passes because it contains digits, and a number written as a word ("five minutes") does not. Whether a target is meaningful is the judge's call (§4, the criterion on NFR measurability), not a static finding. The `fact_text` claims only what was tested, for example "NFR2 has no digit in its text and no structured threshold.", and never "NFR2 has no target".
 - `deep_dives.unanswered_probe` — an active probe in the submitted revision with no candidate response.
 
 This list is a floor, not a ceiling. Additional kinds are added by configuration and tests, without a spec change or contract version bump.
@@ -1520,6 +1522,7 @@ Real provider calls stay out of CI. CI uses mocked gateway responses; real calls
 
 - Each V1 check kind (§10.7.1) is unit-tested with positive and negative examples, including a revision that triggers none.
 - Direction-dependent checks follow the edge direction convention (§8.3): `external_system` as an entry node, a graph with no entry node produces no `graph.orphan_node` finding, and a reversed edge yields the neutral reachability fact and nothing stronger. `requirements.unlinked_api` reads `supports_requirement_ids` only.
+- The numeric-target function (§10.7.1) is one function used by both `requirements.nfr_without_numeric_target` and the Phase 2 gate. Tests cover: a structured `threshold` set (including 0); a digit in the text; "p99 latency must be low" (passes); a number written as a word (does not pass); empty text; and that neither the check nor the gate ever reads `metric`, `unit`, or `scope` from text.
 - Findings are facts: `fact_text` never contains verdict vocabulary; a finding carries no status and contributes nothing to any aggregate.
 - Adding a new check kind is additive (configuration plus tests) and does not change the `StaticFinding` schema or version the API contract.
 - Findings are computed from the immutable revision and are deterministic across runs.
@@ -1590,6 +1593,7 @@ One human checkpoint gates widening. It is human work and is never assigned to a
 **Checkpoint B — vertical-slice session.** After the vertical slice is complete, one human runs the full loop in the application, with clarifications and the Deep Dive on the real provider (the scorecard is still the mocked evaluation until Milestone 2): catalog → Phase 1 → Phase 2 → architecture canvas → a minimal Deep Dive → submission review and confirmation → evidence-anchored scorecard over an immutable revision. The session explicitly answers, and records findings on:
 
 - whether the structured artifact workload is tolerable — time per phase, points of stall, any field the participant wanted to leave blank, and whether they would have abandoned;
+- whether the participant used the optional structured NFR target fields, and whether the gate's "numeric target" message was clear (the evidence for or against requiring structured targets in a later revision);
 - whether generated Deep Dive questions feel grounded in the submitted design rather than generic;
 - whether the scorecard reads as evidence rather than a verdict.
 
@@ -1741,7 +1745,7 @@ For the judge calibration milestone (Milestone 2), the orchestrator should creat
 The repository root should contain a concise `AGENTS.md` describing:
 
 - Groundwork's purpose and current milestone.
-- The canonical product specification path (`docs/spec/spec.md`), that only the human owner changes it, and that agents read the sections their issue lists (§17.6), not the whole file.
+- The canonical product specification path (`docs/spec/spec.md`), that changes to it go through the same review as other work, and that agents read the sections their issue lists (§17.6), not the whole file.
 - The design-system source path, selected Node-Graph G logo direction, and light and dark theme requirements (§6.2).
 - The canonical `GraphDocument`/`GraphLayout`, `GraphContextProjection`, and `DesignContextProjection` contracts, React Flow adapter rule, and separate node/edge semantic fields.
 - Architecture/module boundaries, including the bounded `deep_dives` orchestrator.
@@ -1876,6 +1880,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 
 ## Revision history
 
+- **v3.11 — December 6, 2026:** Defined how a numeric NFR target is recognized (§4, §10.7.1), closing a gap the Milestone 0 contract work found: one lexical presence function (a set, non-null and non-empty, structured `threshold`, else a digit in the text), shared by the `requirements.nfr_without_numeric_target` finding and the Phase 2 gate, never recovering metric, threshold, unit, or scope from prose. Kept the optional structured NFR fields (`metric`, `threshold`, `unit`, `scope`) unchanged and optional (§4, §6.8, §8.5). Required `fact_text` to claim only what was tested. Added tests (§15) and a Checkpoint B question (§16.1) so a later revision can require structured targets on evidence. Unchanged: everything else in v3.10.
 - **v3.10 — December 6, 2026:** Replaced the note that publishing branches to GitHub is a human step (§17.2). Agents now push their own branches and open pull requests for review; the human owner reviews pull requests and holds final merge authority, and agents must not push directly to or merge the integration branch. This reflects the GitHub connection now available and does not change the merge-authority rule. Unchanged: everything else in v3.9.
 - **v3.9 — December 5, 2026:** Colour semantics made explicit (§6.2): PASS/PARTIAL/FAIL map to `success`/`warning`/`error`, the HYPOTHETICAL label uses `info`, static findings are neutral, and amber also covers the PARTIAL verdict and the unverified-evaluator notice. Contrast target stated as WCAG 2.2 AA in both themes with a token-level test (§6.2, §15), after finding that the light-theme `success`, `warning`, and `info` values fall to about 3:1 on dark surfaces. Design system and Stitch screens updated to match (`docs/design/design-system.md`, Stitch bundle v5). Unchanged: everything else in v3.8.
 - **v3.8 — December 5, 2026:** Added the `DesignContextProjection` (§8.5): one deterministic, versioned, typed model input covering all artifacts and the graph, consumed by both interviewer and judge, with golden-file tests; projection versions and a fingerprint are recorded on probes and evaluations but are not hash inputs. Defined the edge direction convention (§8.3), made `graph.orphan_node` use entry nodes (`client`, `external_system`) and skip when none exist, and tied `requirements.unlinked_api` to a named optional `supports_requirement_ids` field (§4, §10.7.1). Made evidence anchoring robust: versioned excerpt normalization, elision, optional excerpts for short fields, display from the revision, candidate-role rule (§10.10). Added gateway pre-parse normalization for fenced or wrapped JSON that does not consume the repair attempt (§10.1). Tier-2: allowed-quantities list in the prompt, per-rule configuration, rejection counters, and owner review of the first measured rate (§10.3, §10.10). Added entry-effort requirements (§6.8) and an early human workload probe. Resequenced milestones: a thin real-provider path for URL Shortener Deep Dives from Milestone 1 (key and provider set by CLI), real evaluation wired into the app in Milestone 2, Checkpoint B on the real provider, and a first small conformance run at Milestone 1 exit. Contracts are delivered as one contract package, with a review-capacity limit (§17.2). Added spec slices so agents read only the sections their issue lists (§17.6). Clarified what the `verified` label claims (§10.11). Added `make hooks` and the commit-attribution section requirements (§16, §17.4). Revision history reordered newest first. Unchanged: the validation tiers' structure, the calibration gates, dual hashing, the key store, the Deep Dive state machine, and the privacy rules.

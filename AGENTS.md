@@ -8,7 +8,7 @@ Groundwork is a local-first, desktop-only web app for practicing system design i
 
 Read these before starting any task, in this order:
 
-1. `docs/spec/spec.md` — the authoritative product and engineering specification. Section 0 says which section owns each cross-cutting rule; link to that section instead of restating it. Read §0 and the sections your issue lists under `Spec sections:` (the slice map is spec §17.6), not the whole file; if your issue has no such line, or you need a rule outside your slice, say so in the issue. **Only the human owner edits the spec.** If you find a gap, ambiguity, or contradiction, say so in your issue and stop on that point. Do not silently pick an interpretation and do not "fix" the spec.
+1. `docs/spec/spec.md` — the authoritative product and engineering specification. Section 0 says which section owns each cross-cutting rule; link to that section instead of restating it. Read §0 and the sections your issue lists under `Spec sections:` (the slice map is spec §17.6), not the whole file; if your issue has no such line, or you need a rule outside your slice, say so in the issue. If you find a gap, ambiguity, or contradiction, raise it with a proposed resolution in your issue rather than silently picking an interpretation. Spec edits follow the normal review and merge-authority path.
 2. `docs/design/design-system.md` and `docs/design/stitch/` — visual reference. Read `docs/design/stitch/README.md` first. The Stitch HTML is reference only: rebuild it as idiomatic React, never copy it.
 3. `docs/` — architecture notes, contracts, and ADRs as they are created.
 
