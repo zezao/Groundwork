@@ -39,7 +39,7 @@ Modular monolith: React frontend, FastAPI backend, SQLite, one Docker container.
 
 ## Commits
 
-- Message format: `<type>: <lowercase summary>`, where `<type>` is `doc`, `feat`, or `fix`, with no trailing period. The `.githooks/commit-msg` hook enforces it.
+- Message format: `<type>: <lowercase summary>`, where `<type>` is `doc`, `feat`, `fix`, `test`, `chore`, `refactor`, `perf`, `build`, or `ci`, with no trailing period. The `.githooks/commit-msg` hook enforces it.
 - Attribution: Paperclip agents have no git identity configured, so every commit is authored and committed under the repository owner identity (`owner.name` and `owner.email` in git config). The `.githooks/pre-commit` hook rejects any other author or committer. Do not set your own `user.name` or `user.email`, and do not edit or bypass the hooks.
 - Install the hooks with `make hooks`. The target is created in Milestone 0; until it exists, ask in the issue rather than inventing a substitute.
 
