@@ -44,7 +44,10 @@ def make_authored_set(
     expectations_text: str | None = None,
 ) -> Path:
     set_dir = destination / "url_shortener"
-    shutil.copytree(REAL_SET, set_dir)
+    set_dir.mkdir(parents=True, exist_ok=True)
+    # Keep the authored-set tests isolated from the real fixture content, which
+    # is validated as a whole by test_repository_fixture_directory_passes_the_ci_check.
+    shutil.copy2(REAL_SET / "manifest.md", set_dir / "manifest.md")
     fixture_dir = set_dir / fixture_id
     fixture_dir.mkdir(exist_ok=True)
     (fixture_dir / "fixture.md").write_text(

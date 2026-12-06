@@ -17,5 +17,8 @@ def authored_set(tmp_path: Path) -> Path:
 @pytest.fixture
 def copied_set(tmp_path: Path) -> Path:
     destination = tmp_path / "url_shortener"
-    shutil.copytree(REAL_SET, destination)
+    destination.mkdir()
+    # Manifest-only copy: the manifest-mutation and held-out tests below only
+    # need the matrix, not the real fixture content.
+    shutil.copy2(REAL_SET / "manifest.md", destination / "manifest.md")
     return destination
