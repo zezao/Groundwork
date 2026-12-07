@@ -62,19 +62,27 @@ If no key is configured, the command exits with a clear, non-secret message. Do 
 
 ## Recorded tier-2 data
 
+The values below are from the **agent-run machine conformance suite** (the small
+Milestone 1 run). They are the first real-provider measurement for the tier-2
+rule set; Checkpoint B also records the rate the human observes in the live
+session.
+
 | Field | Value |
 | --- | --- |
-| Date |  |
-| Provider / model |  |
-| Capability tier |  |
-| Rule-set / prompt / schema versions |  |
-| Calls / samples |  |
-| Tier-2 rejection rate (first real-provider run) |  |
-| Tier-2 false-positive rate |  |
-| Tier-2 false-negative rate |  |
-| Per-rule rejection counts |  |
-| Pre-parse normalization counts (per operation) |  |
-| Report path |  |
+| Date | 2026-12-07 |
+| Provider / model | deepseek / deepseek-chat |
+| Capability tier | B |
+| Rule-set / prompt / schema versions | tier-2 rule set 1; probe prompt 1; follow-up prompt 1; design-context projection 1; graph schema 1 |
+| Calls / samples | 6 generated (3 probes + 3 follow-ups) + 6 labeled tier-2 cases |
+| Tier-2 rejection rate (first real-provider run) | 0.0% (0 of 6 tier-2 decisions) |
+| Tier-2 false-positive rate | 0.0% (0 of 2 labeled accepts rejected) |
+| Tier-2 false-negative rate | 0.0% (0 of 4 labeled rejects accepted) |
+| Per-rule rejection counts | none (0) |
+| Pre-parse normalization counts (per operation) | all 0 (answer_clarification, generate_deep_dive_probe, continue_deep_dive, evaluate_revision) |
+| Tier-1 structural rejections | 0 of 6 |
+| Report path | `calibration/reports/conformance-url-shortener-20261207T034310Z.{json,md}` (local run output; gitignored) |
+
+Command: `make conformance`, or `uv run calibration conformance --out calibration/reports` with the configured provider key. Real provider calls stay out of CI.
 
 ## Sign-off
 
