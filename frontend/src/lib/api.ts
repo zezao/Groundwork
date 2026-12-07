@@ -8,7 +8,10 @@ import type {
   ArtifactRef,
   GraphDocument,
   GraphLayout,
+  ProbeStatus,
   SnapshotArtifacts,
+  TurnOperation,
+  TurnRole,
 } from "../contracts";
 
 export interface CatalogProblem {
@@ -262,4 +265,130 @@ export function askClarification(
       body: JSON.stringify({ question }),
     },
   );
+}
+
+/** Session-level Deep Dive workflow status (spec §5.6). */
+export type DeepDiveSessionStatus =
+  | "not_started"
+  | "active"
+  | "completed"
+  | "finished_early";
+
+/**
+ * Candidate-facing probe view. The backend omits the internal rationale and
+ * context snapshot here; `is_hypothetical` is derived from the persisted
+ * `stress_scenario_id`, never from the question wording (§10.10).
+ */
+export interface ProbeView {
+  probe_id: string;
+  order: number;
+  concern_id: string;
+  topic: string;
+  category: string;
+  title: string;
+  question_text: string;
+  references: ArtifactRef[];
+  stress_scenario_id: string | null;
+  is_hypothetical: boolean;
+  status: ProbeStatus;
+  follow_up_count: number;
+  remaining_follow_ups: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeepDiveTurnView {
+  turn_id: string;
+  probe_id: string;
+  sequence: number;
+  role: TurnRole;
+  content: string;
+  operation: TurnOperation;
+  artifact_refs: ArtifactRef[];
+  created_at: string;
+}
+
+export interface DeepDiveState {
+  session_id: string;
+  status: DeepDiveSessionStatus;
+  revision: number;
+  interviewer_profile_id: string;
+  interviewer_profile_version: string;
+  max_primary_probes: number;
+  max_follow_ups_per_probe: number;
+  primary_probes_used: number;
+  remaining_primary_probes: number;
+  active_probe_id: string | null;
+  probes: ProbeView[];
+  turns: DeepDiveTurnView[];
+}
+
+export interface ProbeDetail {
+  session_id: string;
+  probe: ProbeView;
+  turns: DeepDiveTurnView[];
+}
+
+function deepDivePath(sessionId: string, suffix = ""): string {
+  return `/api/sessions/${encodeURIComponent(sessionId)}/deep-dive${suffix}`;
+}
+
+export function fetchDeepDive(sessionId: string): Promise<DeepDiveState> {
+  return request<DeepDiveState>(deepDivePath(sessionId));
+}
+
+export function fetchDeepDiveProbe(
+  sessionId: string,
+  probeId: string,
+): Promise<ProbeDetail> {
+  return request<ProbeDetail>(
+    deepDivePath(sessionId, `/probes/${encodeURIComponent(probeId)}`),
+  );
+}
+
+export function startDeepDive(
+  sessionId: string,
+  idempotencyKey: string = newIdempotencyKey(),
+): Promise<DeepDiveState> {
+  return request<DeepDiveState>(deepDivePath(sessionId, "/probes"), {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
+}
+
+export function submitDeepDiveTurn(
+  sessionId: string,
+  probeId: string,
+  content: string,
+  idempotencyKey: string = newIdempotencyKey(),
+): Promise<DeepDiveState> {
+  return request<DeepDiveState>(deepDivePath(sessionId, "/turns"), {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ probe_id: probeId, content }),
+  });
+}
+
+export function skipDeepDiveProbe(
+  sessionId: string,
+  probeId: string,
+  idempotencyKey: string = newIdempotencyKey(),
+): Promise<DeepDiveState> {
+  return request<DeepDiveState>(
+    deepDivePath(sessionId, `/probes/${encodeURIComponent(probeId)}/skip`),
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+    },
+  );
+}
+
+export function finishDeepDive(
+  sessionId: string,
+  idempotencyKey: string = newIdempotencyKey(),
+): Promise<DeepDiveState> {
+  return request<DeepDiveState>(deepDivePath(sessionId, "/finish"), {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
 }
