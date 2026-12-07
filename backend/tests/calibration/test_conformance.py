@@ -229,8 +229,9 @@ async def test_a_tier1_only_failure_does_not_move_the_tier2_rate(
         mode="mocked",
     )
 
-    # The probe's only failure is structural (tier 1); tier-2 stays at zero.
-    assert report.tier2.generated == 2
+    # The probe's only failure is structural (tier 1); tier-2 stays at zero and
+    # only the follow-up (which passed tier-1) counts as a tier-2 decision.
+    assert report.tier2.generated == 1
     assert report.tier2.rejected == 0
     assert report.tier2.rejection_rate == 0.0
     assert report.tier2.per_rule == {}
@@ -242,6 +243,61 @@ async def test_a_tier1_only_failure_does_not_move_the_tier2_rate(
     assert report.scenarios[0].probe_rule_ids == [
         "tier1.artifact_reference_exists"
     ]
+
+
+async def test_all_tier1_rejections_report_the_tier2_rate_as_not_measured(
+    tmp_path: Path,
+) -> None:
+    probe_tier1 = {
+        **_PROBE_ACCEPT,
+        "references": [
+            {"artifact_type": "graph_node", "artifact_id": "not_a_real_node"}
+        ],
+    }
+    follow_up_tier1 = {
+        **_FOLLOW_UP_ACCEPT,
+        "references": [
+            {"artifact_type": "graph_node", "artifact_id": "not_a_real_node"}
+        ],
+    }
+    scenarios = {
+        "schema_version": 1,
+        "problem_id": "url-shortener",
+        "fixture_id": "us_strong",
+        "cases": [
+            {
+                "id": "all_tier1",
+                "candidate_answer": "A scripted answer.",
+                "source": "docs/walkthrough/example.md",
+            }
+        ],
+    }
+    scenarios_path = tmp_path / "scenarios.json"
+    scenarios_path.write_text(json.dumps(scenarios), encoding="utf-8")
+
+    report = await run_conformance(
+        target=_target(),
+        transport=FakeTransport([_json(probe_tier1), _json(follow_up_tier1)]),
+        registry=_registry(),
+        scenarios_path=scenarios_path,
+        mode="mocked",
+    )
+
+    assert report.tier1.generated == 2
+    assert report.tier1.rejected == 2
+    assert report.tier1.rejection_rate == 1.0
+    assert report.tier2.generated == 0
+    assert report.tier2.rejected == 0
+    assert report.tier2.rejection_rate is None
+
+    json_path, markdown_path = write_report(report, tmp_path)
+    assert '"rejection_rate": null' in json_path.read_text(encoding="utf-8")
+    saved = ConformanceReport.model_validate_json(
+        json_path.read_text(encoding="utf-8")
+    )
+    assert saved.tier2.rejection_rate is None
+    markdown = markdown_path.read_text(encoding="utf-8")
+    assert "not measured" in markdown.lower()
 
 
 async def test_conformance_writes_a_versioned_json_and_markdown_report(

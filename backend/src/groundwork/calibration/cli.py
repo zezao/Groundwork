@@ -223,7 +223,10 @@ async def _run_conformance(args: argparse.Namespace) -> int:
     json_path, markdown_path = write_report(report, args.out)
     print(f"report_json={json_path}")
     print(f"report_markdown={markdown_path}")
-    print(f"tier2_rejection_rate={report.tier2.rejection_rate:.3f}")
+    if report.tier2.rejection_rate is None:
+        print("tier2_rejection_rate=not measured")
+    else:
+        print(f"tier2_rejection_rate={report.tier2.rejection_rate:.3f}")
     return 0
 
 

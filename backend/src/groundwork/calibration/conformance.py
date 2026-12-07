@@ -184,7 +184,7 @@ class CallCounts(BaseModel):
 class TierAccounting(BaseModel):
     generated: int
     rejected: int
-    rejection_rate: float
+    rejection_rate: float | None
     per_rule: dict[str, int] = Field(default_factory=dict)
 
 
@@ -305,6 +305,7 @@ async def run_conformance(
     tier2_per_rule: dict[str, int] = {}
     generated = 0
     tier1_rejected = 0
+    tier2_generated = 0
     tier2_rejected = 0
     calls = CallCounts()
     transport_attempts = 0
@@ -339,10 +340,11 @@ async def run_conformance(
             generated += 1
             result.probe_rule_ids = _rule_ids(probe_violations)
             result.probe_rejected = bool(probe_violations)
-            tier1_hit, tier2_hit = _record_tier_counts(
+            tier1_hit, tier2_decision, tier2_hit = _account_violations(
                 probe_violations, tier1_per_rule, tier2_per_rule
             )
             tier1_rejected += int(tier1_hit)
+            tier2_generated += int(tier2_decision)
             tier2_rejected += int(tier2_hit)
             if progress is not None:
                 progress(
@@ -384,10 +386,11 @@ async def run_conformance(
             generated += 1
             result.follow_up_rule_ids = _rule_ids(follow_up_violations)
             result.follow_up_rejected = bool(follow_up_violations)
-            tier1_hit, tier2_hit = _record_tier_counts(
+            tier1_hit, tier2_decision, tier2_hit = _account_violations(
                 follow_up_violations, tier1_per_rule, tier2_per_rule
             )
             tier1_rejected += int(tier1_hit)
+            tier2_generated += int(tier2_decision)
             tier2_rejected += int(tier2_hit)
             if progress is not None:
                 progress(
@@ -419,9 +422,11 @@ async def run_conformance(
         versions=_version_info(document),
         call_counts=calls,
         tier2=TierAccounting(
-            generated=generated,
+            generated=tier2_generated,
             rejected=tier2_rejected,
-            rejection_rate=(tier2_rejected / generated) if generated else 0.0,
+            rejection_rate=(
+                (tier2_rejected / tier2_generated) if tier2_generated else None
+            ),
             per_rule=dict(sorted(tier2_per_rule.items())),
         ),
         tier1=TierAccounting(
@@ -440,7 +445,7 @@ async def run_conformance(
             }
         ),
         scenarios=scenario_results,
-        notes=_notes(mode, generated),
+        notes=_notes(mode, generated, tier2_generated),
     )
     return report
 
@@ -465,6 +470,16 @@ def write_report(
 def render_markdown(report: ConformanceReport) -> str:
     """Render a sanitized Markdown report (counts and versions only)."""
 
+    if report.tier2.rejection_rate is None:
+        tier2_rate_line = (
+            "- **Tier-2 rejection rate: not measured "
+            "(no tier-1-passing outputs)**"
+        )
+    else:
+        tier2_rate_line = (
+            f"- **Tier-2 rejection rate: "
+            f"{_percent(report.tier2.rejection_rate)}**"
+        )
     lines = [
         "# Interviewer conformance report — URL Shortener",
         "",
@@ -495,9 +510,9 @@ def render_markdown(report: ConformanceReport) -> str:
         "",
         "## Tier-2 rejection",
         "",
-        f"- Generated candidate-facing outputs: {report.tier2.generated}",
+        f"- Tier-2 decisions (passed tier-1): {report.tier2.generated}",
         f"- Tier-2 rejected outputs: {report.tier2.rejected}",
-        f"- **Tier-2 rejection rate: {_percent(report.tier2.rejection_rate)}**",
+        tier2_rate_line,
         "",
         "| Tier-2 rule ID | Rejections |",
         "| --- | --- |",
@@ -703,12 +718,13 @@ def _version_info(document: FixtureDocument) -> VersionInfo:
     )
 
 
-def _notes(mode: RunMode, generated: int) -> list[str]:
+def _notes(mode: RunMode, generated: int, tier2_generated: int) -> list[str]:
     notes = [
         "Counts only: the report never contains prompts, candidate text, "
         "provider payloads, or credentials.",
-        "Tier-2 accounting counts only tier-2 lint rules; tier-1 structural "
-        "failures are reported separately and never inflate the tier-2 rate.",
+        "Tier-2 accounting counts only outputs that passed tier-1 structural "
+        "validation; tier-1 failures are reported separately and never inflate "
+        "the tier-2 rate.",
         "False-positive and false-negative rates are decision-level (accept or "
         "reject) on the small checked-in labeled set, not a statistical sample; "
         "rule-label mismatches are reported separately as informational.",
@@ -725,6 +741,11 @@ def _notes(mode: RunMode, generated: int) -> list[str]:
         )
     if generated == 0:
         notes.append("No candidate-facing outputs were generated.")
+    elif tier2_generated == 0:
+        notes.append(
+            "Tier-2 rejection rate is not measured: no candidate-facing output "
+            "passed tier-1 structural validation."
+        )
     return notes
 
 
@@ -794,22 +815,25 @@ def _candidate_turn(content: str) -> DeepDiveTurn:
     )
 
 
-def _record_tier_counts(
+def _account_violations(
     violations: Iterable[RuleViolation],
     tier1_totals: dict[str, int],
     tier2_totals: dict[str, int],
-) -> tuple[bool, bool]:
-    """Count tier-1 and tier-2 rules separately; return whether each fired.
+) -> tuple[bool, bool, bool]:
+    """Count tier-1 and tier-2 rules separately.
 
-    Tier-1 structural failures must never inflate the tier-2 rejection rate that
-    Milestone 1 exit and Checkpoint B record (spec §10.10, §10.11).
+    Returns ``(tier1_rejected, tier2_decision, tier2_rejected)``. An output that
+    fails tier-1 is not a tier-2 decision: tier-2 rejection rates must have
+    tier-1-passing outputs as their denominator (spec §10.10, §10.11).
     """
 
     tier1 = [item for item in violations if item.rule_id.startswith(_TIER1_PREFIX)]
     tier2 = [item for item in violations if item.rule_id.startswith(_TIER2_PREFIX)]
     _count_rules(tier1_totals, tier1)
+    if tier1:
+        return True, False, False
     _count_rules(tier2_totals, tier2)
-    return bool(tier1), bool(tier2)
+    return False, True, bool(tier2)
 
 
 def _count_rules(totals: dict[str, int], violations: Iterable[RuleViolation]) -> None:
@@ -827,7 +851,9 @@ def _case_state(rule_ids: Sequence[str], rejected: bool) -> str:
     return "reject: " + ", ".join(rule_ids)
 
 
-def _percent(value: float) -> str:
+def _percent(value: float | None) -> str:
+    if value is None:
+        return "not measured"
     return f"{value * 100:.1f}%"
 
 
