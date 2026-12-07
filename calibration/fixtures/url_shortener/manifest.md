@@ -8,12 +8,12 @@
 
 | field | value |
 | --- | --- |
-| problem_id | url_shortener |
-| problem_version | 1 |
-| knowledge_profile_id | url_shortener_knowledge |
-| knowledge_profile_version | 1 |
-| rubric_id | url_shortener_rubric |
-| rubric_version | 1 |
+| problem_id | url-shortener |
+| problem_version | 1.0-draft |
+| knowledge_profile_id | url-shortener-kp |
+| knowledge_profile_version | 1.0-draft |
+| rubric_id | url-shortener-rubric |
+| rubric_version | 1.0-draft |
 | interviewer_profile_id | standard |
 | interviewer_profile_version | 1 |
 | graph_schema_version | 1 |

@@ -15,7 +15,7 @@ def test_cli_validate_convert_and_check(tmp_path: Path):
     assert main(["validate", str(set_dir)]) == 0
     assert main(["convert", str(set_dir), "--out", str(tmp_path / "out")]) == 0
     assert (
-        tmp_path / "out" / "url_shortener" / "us_strong.snapshot.json"
+        tmp_path / "out" / "url-shortener" / "us_strong.snapshot.json"
     ).is_file()
     assert main(["check", str(set_dir), "--out", str(tmp_path / "check")]) == 0
 

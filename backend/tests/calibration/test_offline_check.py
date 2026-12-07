@@ -33,7 +33,7 @@ def test_check_passes_on_a_valid_fixture_and_writes_snapshots(tmp_path: Path):
 
     assert result.ok, "\n".join(issue.render() for issue in result.issues)
     assert len(result.converted) == 1
-    destination = out_dir / "url_shortener" / "us_strong.snapshot.json"
+    destination = out_dir / "url-shortener" / "us_strong.snapshot.json"
     assert destination.is_file()
     RevisionSnapshot.model_validate_json(destination.read_text(encoding="utf-8"))
 
