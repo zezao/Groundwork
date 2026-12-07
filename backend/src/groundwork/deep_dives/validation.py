@@ -332,7 +332,13 @@ def artifact_exists(reference: str, projection: DesignContextProjection) -> bool
         *(item.id for item in projection.estimates),
         *(item.id for item in projection.entities),
         *(item.id for item in projection.api_operations),
+        *(exchange.id for exchange in projection.clarifications),
     ]
+    if projection.data_flow is not None:
+        identifiers.extend(step.id for step in projection.data_flow.steps)
+    for turn in projection.deep_dive_turns:
+        identifiers.append(turn.turn_id)
+        identifiers.append(turn.probe_id)
     if token in identifiers:
         return True
     if any(entity.name == token for entity in projection.entities):
@@ -533,6 +539,9 @@ def _artifact_texts(projection: DesignContextProjection) -> Iterable[str]:
             if value is not None:
                 yield value
         yield from edge.annotations
+    if projection.data_flow is not None:
+        for step in projection.data_flow.steps:
+            yield step.description
 
 
 def _check_question_count(text: str) -> list[RuleViolation]:

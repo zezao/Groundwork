@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+import pytest
 from deep_dive_support import (
     PROBE_QUESTION,
     artifacts_payload,
@@ -11,11 +14,15 @@ from deep_dive_support import (
 from groundwork.contracts import (
     ArtifactRef,
     ArtifactType,
+    ClarificationExchange,
+    DeepDiveTurn,
     FollowUpResult,
     GraphDocument,
     NodeRole,
     ProbeGenerationResult,
     SnapshotArtifacts,
+    TurnOperation,
+    TurnRole,
 )
 from groundwork.deep_dives.context import build_session_projection, present_node_roles
 from groundwork.deep_dives.validation import (
@@ -30,6 +37,8 @@ from groundwork.deep_dives.validation import (
     RULE_UNSOURCED_QUANTITY,
     RULE_VERDICT_VOCABULARY,
     Quantity,
+    artifact_exists,
+    collect_allowed_quantities,
     validate_follow_up_result,
     validate_probe_result,
 )
@@ -55,6 +64,58 @@ def _projection():
     return build_session_projection(artifacts=artifacts, graph=graph)
 
 
+def _projection_with_data_flow():
+    payload = artifacts_payload()
+    payload["data_flow"] = {
+        "steps": [
+            {
+                "id": "DF1",
+                "description": "Create validates the URL and stores the link.",
+            },
+            {
+                "id": "DF2",
+                "description": (
+                    "Redirect reads the edge cache, then the Redis cache, then "
+                    "the link store within 20 ms."
+                ),
+            },
+            {
+                "id": "DF3",
+                "description": "The aggregator consumes click events.",
+            },
+        ]
+    }
+    artifacts = SnapshotArtifacts.model_validate(payload)
+    graph = GraphDocument.model_validate(graph_payload()["document"])
+    return build_session_projection(artifacts=artifacts, graph=graph)
+
+
+def _projection_with_transcript():
+    artifacts = SnapshotArtifacts.model_validate(artifacts_payload())
+    graph = GraphDocument.model_validate(graph_payload()["document"])
+    clarification = ClarificationExchange(
+        id="clar_1",
+        question="How many links per day are expected?",
+        answer="Not specified in the public prompt.",
+    )
+    turn = DeepDiveTurn(
+        turn_id="turn_1",
+        probe_id="probe_1",
+        session_id="session_1",
+        sequence=1,
+        role=TurnRole.CANDIDATE,
+        content="I would cache the hot redirect path.",
+        created_at=datetime.now(UTC),
+        operation=TurnOperation.CANDIDATE_RESPONSE,
+    )
+    return build_session_projection(
+        artifacts=artifacts,
+        graph=graph,
+        clarifications=[clarification],
+        turns=[turn],
+    )
+
+
 def _result(**overrides) -> ProbeGenerationResult:
     payload = {
         "concern_id": "hot_link_read_concentration",
@@ -74,8 +135,7 @@ def _result(**overrides) -> ProbeGenerationResult:
     return ProbeGenerationResult.model_validate(payload)
 
 
-def _validate(result: ProbeGenerationResult):
-    projection = _projection()
+def _validate_with(result: ProbeGenerationResult, projection):
     return validate_probe_result(
         result,
         projection=projection,
@@ -88,6 +148,10 @@ def _validate(result: ProbeGenerationResult):
         ),
         expected_considerations=("request coalescing on every cache miss",),
     )
+
+
+def _validate(result: ProbeGenerationResult):
+    return _validate_with(result, _projection())
 
 
 def test_a_valid_probe_passes() -> None:
@@ -129,6 +193,94 @@ def test_an_unknown_artifact_reference_is_rejected() -> None:
     assert [violation.rule_id for violation in violations] == [
         RULE_ARTIFACT_REFERENCE_EXISTS
     ]
+
+
+def test_a_data_flow_step_reference_is_valid() -> None:
+    projection = _projection_with_data_flow()
+    result = _result(
+        references=[
+            ArtifactRef(
+                artifact_type=ArtifactType.DATA_FLOW_STEP, artifact_id="DF2"
+            )
+        ]
+    )
+    assert _validate_with(result, projection) == []
+
+
+def test_an_unknown_data_flow_step_reference_is_rejected() -> None:
+    projection = _projection_with_data_flow()
+    result = _result(
+        references=[
+            ArtifactRef(
+                artifact_type=ArtifactType.DATA_FLOW_STEP, artifact_id="DF99"
+            )
+        ]
+    )
+    assert [
+        violation.rule_id for violation in _validate_with(result, projection)
+    ] == [RULE_ARTIFACT_REFERENCE_EXISTS]
+
+
+def test_a_follow_up_data_flow_step_reference_is_valid() -> None:
+    projection = _projection_with_data_flow()
+    result = FollowUpResult(
+        question_text="What happens when the cache in that path misses?",
+        close_probe=False,
+        references=[
+            ArtifactRef(
+                artifact_type=ArtifactType.DATA_FLOW_STEP, artifact_id="DF2"
+            )
+        ],
+    )
+    assert (
+        validate_follow_up_result(
+            result,
+            projection=projection,
+            present_roles=present_node_roles(projection),
+            allowed_quantities=(),
+            expected_considerations=(),
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("artifact_type", "artifact_id", "projection_factory"),
+    [
+        (ArtifactType.REQUIREMENT, "fr_redirect", _projection),
+        (ArtifactType.NFR, "nfr_latency", _projection),
+        (ArtifactType.ENTITY, "link", _projection),
+        (ArtifactType.API_OPERATION, "api_get_code", _projection),
+        (ArtifactType.GRAPH_NODE, "redirect_cache", _projection),
+        (ArtifactType.GRAPH_EDGE, "client_to_service", _projection),
+        (ArtifactType.DATA_FLOW_STEP, "DF2", _projection_with_data_flow),
+    ],
+)
+def test_each_projection_artifact_kind_resolves(
+    artifact_type: ArtifactType, artifact_id: str, projection_factory
+) -> None:
+    projection = projection_factory()
+    assert artifact_exists(artifact_id, projection)
+    result = _result(
+        references=[
+            ArtifactRef(artifact_type=artifact_type, artifact_id=artifact_id)
+        ]
+    )
+    assert _validate_with(result, projection) == []
+
+
+@pytest.mark.parametrize(
+    "artifact_id",
+    ["clar_1", "turn_1", "probe_1"],
+)
+def test_transcript_artifact_kinds_resolve(artifact_id: str) -> None:
+    assert artifact_exists(artifact_id, _projection_with_transcript())
+
+
+def test_data_flow_step_text_sources_quantities() -> None:
+    projection = _projection_with_data_flow()
+    allowed = collect_allowed_quantities(projection)
+    assert Quantity(0.02, "s") in allowed
 
 
 def test_verdict_vocabulary_is_rejected() -> None:

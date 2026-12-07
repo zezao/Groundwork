@@ -82,9 +82,11 @@ capability tier, prompt/schema/rule-set versions, call counts, per-rule tier-2
 rejection counts, per-operation pre-parse normalization counts, and tier-2
 false-positive and false-negative rates measured separately on a small labeled
 accept/reject set (spec §10.11, §16.1). Tier-1 structural failures are reported
-in a separate bucket and never inflate the tier-2 rejection rate; labeled
-rule-ID matches are reported separately as informational, while the FP/FN rates
-stay decision-level (accept/reject).
+in a separate bucket and never inflate the tier-2 rejection rate: only outputs
+that pass tier-1 count as tier-2 decisions, and when none do the tier-2 rate is
+reported as not measured (`null`). Labeled rule-ID matches are reported
+separately as informational, while the FP/FN rates stay decision-level
+(accept/reject).
 
 ```
 make conformance
