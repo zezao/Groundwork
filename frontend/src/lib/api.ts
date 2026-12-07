@@ -6,10 +6,12 @@
 
 import type {
   ArtifactRef,
+  CriterionStatus,
   GraphDocument,
   GraphLayout,
   ProbeStatus,
   SnapshotArtifacts,
+  StaticFinding,
   TurnOperation,
   TurnRole,
 } from "../contracts";
@@ -391,4 +393,162 @@ export function finishDeepDive(
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
   });
+}
+
+// -- submission review, immutable revisions, and scorecard (spec §4, §5.4, §9) --
+
+/**
+ * Who produced an evaluation and whether it can be trusted. A mocked evaluator
+ * is never `verified`; the explicit `label` is part of the frozen response so
+ * the UI cannot present a mock as a real model (§16, §10.11).
+ */
+export interface EvaluatorInfo {
+  kind: "mock" | "model";
+  label: string;
+  provider: string;
+  model: string;
+  capability_tier: string;
+  calibration_status: "verified" | "unverified";
+  verified: boolean;
+  is_mock: boolean;
+  notice: string;
+}
+
+export interface SubmissionArtifactSection {
+  key: string;
+  title: string;
+  status: "included" | "skipped" | "incomplete";
+  count: number;
+  detail: string;
+}
+
+export interface SubmissionDisclosure {
+  external_request: boolean;
+  provider_host: string | null;
+}
+
+export interface SubmissionReviewResponse {
+  session_id: string;
+  problem_id: string;
+  title: string;
+  current_revision: number;
+  current_semantic_content_hash: string;
+  artifact_sections: SubmissionArtifactSection[];
+  deep_dive_status: string;
+  deep_dive_detail: string;
+  missing_or_partial: string[];
+  can_submit: boolean;
+  confirmation_required: boolean;
+  evaluator: EvaluatorInfo;
+  disclosure: SubmissionDisclosure;
+}
+
+export interface ScorecardEvidence {
+  reference: ArtifactRef;
+  excerpt: string | null;
+  /** Display text resolved from the immutable revision, never the model's excerpt. */
+  display_text: string;
+}
+
+export interface ScorecardCriterion {
+  criterion_id: string;
+  dimension: string;
+  status: CriterionStatus;
+  rationale: string;
+  evidence: ScorecardEvidence[];
+  strengths: string[];
+  gaps: string[];
+  improvements: string[];
+}
+
+export interface DimensionSummary {
+  dimension: string;
+  criteria_count: number;
+  pass_count: number;
+  partial_count: number;
+  fail_count: number;
+}
+
+export interface ReferenceAlternative {
+  decision: string;
+  option_a: string;
+  option_b: string;
+  trade_off: string;
+}
+
+export interface ReferenceSolution {
+  requirements_restated: string;
+  key_generation: string;
+  storage: string;
+  write_path: string;
+  redirect_path: string;
+  analytics_path: string;
+  availability_and_failure_handling: string;
+  capacity: string;
+  alternatives: ReferenceAlternative[];
+  strong_deep_dive: string[];
+}
+
+/** The scorecard carries criteria, counts, findings, and identity — never an aggregate score. */
+export interface ScorecardResponse {
+  evaluation_id: string;
+  revision_id: string;
+  revision_number: number;
+  evaluation_status: string;
+  stale: boolean;
+  current_revision: number;
+  evaluated_semantic_content_hash: string;
+  current_semantic_content_hash: string;
+  evaluator: EvaluatorInfo;
+  check_kind_set_version: string;
+  criteria: ScorecardCriterion[];
+  dimensions: DimensionSummary[];
+  static_findings: StaticFinding[];
+  reference_solution_unlocked: boolean;
+  reference_solution: ReferenceSolution | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+function evaluationPath(sessionId: string, suffix = ""): string {
+  return `/api/sessions/${encodeURIComponent(sessionId)}${suffix}`;
+}
+
+export function fetchSubmissionReview(
+  sessionId: string,
+): Promise<SubmissionReviewResponse> {
+  return request<SubmissionReviewResponse>(
+    evaluationPath(sessionId, "/submission"),
+  );
+}
+
+export function createRevision(
+  sessionId: string,
+  confirmed: boolean,
+  expectedRevision: number | null,
+  idempotencyKey: string = newIdempotencyKey(),
+): Promise<ScorecardResponse> {
+  return request<ScorecardResponse>(evaluationPath(sessionId, "/revisions"), {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ confirmed, expected_revision: expectedRevision }),
+  });
+}
+
+export function fetchLatestScorecard(
+  sessionId: string,
+): Promise<ScorecardResponse> {
+  return request<ScorecardResponse>(evaluationPath(sessionId, "/scorecard"));
+}
+
+export function fetchRevisionScorecard(
+  sessionId: string,
+  revisionId: string,
+): Promise<ScorecardResponse> {
+  return request<ScorecardResponse>(
+    evaluationPath(
+      sessionId,
+      `/revisions/${encodeURIComponent(revisionId)}/scorecard`,
+    ),
+  );
 }

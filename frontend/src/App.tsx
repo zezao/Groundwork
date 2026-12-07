@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 import type { ArtifactRef, NodeRole } from "./contracts";
 
 import { CanvasPane } from "./components/CanvasPane";
+import { Button } from "./components/Button";
 import type { CanvasSelection } from "./components/canvas/adapter";
 import { DeepDivePanel } from "./components/deepdive/DeepDivePanel";
 import { GateStrip } from "./components/GateStrip";
 import { ShellHeader } from "./components/ShellHeader";
 import { SpecDrawer } from "./components/SpecDrawer";
 import { CommandPalette, ShortcutsDialog, type Command } from "./components/ShortcutDialogs";
+import { ScorecardView } from "./components/submission/ScorecardView";
+import { SubmissionReviewDialog } from "./components/submission/SubmissionReviewDialog";
+import { Text } from "./components/Text";
 import { ViewportNotice } from "./components/ViewportNotice";
 import {
   blankApiOperation,
@@ -41,6 +45,7 @@ import {
 } from "./lib/theme";
 import { useCanvasHighlight } from "./lib/useCanvasHighlight";
 import { useDeepDive } from "./lib/useDeepDive";
+import { useEvaluation } from "./lib/useEvaluation";
 import { useWorkbench } from "./lib/useWorkbench";
 
 export default function App() {
@@ -58,6 +63,7 @@ export default function App() {
   } = useCanvasHighlight();
   const workbench = useWorkbench();
   const deepDive = useDeepDive(workbench.session, deepDiveOpen);
+  const evaluation = useEvaluation(workbench.flushSave);
 
   useEffect(() => {
     applyTheme(theme);
@@ -131,6 +137,47 @@ export default function App() {
   const ready = workbench.status === "ready" && session !== null;
   const phase2Unlocked = ready && (session?.unlocked_phase ?? 1) >= 2;
   const deepDiveAvailable = ready && (session?.unlocked_phase ?? 1) >= 3;
+
+  function openSubmission(): void {
+    if (session === null) {
+      return;
+    }
+    void evaluation.openReview(session.id);
+  }
+
+  function confirmSubmission(): void {
+    if (session === null) {
+      return;
+    }
+    void evaluation.confirmSubmission(session.id);
+  }
+
+  function retryConfirm(): void {
+    if (session === null) {
+      return;
+    }
+    void evaluation.retryConfirm(session.id);
+  }
+
+  function viewScorecard(): void {
+    if (session === null) {
+      return;
+    }
+    void evaluation.showScorecard(session.id);
+  }
+
+  if (evaluation.view === "scorecard" && evaluation.scorecard !== null) {
+    return (
+      <ScorecardView
+        scorecard={evaluation.scorecard}
+        problemTitle={workbench.problem?.title ?? "Groundwork"}
+        currentSemanticHash={session?.semantic_content_hash ?? null}
+        onBack={evaluation.backToWorkbench}
+        onResubmit={openSubmission}
+        resubmitDisabled={!ready}
+      />
+    );
+  }
 
   function toggleDeepDive(): void {
     if (!deepDiveAvailable) {
@@ -325,6 +372,22 @@ export default function App() {
       run: workbench.retryLoad,
     });
   }
+  if (ready) {
+    commands.push(
+      {
+        id: "review-submission",
+        label: "Review submission",
+        hint: "Phase 4",
+        run: openSubmission,
+      },
+      {
+        id: "view-scorecard",
+        label: "View latest scorecard",
+        hint: "Phase 4",
+        run: viewScorecard,
+      },
+    );
+  }
   commands.push({
     id: "shortcuts",
     label: "Show keyboard shortcuts",
@@ -344,6 +407,11 @@ export default function App() {
         deepDiveOpen={deepDiveOpen}
         deepDiveAvailable={deepDiveAvailable}
         onToggleDeepDive={toggleDeepDive}
+        onOpenSubmission={openSubmission}
+        canSubmit={ready}
+        hasScorecard={evaluation.scorecard !== null}
+        scorecardLoading={evaluation.scorecardLoading}
+        onViewScorecard={viewScorecard}
       />
       <main className="flex min-h-0 flex-1">
         {deepDiveOpen && ready ? (
@@ -376,6 +444,29 @@ export default function App() {
         commands={commands}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {evaluation.view !== "review" && evaluation.reviewError !== null ? (
+        <div
+          role="alert"
+          className="fixed bottom-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-error bg-error-container px-3 py-2 text-on-error-container shadow-lg"
+        >
+          <Text variant="body-sm" className="text-on-error-container">
+            {evaluation.reviewError}
+          </Text>
+          <Button variant="secondary" size="sm" onClick={openSubmission}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+      {evaluation.view === "review" && evaluation.review !== null ? (
+        <SubmissionReviewDialog
+          review={evaluation.review}
+          submitting={evaluation.submitting}
+          error={evaluation.submitError}
+          onBack={evaluation.closeReview}
+          onConfirm={confirmSubmission}
+          onRetry={retryConfirm}
+        />
+      ) : null}
     </div>
   );
 }
