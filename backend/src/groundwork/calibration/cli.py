@@ -8,16 +8,39 @@ Commands:
   frozen snapshot schema. Held-out fixtures are never opened.
 * ``calibration check`` runs validate + convert offline under a network guard;
   this is the CI entry point.
+* ``calibration counters`` prints the durable per-rule rejection counts and the
+  per-operation pre-parse normalization counts. It is read-only and counts only
+  (spec §10.1, §10.10).
+* ``calibration conformance`` runs the small URL Shortener interviewer
+  conformance suite on the real provider and writes a versioned JSON and
+  Markdown report. It fails clearly when no provider key is configured and is
+  never called from CI (spec §10.11).
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from groundwork.cli._common import build_settings_service
+from groundwork.config import get_settings
+from groundwork.llm_gateway import LiteLLMTransport, get_registry
+from groundwork.secrets import SecretStoreError
+from groundwork.settings import SettingsError
+
 from .check import CheckResult, check_sets, convert_set, discover_sets, validate_set
+from .conformance import (
+    ConformanceInputError,
+    run_conformance,
+    write_report,
+)
+from .counters import CounterReadError, read_counters
 from .errors import ValidationIssue, has_errors, render_issues
 from .manifest import MANIFEST_FILENAME
 
@@ -92,6 +115,46 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="fail when a non-held-out manifest entry has no authored files",
     )
+
+    subcommands.add_parser(
+        "counters",
+        help=(
+            "Print durable per-rule rejection counts and per-operation "
+            "normalization counts (read-only; counts only)."
+        ),
+    )
+
+    conformance = subcommands.add_parser(
+        "conformance",
+        help=(
+            "Run the small URL Shortener interviewer conformance suite on the "
+            "real provider (manual; never run in CI)."
+        ),
+    )
+    conformance.add_argument(
+        "--out",
+        type=Path,
+        default=Path("calibration/reports"),
+        help="report directory (default: calibration/reports)",
+    )
+    conformance.add_argument(
+        "--scenarios",
+        type=Path,
+        default=None,
+        help="scenario JSON file (default: the checked-in URL Shortener set)",
+    )
+    conformance.add_argument(
+        "--labeled",
+        type=Path,
+        default=None,
+        help="labeled tier-2 JSON file (default: the checked-in URL Shortener set)",
+    )
+    conformance.add_argument(
+        "--fixture-root",
+        type=Path,
+        default=None,
+        help="calibration fixture root holding <fixture_id>/fixture.md",
+    )
     return parser
 
 
@@ -103,7 +166,65 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _convert(
             args.paths, out=args.out, only=set(args.fixture) if args.fixture else None
         )
+    if args.command == "counters":
+        return _counters()
+    if args.command == "conformance":
+        return _conformance(args)
     return _check(args.paths, out=args.out, require_complete=args.require_complete)
+
+
+def _counters() -> int:
+    try:
+        snapshot = asyncio.run(read_counters(get_settings()))
+    except CounterReadError as exc:
+        print(f"counters unavailable: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(snapshot.as_json(), indent=2, sort_keys=True))
+    return 0
+
+
+def _conformance(args: argparse.Namespace) -> int:
+    try:
+        return asyncio.run(_run_conformance(args))
+    except ConformanceInputError as exc:
+        print(f"conformance input error: {exc}", file=sys.stderr)
+        return 1
+
+
+async def _run_conformance(args: argparse.Namespace) -> int:
+    app_settings = get_settings()
+    engine, settings_service = build_settings_service(app_settings)
+    try:
+        try:
+            target = await settings_service.resolve_target()
+        except (SettingsError, SecretStoreError) as exc:
+            print(f"conformance unavailable: {exc}", file=sys.stderr)
+            return 2
+        except SQLAlchemyError:
+            print(
+                "conformance unavailable: the local database is not ready; "
+                "run make migrate",
+                file=sys.stderr,
+            )
+            return 2
+        report = await run_conformance(
+            target=target,
+            transport=LiteLLMTransport(),
+            registry=get_registry(),
+            scenarios_path=args.scenarios,
+            labeled_path=args.labeled,
+            fixture_root=args.fixture_root,
+            mode="live",
+            progress=lambda line: print(line, file=sys.stderr),
+        )
+    finally:
+        await engine.dispose()
+
+    json_path, markdown_path = write_report(report, args.out)
+    print(f"report_json={json_path}")
+    print(f"report_markdown={markdown_path}")
+    print(f"tier2_rejection_rate={report.tier2.rejection_rate:.3f}")
+    return 0
 
 
 def _validate(paths: list[Path], *, require_complete: bool) -> int:

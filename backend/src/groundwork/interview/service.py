@@ -20,7 +20,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +38,8 @@ from groundwork.models import (
     ClarificationRecord,
     IdempotencyRecord,
     InterviewSession,
-    ValidationRuleCount,
+    increment_counter,
+    normalization_counter_key,
     utcnow,
 )
 
@@ -203,6 +203,10 @@ class InterviewService:
         )
         db.add(record)
         await _record_rule_counts(db, decision.violations)
+        if result.metadata.normalization_applied:
+            await increment_counter(
+                db, normalization_counter_key(result.metadata.operation.value)
+            )
 
         response = _to_response(record, view.max_questions - count - 1)
         _add_idempotency(
@@ -271,18 +275,7 @@ async def _record_rule_counts(
 ) -> None:
     rule_ids = sorted({_violation_rule_id(item) for item in violations})
     for rule_id in rule_ids:
-        statement = (
-            sqlite_insert(ValidationRuleCount)
-            .values(rule_id=rule_id, count=1, updated_at=utcnow())
-            .on_conflict_do_update(
-                index_elements=[ValidationRuleCount.rule_id],
-                set_={
-                    "count": ValidationRuleCount.count + 1,
-                    "updated_at": utcnow(),
-                },
-            )
-        )
-        await db.execute(statement)
+        await increment_counter(db, rule_id)
 
 
 def _violation_rule_id(item: object) -> str:

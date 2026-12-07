@@ -46,3 +46,59 @@ The validator reports line-addressed errors for missing sections, missing or
 unknown columns, unknown bullets, bad enum values, and expectation evidence
 that does not resolve. Missing non-held-out fixtures are warnings while
 authoring; add `--require-complete` for the acceptance run.
+
+## Local counters (Milestone 1)
+
+Tier-1/tier-2 rejection counts by stable rule ID and pre-parse normalization
+counts per operation are persisted in the `validation_rule_counts` table, so
+they survive a restart. The retrieval surface is read-only and counts only; it
+never returns a rule message, prompt, candidate text, provider payload, or
+credential (spec §10.1, §10.10).
+
+```
+make counters
+# or, equivalently:
+uv run calibration counters
+```
+
+The JSON has the form:
+
+```json
+{
+  "format": "groundwork.counters.v1",
+  "rejections": {"tier2.verdict_vocabulary": 2},
+  "normalization": {"answer_clarification": 1},
+  "ignored_entries": 0
+}
+```
+
+## Interviewer conformance run (Milestone 1)
+
+The small URL Shortener interviewer conformance runner generates probes and
+follow-ups through the real gateway over the walkthrough-derived `us_strong`
+fixture, then applies the deterministic tier-2 lint. It writes a versioned JSON
+and Markdown report under `calibration/reports/` with the provider, model,
+capability tier, prompt/schema/rule-set versions, call counts, per-rule tier-2
+rejection counts, per-operation pre-parse normalization counts, and tier-2
+false-positive and false-negative rates measured separately on a small labeled
+accept/reject set (spec §10.11, §16.1).
+
+```
+make conformance
+# or, equivalently:
+uv run calibration conformance --out calibration/reports
+```
+
+The command reads the active provider/model and the provider key the same way
+`make smoke-deep-dive` does, and exits with a clear, non-secret message when no
+key is configured. **Real provider calls stay out of CI.** CI exercises the same
+runner against a canned transport (`backend/tests/calibration/test_conformance.py`)
+and validates the report schema and accounting offline.
+
+Inputs and outputs:
+
+- `conformance/url_shortener/scenarios.json` — scripted candidate answers seeded
+  from `docs/walkthrough/`; each generates one probe and one follow-up.
+- `conformance/url_shortener/labeled.json` — the small labeled tier-2
+  accept/reject set used for the false-positive and false-negative rates.
+- `reports/` — local report output (ignored by Git).

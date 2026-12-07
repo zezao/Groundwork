@@ -13,6 +13,8 @@
 **/heldout/
 # Generated snapshot JSON is a local conversion output, not source
 calibration/generated/
+# Local conformance reports (counts only, but run output is not source)
+calibration/reports/
 
 # Dependencies and build output
 node_modules/

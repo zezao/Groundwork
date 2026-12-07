@@ -21,9 +21,16 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
+
+#: Prefix for the durable pre-parse normalization counters kept in
+#: ``validation_rule_counts`` alongside the tier-1/tier-2 rejection counters
+#: (spec §10.1, §10.10). Counts only; no content is ever written.
+NORMALIZATION_COUNTER_PREFIX = "normalization."
 
 
 def utcnow() -> datetime:
@@ -179,6 +186,42 @@ class ValidationRuleCount(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+def normalization_counter_key(operation: str) -> str:
+    """The durable counter key for one gateway operation's normalization use."""
+
+    return f"{NORMALIZATION_COUNTER_PREFIX}{operation}"
+
+
+def is_normalization_counter(key: str) -> bool:
+    return key.startswith(NORMALIZATION_COUNTER_PREFIX)
+
+
+def normalization_operation(key: str) -> str:
+    return key[len(NORMALIZATION_COUNTER_PREFIX) :]
+
+
+async def increment_counter(db: AsyncSession, key: str) -> None:
+    """Increment one count-only counter by one, creating it if needed.
+
+    The key is a stable rule ID or a ``normalization.<operation>`` key. No
+    message, prompt, candidate text, provider payload, or credential is ever
+    stored (spec §10.10).
+    """
+
+    statement = (
+        sqlite_insert(ValidationRuleCount)
+        .values(rule_id=key, count=1, updated_at=utcnow())
+        .on_conflict_do_update(
+            index_elements=[ValidationRuleCount.rule_id],
+            set_={
+                "count": ValidationRuleCount.count + 1,
+                "updated_at": utcnow(),
+            },
+        )
+    )
+    await db.execute(statement)
 
 
 class DeepDiveProbeRecord(Base):

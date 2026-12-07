@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "problem_id": "url-shortener",
+  "fixture_id": "us_strong",
+  "description": "Small URL Shortener interviewer conformance run. Each scenario generates one primary probe and one follow-up through the real gateway, seeded from the walkthrough-derived us_strong fixture and a scripted candidate answer. Real provider calls stay out of CI (spec 10.11).",
+  "cases": [
+    {
+      "id": "hot_link_cache_pressure",
+      "candidate_answer": "The edge picks up most of the traffic because the 302 is cacheable with a short TTL, so repeated redirects for the hot code never reach us. On an edge miss the Link API does a cache-aside lookup, and single-flight lets exactly one request load from the link store while the others wait.",
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "analytics_off_path",
+      "candidate_answer": "The redirect handler only appends the click event to an in-memory producer buffer and returns; it never waits for a broker acknowledgment on the request path. The aggregator consumes in parallel partitions and does idempotent upserts into a separate analytics store.",
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "key_generation_surge",
+      "candidate_answer": "I generate a random seven-character base62 code and insert it under the unique constraint on code. A collision returns a duplicate-key error and I retry with a bounded number of attempts, keeping the store constraint as the real guarantee.",
+      "source": "docs/walkthrough/example.md"
+    }
+  ]
+}
