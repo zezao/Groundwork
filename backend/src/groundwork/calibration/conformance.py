@@ -9,9 +9,11 @@ false positives and false negatives separately.
 Real provider calls are never made in CI: the CLI uses
 :class:`groundwork.llm_gateway.LiteLLMTransport`, while tests inject a canned
 transport. The report contains provider/model/tier, prompt and rule-set
-versions, call counts, per-rule rejection counts, per-operation normalization
-counts, and the tier-2 rejection rate. It never contains prompts, candidate
-text, provider payloads, or credentials.
+versions, call counts, per-rule tier-2 rejection counts, per-operation
+normalization counts, and the tier-2 rejection rate. Tier-1 structural
+rejections are reported in a separate bucket so they never inflate the tier-2
+rate. The report never contains prompts, candidate text, provider payloads, or
+credentials.
 
 Command (real provider, manual):
 
@@ -93,6 +95,9 @@ from .convert import build_document_projection
 from .fixtures import FIXTURE_FILENAME, FixtureDocument, load_fixture_document
 
 CONFORMANCE_REPORT_SCHEMA = "groundwork.conformance.report.v1"
+
+_TIER1_PREFIX = "tier1."
+_TIER2_PREFIX = "tier2."
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _DEFAULT_DATA = _REPO_ROOT / "calibration" / "conformance" / "url_shortener"
@@ -176,7 +181,7 @@ class CallCounts(BaseModel):
     transport_attempts: int = 0
 
 
-class Tier2Accounting(BaseModel):
+class TierAccounting(BaseModel):
     generated: int
     rejected: int
     rejection_rate: float
@@ -189,6 +194,11 @@ class LabeledCaseResult(BaseModel):
     expected: CaseExpectation
     predicted: CaseExpectation
     rule_ids: list[str]
+    expected_rule_ids: list[str] = Field(default_factory=list)
+    #: Informational: when the case labels expected rule IDs and the validator
+    #: rejects for a different rule, this is False. FP/FN rates stay
+    #: decision-level (accept/reject); this exposes a rule-level mismatch.
+    rule_matched: bool | None = None
     source: str = ""
 
 
@@ -202,6 +212,7 @@ class LabeledAccounting(BaseModel):
     true_negative: int
     false_positive_rate: float
     false_negative_rate: float
+    rule_mismatches: int = 0
     cases: list[LabeledCaseResult] = Field(default_factory=list)
 
 
@@ -230,7 +241,8 @@ class ConformanceReport(BaseModel):
     capability_tier: str
     versions: VersionInfo
     call_counts: CallCounts
-    tier2: Tier2Accounting
+    tier2: TierAccounting
+    tier1: TierAccounting
     labeled: LabeledAccounting
     normalization: NormalizationAccounting
     scenarios: list[ScenarioResult] = Field(default_factory=list)
@@ -289,9 +301,11 @@ async def run_conformance(
         sleep=_no_sleep,
     )
 
-    per_rule: dict[str, int] = {}
+    tier1_per_rule: dict[str, int] = {}
+    tier2_per_rule: dict[str, int] = {}
     generated = 0
-    rejected = 0
+    tier1_rejected = 0
+    tier2_rejected = 0
     calls = CallCounts()
     transport_attempts = 0
     scenario_results: list[ScenarioResult] = []
@@ -325,9 +339,11 @@ async def run_conformance(
             generated += 1
             result.probe_rule_ids = _rule_ids(probe_violations)
             result.probe_rejected = bool(probe_violations)
-            _count_rules(per_rule, probe_violations)
-            if probe_violations:
-                rejected += 1
+            tier1_hit, tier2_hit = _record_tier_counts(
+                probe_violations, tier1_per_rule, tier2_per_rule
+            )
+            tier1_rejected += int(tier1_hit)
+            tier2_rejected += int(tier2_hit)
             if progress is not None:
                 progress(
                     f"scenario={scenario.id} probe="
@@ -368,9 +384,11 @@ async def run_conformance(
             generated += 1
             result.follow_up_rule_ids = _rule_ids(follow_up_violations)
             result.follow_up_rejected = bool(follow_up_violations)
-            _count_rules(per_rule, follow_up_violations)
-            if follow_up_violations:
-                rejected += 1
+            tier1_hit, tier2_hit = _record_tier_counts(
+                follow_up_violations, tier1_per_rule, tier2_per_rule
+            )
+            tier1_rejected += int(tier1_hit)
+            tier2_rejected += int(tier2_hit)
             if progress is not None:
                 progress(
                     f"scenario={scenario.id} follow_up="
@@ -400,11 +418,17 @@ async def run_conformance(
         capability_tier=tier.value,
         versions=_version_info(document),
         call_counts=calls,
-        tier2=Tier2Accounting(
+        tier2=TierAccounting(
             generated=generated,
-            rejected=rejected,
-            rejection_rate=(rejected / generated) if generated else 0.0,
-            per_rule=dict(sorted(per_rule.items())),
+            rejected=tier2_rejected,
+            rejection_rate=(tier2_rejected / generated) if generated else 0.0,
+            per_rule=dict(sorted(tier2_per_rule.items())),
+        ),
+        tier1=TierAccounting(
+            generated=generated,
+            rejected=tier1_rejected,
+            rejection_rate=(tier1_rejected / generated) if generated else 0.0,
+            per_rule=dict(sorted(tier1_per_rule.items())),
         ),
         labeled=labeled_accounting,
         normalization=NormalizationAccounting(
@@ -472,16 +496,37 @@ def render_markdown(report: ConformanceReport) -> str:
         "## Tier-2 rejection",
         "",
         f"- Generated candidate-facing outputs: {report.tier2.generated}",
-        f"- Rejected outputs: {report.tier2.rejected}",
+        f"- Tier-2 rejected outputs: {report.tier2.rejected}",
         f"- **Tier-2 rejection rate: {_percent(report.tier2.rejection_rate)}**",
         "",
-        "| Rule ID | Rejections |",
+        "| Tier-2 rule ID | Rejections |",
         "| --- | --- |",
     ]
     if report.tier2.per_rule:
         lines.extend(
             f"| {rule_id} | {count} |"
             for rule_id, count in report.tier2.per_rule.items()
+        )
+    else:
+        lines.append("| (none) | 0 |")
+
+    lines.extend(
+        [
+            "",
+            "## Tier-1 structural rejection (separate from tier-2)",
+            "",
+            f"- Generated candidate-facing outputs: {report.tier1.generated}",
+            f"- Tier-1 rejected outputs: {report.tier1.rejected}",
+            f"- Tier-1 rejection rate: {_percent(report.tier1.rejection_rate)}",
+            "",
+            "| Tier-1 rule ID | Rejections |",
+            "| --- | --- |",
+        ]
+    )
+    if report.tier1.per_rule:
+        lines.extend(
+            f"| {rule_id} | {count} |"
+            for rule_id, count in report.tier1.per_rule.items()
         )
     else:
         lines.append("| (none) | 0 |")
@@ -502,6 +547,8 @@ def render_markdown(report: ConformanceReport) -> str:
             f"{_percent(report.labeled.false_positive_rate)}",
             f"- False-negative rate: "
             f"{_percent(report.labeled.false_negative_rate)}",
+            f"- Rule-label mismatches (informational): "
+            f"{report.labeled.rule_mismatches}",
             "",
             "| Labeled case | Kind | Expected | Predicted | Rules |",
             "| --- | --- | --- | --- | --- |",
@@ -561,9 +608,16 @@ def _evaluate_labeled(
     results: list[LabeledCaseResult] = []
     true_positive = false_positive = false_negative = true_negative = 0
     expected_accept = expected_reject = 0
+    rule_mismatches = 0
     for case in labeled.cases:
         violations = _validate_labeled(case, projection, allowed, expected)
         predicted: CaseExpectation = "reject" if violations else "accept"
+        rule_ids = _rule_ids(violations)
+        rule_matched: bool | None = None
+        if case.expected_rule_ids and predicted == "reject":
+            rule_matched = bool(set(rule_ids) & set(case.expected_rule_ids))
+            if not rule_matched:
+                rule_mismatches += 1
         if case.expected == "accept":
             expected_accept += 1
             if predicted == "reject":
@@ -582,7 +636,9 @@ def _evaluate_labeled(
                 kind=case.kind,
                 expected=case.expected,
                 predicted=predicted,
-                rule_ids=_rule_ids(violations),
+                rule_ids=rule_ids,
+                expected_rule_ids=case.expected_rule_ids,
+                rule_matched=rule_matched,
                 source=case.source,
             )
         )
@@ -598,6 +654,7 @@ def _evaluate_labeled(
         true_negative=true_negative,
         false_positive_rate=(false_positive / fp_denominator) if fp_denominator else 0.0,
         false_negative_rate=(false_negative / fn_denominator) if fn_denominator else 0.0,
+        rule_mismatches=rule_mismatches,
         cases=results,
     )
 
@@ -650,8 +707,11 @@ def _notes(mode: RunMode, generated: int) -> list[str]:
     notes = [
         "Counts only: the report never contains prompts, candidate text, "
         "provider payloads, or credentials.",
-        "False-positive and false-negative rates are measured on the small "
-        "checked-in labeled set, not a statistical sample.",
+        "Tier-2 accounting counts only tier-2 lint rules; tier-1 structural "
+        "failures are reported separately and never inflate the tier-2 rate.",
+        "False-positive and false-negative rates are decision-level (accept or "
+        "reject) on the small checked-in labeled set, not a statistical sample; "
+        "rule-label mismatches are reported separately as informational.",
     ]
     if mode == "live":
         notes.append(
@@ -732,6 +792,24 @@ def _candidate_turn(content: str) -> DeepDiveTurn:
         created_at=datetime.now(UTC),
         operation=TurnOperation.CANDIDATE_RESPONSE,
     )
+
+
+def _record_tier_counts(
+    violations: Iterable[RuleViolation],
+    tier1_totals: dict[str, int],
+    tier2_totals: dict[str, int],
+) -> tuple[bool, bool]:
+    """Count tier-1 and tier-2 rules separately; return whether each fired.
+
+    Tier-1 structural failures must never inflate the tier-2 rejection rate that
+    Milestone 1 exit and Checkpoint B record (spec §10.10, §10.11).
+    """
+
+    tier1 = [item for item in violations if item.rule_id.startswith(_TIER1_PREFIX)]
+    tier2 = [item for item in violations if item.rule_id.startswith(_TIER2_PREFIX)]
+    _count_rules(tier1_totals, tier1)
+    _count_rules(tier2_totals, tier2)
+    return bool(tier1), bool(tier2)
 
 
 def _count_rules(totals: dict[str, int], violations: Iterable[RuleViolation]) -> None:

@@ -81,7 +81,10 @@ and Markdown report under `calibration/reports/` with the provider, model,
 capability tier, prompt/schema/rule-set versions, call counts, per-rule tier-2
 rejection counts, per-operation pre-parse normalization counts, and tier-2
 false-positive and false-negative rates measured separately on a small labeled
-accept/reject set (spec §10.11, §16.1).
+accept/reject set (spec §10.11, §16.1). Tier-1 structural failures are reported
+in a separate bucket and never inflate the tier-2 rejection rate; labeled
+rule-ID matches are reported separately as informational, while the FP/FN rates
+stay decision-level (accept/reject).
 
 ```
 make conformance

@@ -175,6 +175,11 @@ async def test_conformance_report_accounts_for_rules_normalization_and_labels() 
         "tier2.verdict_vocabulary": 1,
     }
 
+    assert report.tier1.generated == 6
+    assert report.tier1.rejected == 0
+    assert report.tier1.rejection_rate == 0.0
+    assert report.tier1.per_rule == {}
+
     assert report.normalization.per_operation["generate_deep_dive_probe"] == 2
     assert report.normalization.per_operation["continue_deep_dive"] == 0
     assert report.normalization.per_operation["answer_clarification"] == 0
@@ -187,8 +192,56 @@ async def test_conformance_report_accounts_for_rules_normalization_and_labels() 
     assert report.labeled.true_negative == 2
     assert report.labeled.false_positive_rate == 0.0
     assert report.labeled.false_negative_rate == 0.0
+    assert report.labeled.rule_mismatches == 0
 
     assert len(transport.requests) == 6
+
+
+async def test_a_tier1_only_failure_does_not_move_the_tier2_rate(
+    tmp_path: Path,
+) -> None:
+    probe_tier1_only = {
+        **_PROBE_ACCEPT,
+        "references": [
+            {"artifact_type": "graph_node", "artifact_id": "not_a_real_node"}
+        ],
+    }
+    scenarios = {
+        "schema_version": 1,
+        "problem_id": "url-shortener",
+        "fixture_id": "us_strong",
+        "cases": [
+            {
+                "id": "tier1_only",
+                "candidate_answer": "A scripted answer.",
+                "source": "docs/walkthrough/example.md",
+            }
+        ],
+    }
+    scenarios_path = tmp_path / "scenarios.json"
+    scenarios_path.write_text(json.dumps(scenarios), encoding="utf-8")
+
+    report = await run_conformance(
+        target=_target(),
+        transport=FakeTransport([_json(probe_tier1_only), _json(_FOLLOW_UP_ACCEPT)]),
+        registry=_registry(),
+        scenarios_path=scenarios_path,
+        mode="mocked",
+    )
+
+    # The probe's only failure is structural (tier 1); tier-2 stays at zero.
+    assert report.tier2.generated == 2
+    assert report.tier2.rejected == 0
+    assert report.tier2.rejection_rate == 0.0
+    assert report.tier2.per_rule == {}
+
+    assert report.tier1.generated == 2
+    assert report.tier1.rejected == 1
+    assert report.tier1.rejection_rate == 0.5
+    assert report.tier1.per_rule == {"tier1.artifact_reference_exists": 1}
+    assert report.scenarios[0].probe_rule_ids == [
+        "tier1.artifact_reference_exists"
+    ]
 
 
 async def test_conformance_writes_a_versioned_json_and_markdown_report(
@@ -213,7 +266,9 @@ async def test_conformance_writes_a_versioned_json_and_markdown_report(
     markdown = markdown_path.read_text(encoding="utf-8")
     assert "Interviewer conformance report" in markdown
     assert "Tier-2 rejection rate" in markdown
+    assert "Tier-1 structural rejection" in markdown
     assert "False-positive rate" in markdown
+    assert "Rule-label mismatches" in markdown
     assert "Pre-parse normalization" in markdown
 
     combined = json_path.read_text(encoding="utf-8") + markdown
