@@ -40,6 +40,7 @@ from groundwork.models import (
     DeepDiveTurnRecord,
     InterviewSession,
     ValidationRuleCount,
+    normalization_counter_key,
 )
 
 
@@ -170,6 +171,33 @@ async def test_follow_up_reacts_to_the_candidate_and_is_saved_first(
     assert len(transport.requests) == 2
     turns = await _turns(db_factory, session_id)
     assert sum(1 for turn in turns if turn.role == "candidate") == 1
+
+
+async def test_pre_parse_normalization_is_counted_for_probe_and_follow_up(
+    client_and_transport: tuple[AsyncClient, FakeTransport],
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    client, transport = client_and_transport
+    session_id = await create_session(client)
+    await seed_design(client, session_id)
+    transport.responses.append(f"```json\n{probe_payload()}\n```")
+    started = (await start_probe(client, session_id)).json()
+    probe_id = started["active_probe_id"]
+    transport.responses.append(f"```json\n{follow_up_payload()}\n```")
+
+    response = await submit_turn(client, session_id, probe_id, key="turn-norm")
+
+    assert response.status_code == 201, response.text
+    assert (
+        await _rule_count(
+            db_factory, normalization_counter_key("generate_deep_dive_probe")
+        )
+        == 1
+    )
+    assert (
+        await _rule_count(db_factory, normalization_counter_key("continue_deep_dive"))
+        == 1
+    )
 
 
 async def test_provider_failure_keeps_the_candidate_turn_and_retry_resumes(

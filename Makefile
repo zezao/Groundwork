@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check clean
+.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check counters conformance clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -48,11 +48,17 @@ smoke-clarification: migrate ## Manual real-provider Phase 1 clarification smoke
 smoke-deep-dive: migrate ## Manual real-provider Deep Dive probe and follow-up smoke.
 	uv run python -m groundwork.cli.smoke_deep_dive
 
-calibration: ## Run the calibration fixture CLI (ARGS="validate|convert|check ...").
+calibration: ## Run the calibration fixture CLI (ARGS="validate|convert|check|counters|conformance ...").
 	uv run calibration $(ARGS)
 
 calibration-check: ## Validate and convert fixtures offline (no provider calls).
 	uv run calibration check
+
+counters: migrate ## Print durable per-rule rejection and per-operation normalization counts.
+	uv run calibration counters
+
+conformance: migrate ## Run the small URL Shortener interviewer conformance suite (real provider; manual).
+	uv run calibration conformance $(ARGS)
 
 clean: ## Remove local build and cache output (keeps data and secrets).
 	rm -rf frontend/dist .pytest_cache .mypy_cache .ruff_cache

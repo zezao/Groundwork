@@ -41,7 +41,12 @@ from groundwork.llm_gateway import (
     TransportError,
 )
 from groundwork.main import create_app
-from groundwork.models import ClarificationRecord, InterviewSession, ValidationRuleCount
+from groundwork.models import (
+    ClarificationRecord,
+    InterviewSession,
+    ValidationRuleCount,
+    normalization_counter_key,
+)
 
 
 def _gateway(transport: FakeTransport) -> LLMGateway:
@@ -252,6 +257,28 @@ async def test_technology_name_falls_back_and_counts_the_rule(
     assert response.status_code == 201
     assert response.json()["answer"] == NOT_SPECIFIED_TEXT
     assert await _rule_count(db_factory, RULE_TECHNOLOGY_NAME) == 1
+
+
+async def test_pre_parse_normalization_is_counted_durably(
+    client_and_transport: tuple[AsyncClient, FakeTransport],
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    client, transport = client_and_transport
+    session_id = await _create_session(client)
+    body = payload(
+        "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ["F_CODE_FORMAT"],
+    )
+    transport.responses.append(f"```json\n{body}\n```")
+
+    response = await _ask(client, session_id)
+
+    assert response.status_code == 201
+    assert response.json()["grounded"] is True
+    assert (
+        await _rule_count(db_factory, normalization_counter_key("answer_clarification"))
+        == 1
+    )
 
 
 async def test_retry_with_the_same_key_does_not_call_the_provider_again(

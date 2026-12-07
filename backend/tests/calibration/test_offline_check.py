@@ -72,13 +72,35 @@ def test_check_does_not_read_a_held_out_directory(
 
 
 def test_calibration_kit_cannot_import_a_provider_stack():
+    """The offline authoring kit stays provider-free (spec §10.11, §15).
+
+    The interviewer conformance runner and its CLI command are the deliberate
+    exception: spec §10.11 says the calibration module runs that suite through
+    the real gateway. Those two modules may use the application gateway, but
+    they still must never import LiteLLM or a provider SDK directly.
+    """
+
     calibration_dir = (
         REAL_SET.parents[2] / "backend" / "src" / "groundwork" / "calibration"
     )
+    provider_facing = {"conformance.py", "cli.py"}
     for path in calibration_dir.glob("*.py"):
         text = path.read_text(encoding="utf-8")
+        if path.name in provider_facing:
+            assert not _imports_provider_sdk(text), (
+                f"{path.name} imports a provider SDK directly"
+            )
+            continue
         assert "llm_gateway" not in text, f"{path.name} imports the LLM gateway"
         assert "litellm" not in text.lower(), f"{path.name} mentions LiteLLM"
+
+
+def _imports_provider_sdk(text: str) -> bool:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("import litellm", "from litellm")):
+            return True
+    return False
 
 
 def test_no_network_guard_blocks_connections():

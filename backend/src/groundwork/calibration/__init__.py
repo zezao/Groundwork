@@ -22,6 +22,12 @@ from .check import (
     validate_set,
 )
 from .convert import build_document_projection, build_snapshot, serialize_snapshot
+from .counters import (
+    COUNTERS_FORMAT,
+    CounterReadError,
+    CountersSnapshot,
+    read_counters,
+)
 from .errors import (
     CalibrationInputError,
     ValidationIssue,
@@ -52,12 +58,16 @@ from .manifest import (
 )
 
 __all__ = [
+    "CONFORMANCE_REPORT_SCHEMA",
+    "COUNTERS_FORMAT",
     "EXPECTATIONS_FILENAME",
     "FIXTURE_FILENAME",
     "MANIFEST_FILENAME",
     "CalibrationInputError",
     "CalibrationManifest",
     "CheckResult",
+    "CounterReadError",
+    "CountersSnapshot",
     "CriterionExpectation",
     "FixtureClass",
     "FixtureDocument",
@@ -80,6 +90,7 @@ __all__ = [
     "load_manifest",
     "no_network",
     "parse_fixture_class",
+    "read_counters",
     "render_issues",
     "serialize_snapshot",
     "validate_expectations",

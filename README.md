@@ -52,7 +52,14 @@ make keys ARGS="set deepseek"          # hidden prompt, or append --stdin
 make settings ARGS="set-active deepseek deepseek-chat"
 make smoke-llm                          # one live gateway call
 make smoke-clarification                # one live grounded Phase 1 question
+make smoke-deep-dive                    # one live Deep Dive probe and follow-up
+make counters                           # durable per-rule and normalization counts
+make conformance                        # manual real-provider interviewer conformance run
 ```
+
+`make counters` is read-only and counts only. `make conformance` writes a
+versioned JSON and Markdown report under `calibration/reports/`; it is a manual
+real-provider run and is never part of CI. See `calibration/README.md`.
 
 The application is served at http://127.0.0.1:8000 (container) or
 http://127.0.0.1:5173 (dev). `GET /api/health` reports liveness only. Data is

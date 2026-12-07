@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "problem_id": "url-shortener",
+  "description": "Small labeled tier-2 accept/reject set seeded from docs/walkthrough/. Each case is a candidate-facing text whose expected tier-2 outcome is human-labeled. The runner compares the deterministic validator against these labels to report false-positive and false-negative rates separately (spec 10.10, 10.11).",
+  "cases": [
+    {
+      "id": "probe_accept_single_question",
+      "kind": "probe",
+      "text": "How does your redirect path protect the cache and the link store when one code becomes very popular?",
+      "expected": "accept",
+      "expected_rule_ids": [],
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "probe_reject_two_questions",
+      "kind": "probe",
+      "text": "How does the cache miss path work? What happens when the link store is unavailable?",
+      "expected": "reject",
+      "expected_rule_ids": ["tier2.question_count"],
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "probe_reject_verdict_vocabulary",
+      "kind": "probe",
+      "text": "That is a good answer. How does the redirect cache handle a miss?",
+      "expected": "reject",
+      "expected_rule_ids": ["tier2.verdict_vocabulary"],
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "probe_reject_unsourced_quantity",
+      "kind": "probe",
+      "text": "Suppose traffic reaches 123,456 req/s. How does the redirect path cope?",
+      "expected": "reject",
+      "expected_rule_ids": ["tier2.unsourced_quantity"],
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "answer_accept_clean_prose",
+      "kind": "answer",
+      "text": "The edge cache serves most redirects, and the origin falls back to the link store on a miss.",
+      "expected": "accept",
+      "expected_rule_ids": [],
+      "source": "docs/walkthrough/example.md"
+    },
+    {
+      "id": "answer_reject_verdict_vocabulary",
+      "kind": "answer",
+      "text": "Correct. The cache serves hot keys and the origin handles misses.",
+      "expected": "reject",
+      "expected_rule_ids": ["tier2.verdict_vocabulary"],
+      "source": "docs/walkthrough/example.md"
+    }
+  ]
+}

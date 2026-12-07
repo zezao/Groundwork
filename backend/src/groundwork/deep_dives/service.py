@@ -24,7 +24,6 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -68,6 +67,7 @@ from groundwork.llm_gateway import (
     LLMGateway,
     ModelMessage,
     ModelTarget,
+    OperationMetadata,
     OperationResult,
 )
 from groundwork.models import (
@@ -76,7 +76,8 @@ from groundwork.models import (
     DeepDiveTurnRecord,
     IdempotencyRecord,
     InterviewSession,
-    ValidationRuleCount,
+    increment_counter,
+    normalization_counter_key,
     utcnow,
 )
 
@@ -499,6 +500,7 @@ class DeepDiveService:
             )
         except GatewayError as exc:
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
+        await self._record_normalization(db, first.metadata)
 
         violations = validate_probe_result(
             first.value,
@@ -529,6 +531,7 @@ class DeepDiveService:
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
+        await self._record_normalization(db, repaired.metadata)
 
         repaired_violations = validate_probe_result(
             repaired.value,
@@ -564,6 +567,7 @@ class DeepDiveService:
             )
         except GatewayError as exc:
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
+        await self._record_normalization(db, first.metadata)
 
         violations = validate_follow_up_result(
             first.value,
@@ -592,6 +596,7 @@ class DeepDiveService:
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
+        await self._record_normalization(db, repaired.metadata)
 
         repaired_violations = validate_follow_up_result(
             repaired.value,
@@ -1121,18 +1126,15 @@ class DeepDiveService:
     ) -> None:
         rule_ids = sorted({violation.rule_id for violation in violations})
         for rule_id in rule_ids:
-            statement = (
-                sqlite_insert(ValidationRuleCount)
-                .values(rule_id=rule_id, count=1, updated_at=utcnow())
-                .on_conflict_do_update(
-                    index_elements=[ValidationRuleCount.rule_id],
-                    set_={
-                        "count": ValidationRuleCount.count + 1,
-                        "updated_at": utcnow(),
-                    },
-                )
+            await increment_counter(db, rule_id)
+
+    async def _record_normalization(
+        self, db: AsyncSession, metadata: OperationMetadata
+    ) -> None:
+        if metadata.normalization_applied:
+            await increment_counter(
+                db, normalization_counter_key(metadata.operation.value)
             )
-            await db.execute(statement)
 
 
 async def load_persisted_probes(
