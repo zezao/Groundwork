@@ -13,6 +13,11 @@ export interface ShellHeaderProps {
   deepDiveOpen: boolean;
   deepDiveAvailable: boolean;
   onToggleDeepDive: () => void;
+  onOpenSubmission: () => void;
+  canSubmit: boolean;
+  hasScorecard: boolean;
+  scorecardLoading: boolean;
+  onViewScorecard: () => void;
 }
 
 const PHASE_NAMES: Record<number, string> = {
@@ -36,6 +41,11 @@ export function ShellHeader({
   deepDiveOpen,
   deepDiveAvailable,
   onToggleDeepDive,
+  onOpenSubmission,
+  canSubmit,
+  hasScorecard,
+  scorecardLoading,
+  onViewScorecard,
 }: ShellHeaderProps) {
   const problemTitle = workbench.problem?.title ?? "No problem";
   const phase = workbench.session?.current_phase ?? 1;
@@ -152,7 +162,28 @@ export function ShellHeader({
           </svg>
           <span className="font-mono text-mono-md text-on-surface">90:00</span>
         </div>
-        <Button disabled title="Available once a session is active">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!hasScorecard || scorecardLoading}
+          onClick={onViewScorecard}
+          title={
+            hasScorecard
+              ? "View the latest scorecard"
+              : "Submit a revision to create a scorecard"
+          }
+        >
+          {scorecardLoading ? "Loading…" : "Scorecard"}
+        </Button>
+        <Button
+          disabled={!canSubmit}
+          onClick={onOpenSubmission}
+          title={
+            canSubmit
+              ? "Review the submission and confirm evaluation"
+              : "Available once a session is active"
+          }
+        >
           Review &amp; finish
         </Button>
       </div>

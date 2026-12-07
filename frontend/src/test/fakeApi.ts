@@ -6,15 +6,22 @@ import type {
   ClarificationHistory,
   DeepDiveState,
   DeepDiveTurnView,
+  EvaluatorInfo,
   GateResult,
   GateSummary,
   ProbeView,
+  ScorecardCriterion,
+  ScorecardResponse,
   SessionResponse,
+  SubmissionArtifactSection,
+  SubmissionReviewResponse,
 } from "../lib/api";
 import type {
+  ArtifactRef,
   GraphDocument,
   GraphLayout,
   SnapshotArtifacts,
+  StaticFinding,
 } from "../contracts";
 import { emptyArtifacts } from "../lib/artifacts";
 
@@ -22,6 +29,16 @@ let counter = 0;
 
 function now(): string {
   return "2026-12-06T12:00:00.000Z";
+}
+
+function fakeHash(input: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  const chunk = (hash >>> 0).toString(16).padStart(8, "0");
+  return chunk.repeat(8);
 }
 
 function numericTarget(artifacts: SnapshotArtifacts): boolean {
@@ -121,6 +138,289 @@ export function makeSession(overrides: Partial<SessionResponse> = {}): SessionRe
   };
 }
 
+export function makeMockEvaluator(): EvaluatorInfo {
+  return {
+    kind: "mock",
+    label: "Mocked evaluator (not a real model)",
+    provider: "mock",
+    model: "mock-evaluator",
+    capability_tier: "mock",
+    calibration_status: "unverified",
+    verified: false,
+    is_mock: true,
+    notice:
+      "This scorecard was produced by a deterministic mock evaluator, not a language model. It is not verified and does not reflect real model judgment.",
+  };
+}
+
+function submissionSection(
+  key: string,
+  title: string,
+  count: number,
+  detail: string,
+): SubmissionArtifactSection {
+  return {
+    key,
+    title,
+    status: count > 0 ? "included" : "skipped",
+    count,
+    detail,
+  };
+}
+
+export function makeSubmissionReview(
+  session: SessionResponse,
+  overrides: Partial<SubmissionReviewResponse> = {},
+): SubmissionReviewResponse {
+  const artifacts = session.artifacts;
+  const sections = [
+    submissionSection(
+      "requirements",
+      "Requirements",
+      artifacts.functional_requirements.length,
+      `${artifacts.functional_requirements.length} items`,
+    ),
+    submissionSection(
+      "nfrs",
+      "NFRs",
+      artifacts.non_functional_requirements.length,
+      `${artifacts.non_functional_requirements.length} targets`,
+    ),
+    submissionSection(
+      "assumptions",
+      "Assumptions",
+      artifacts.assumptions.length,
+      `${artifacts.assumptions.length} notes`,
+    ),
+    submissionSection(
+      "estimates",
+      "Estimates",
+      artifacts.estimates.length,
+      `${artifacts.estimates.length} entries`,
+    ),
+    submissionSection(
+      "entities",
+      "Entities",
+      artifacts.entities.length,
+      `${artifacts.entities.length} tables`,
+    ),
+    submissionSection(
+      "api",
+      "API",
+      artifacts.api_operations.length,
+      `${artifacts.api_operations.length} endpoints`,
+    ),
+    submissionSection(
+      "architecture",
+      "Architecture",
+      session.graph_document.nodes.length,
+      `${session.graph_document.nodes.length} nodes · ${session.graph_document.edges.length} edges`,
+    ),
+  ];
+  const missing = sections
+    .filter((section) => section.status === "skipped")
+    .map((section) => `${section.title} were skipped.`);
+  return {
+    session_id: session.id,
+    problem_id: session.problem_id,
+    title: "URL Shortener",
+    current_revision: session.revision,
+    current_semantic_content_hash: session.semantic_content_hash,
+    artifact_sections: sections,
+    deep_dive_status: "partial",
+    deep_dive_detail: "2 of 3 probes explored",
+    missing_or_partial: missing,
+    can_submit: true,
+    confirmation_required: true,
+    evaluator: makeMockEvaluator(),
+    disclosure: { external_request: false, provider_host: null },
+    ...overrides,
+  };
+}
+
+export function makeScorecard(
+  session: SessionResponse,
+  overrides: Partial<ScorecardResponse> = {},
+): ScorecardResponse {
+  const artifacts = session.artifacts;
+  const requirement = artifacts.functional_requirements[0];
+  const entity = artifacts.entities[0];
+  const node = session.graph_document.nodes[0];
+
+  const evidence = (
+    reference: ArtifactRef,
+    display_text: string,
+  ): ScorecardCriterion["evidence"][number] => ({
+    reference,
+    excerpt: null,
+    display_text,
+  });
+
+  const criteria: ScorecardCriterion[] = [
+    {
+      criterion_id: "scope.requirement_focus",
+      dimension: "Scoping & NFRs",
+      status: "pass",
+      rationale:
+        "Mocked evaluator (not a real model): the submitted revision records functional requirements.",
+      evidence: requirement
+        ? [
+            evidence(
+              {
+                artifact_type: "requirement",
+                artifact_id: requirement.id,
+                field: "text",
+              },
+              requirement.text,
+            ),
+          ]
+        : [],
+      strengths: requirement ? ["Requirements are recorded."] : [],
+      gaps: requirement ? [] : ["No functional requirements are recorded."],
+      improvements: requirement
+        ? []
+        : ["Add the functional requirements for this problem."],
+    },
+    {
+      criterion_id: "data.entities",
+      dimension: "Data Model & APIs",
+      status: entity ? "pass" : "fail",
+      rationale: entity
+        ? "Mocked evaluator (not a real model): a core entity is recorded."
+        : "Mocked evaluator (not a real model): no core entities are recorded.",
+      evidence: entity
+        ? [
+            evidence(
+              { artifact_type: "entity", artifact_id: entity.id, field: "name" },
+              entity.name,
+            ),
+          ]
+        : [],
+      strengths: entity ? ["A core entity is recorded."] : [],
+      gaps: entity ? [] : ["No core entities are recorded."],
+      improvements: entity
+        ? []
+        : ["Add the core entities and their relationships."],
+    },
+    {
+      criterion_id: "arch.requirement_support",
+      dimension: "Architecture, Deep Dives & Trade-offs",
+      status: node ? "partial" : "fail",
+      rationale: node
+        ? "Mocked evaluator (not a real model): the architecture graph records at least one component."
+        : "Mocked evaluator (not a real model): the architecture graph has no nodes.",
+      evidence: node
+        ? [
+            evidence(
+              {
+                artifact_type: "graph_node",
+                artifact_id: node.id,
+                field: "label",
+              },
+              node.label,
+            ),
+          ]
+        : [],
+      strengths: node ? ["A component is recorded."] : [],
+      gaps: node
+        ? ["Connectivity is not assessed by the mock evaluator."]
+        : ["The architecture graph has no nodes."],
+      improvements: node
+        ? ["Connect components with directed edges."]
+        : ["Add components to the architecture canvas."],
+    },
+  ];
+
+  const findings: StaticFinding[] = requirement
+    ? [
+        {
+          finding_id: `requirements.unlinked_api:${requirement.id}`,
+          kind: "requirements.unlinked_api",
+          artifact_refs: [
+            {
+              artifact_type: "requirement",
+              artifact_id: requirement.id,
+              field: null,
+            },
+          ],
+          fact_text: `${requirement.id} is not listed as supported by any API operation.`,
+        },
+      ]
+    : [];
+
+  return {
+    evaluation_id: "eval-1",
+    revision_id: "rev-1",
+    revision_number: 1,
+    evaluation_status: "completed",
+    stale: false,
+    current_revision: session.revision,
+    evaluated_semantic_content_hash: session.semantic_content_hash,
+    current_semantic_content_hash: session.semantic_content_hash,
+    evaluator: makeMockEvaluator(),
+    check_kind_set_version: "1",
+    criteria,
+    dimensions: [
+      {
+        dimension: "Scoping & NFRs",
+        criteria_count: 1,
+        pass_count: 1,
+        partial_count: 0,
+        fail_count: 0,
+      },
+      {
+        dimension: "Data Model & APIs",
+        criteria_count: 1,
+        pass_count: entity ? 1 : 0,
+        partial_count: 0,
+        fail_count: entity ? 0 : 1,
+      },
+      {
+        dimension: "Architecture, Deep Dives & Trade-offs",
+        criteria_count: 1,
+        pass_count: 0,
+        partial_count: node ? 1 : 0,
+        fail_count: node ? 0 : 1,
+      },
+    ],
+    static_findings: findings,
+    reference_solution_unlocked: true,
+    reference_solution: {
+      requirements_restated:
+        "The service turns long URLs into short links and redirects visitors.",
+      key_generation:
+        "Generate a short base62 key, check for collisions, and store the mapping.",
+      storage:
+        "A durable key-value store maps short codes to long URLs with a small cache in front.",
+      write_path:
+        "Validate the URL, allocate a short key, and persist the mapping.",
+      redirect_path:
+        "Look up the short key and return a redirect response for the long URL.",
+      analytics_path:
+        "Append click events to an asynchronous queue for later aggregation.",
+      availability_and_failure_handling:
+        "Cache misses fall back to the durable store; replicas tolerate a single node loss.",
+      capacity:
+        "Assume 100M links and 10K redirects per second at peak; size the cache accordingly.",
+      alternatives: [
+        {
+          decision: "Key allocation",
+          option_a: "Random base62",
+          option_b: "Counter-based",
+          trade_off:
+            "Random keys avoid coordination; counters are compact but need a central allocator.",
+        },
+      ],
+      strong_deep_dive: [
+        "Discussed hot-key fan-out and cache replication.",
+      ],
+    },
+    created_at: now(),
+    completed_at: now(),
+    ...overrides,
+  };
+}
+
 function jsonResponse(status: number, body: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
@@ -195,8 +495,13 @@ export interface FakeApi {
   failNextClarificationWith: number | null;
   failNextDeepDiveTurnWith: number | null;
   failNextDeepDiveGenerateWith: number | null;
+  failNextSubmissionReviewWith: number | null;
+  failNextRevisionWith: number | null;
   createCalls: number;
   phaseCalls: number[];
+  revisionCalls: number;
+  scorecards: ScorecardResponse[];
+  lastScorecard: ScorecardResponse | null;
 }
 
 export interface FakeApiOptions {
@@ -244,8 +549,13 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     failNextClarificationWith: null,
     failNextDeepDiveTurnWith: null,
     failNextDeepDiveGenerateWith: null,
+    failNextSubmissionReviewWith: null,
+    failNextRevisionWith: null,
     createCalls: 0,
     phaseCalls: [],
+    revisionCalls: 0,
+    scorecards: [],
+    lastScorecard: null,
   };
 
   async function handler(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -312,6 +622,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         ...session,
         artifacts: body.artifacts,
         revision: session.revision + 1,
+        semantic_content_hash: fakeHash(JSON.stringify(body.artifacts)),
         gates: computeGates(
           body.artifacts,
           session.graph_document.nodes.length,
@@ -360,6 +671,9 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         graph_document: body.document,
         graph_layout: body.layout,
         revision: session.revision + 1,
+        semantic_content_hash: fakeHash(
+          JSON.stringify(body.document) + JSON.stringify(body.layout),
+        ),
         gates: computeGates(
           session.artifacts,
           body.document.nodes.length,
@@ -646,6 +960,114 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
         );
       }
+    }
+
+    if (method === "GET" && tail === "/submission") {
+      if (api.failNextSubmissionReviewWith !== null) {
+        const status = api.failNextSubmissionReviewWith;
+        api.failNextSubmissionReviewWith = null;
+        return jsonResponse(status, {
+          detail: {
+            code: "request.failed",
+            message: "The submission review could not be loaded.",
+          },
+        });
+      }
+      return jsonResponse(200, makeSubmissionReview(session));
+    }
+
+    if (method === "POST" && tail === "/revisions") {
+      api.revisionCalls += 1;
+      if (api.failNextRevisionWith !== null) {
+        const status = api.failNextRevisionWith;
+        api.failNextRevisionWith = null;
+        return jsonResponse(status, {
+          detail: {
+            code: "evaluation.failed",
+            message: "The evaluation could not be completed.",
+          },
+        });
+      }
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        confirmed?: boolean;
+        expected_revision?: number | null;
+      };
+      if (body.confirmed !== true) {
+        return jsonResponse(409, {
+          detail: {
+            code: "submission.confirmation_required",
+            message: "an explicit confirmation is required",
+          },
+        });
+      }
+      if (
+        body.expected_revision !== undefined &&
+        body.expected_revision !== null &&
+        body.expected_revision !== session.revision
+      ) {
+        return jsonResponse(409, {
+          detail: {
+            code: "session.revision_conflict",
+            message: "revision conflict",
+            current_revision: session.revision,
+          },
+        });
+      }
+      const card = makeScorecard(session, {
+        evaluation_id: `eval-${api.revisionCalls}`,
+        revision_id: `rev-${api.revisionCalls}`,
+        revision_number: api.revisionCalls,
+        evaluated_semantic_content_hash: session.semantic_content_hash,
+        current_semantic_content_hash: session.semantic_content_hash,
+        current_revision: session.revision,
+        stale: false,
+      });
+      api.scorecards.push(card);
+      api.lastScorecard = card;
+      return jsonResponse(201, card);
+    }
+
+    if (method === "GET" && tail === "/scorecard") {
+      if (api.lastScorecard === null) {
+        return jsonResponse(404, {
+          detail: {
+            code: "evaluation.not_found",
+            message: "this session has no evaluation yet",
+          },
+        });
+      }
+      const updated: ScorecardResponse = {
+        ...api.lastScorecard,
+        current_revision: session.revision,
+        current_semantic_content_hash: session.semantic_content_hash,
+        stale:
+          api.lastScorecard.evaluated_semantic_content_hash !==
+          session.semantic_content_hash,
+      };
+      api.lastScorecard = updated;
+      return jsonResponse(200, updated);
+    }
+
+    const revisionScorecardMatch = /^\/revisions\/([^/]+)\/scorecard$/.exec(
+      tail,
+    );
+    if (method === "GET" && revisionScorecardMatch !== null) {
+      if (api.lastScorecard === null) {
+        return jsonResponse(404, {
+          detail: {
+            code: "evaluation.not_found",
+            message: "this session has no evaluation yet",
+          },
+        });
+      }
+      return jsonResponse(200, {
+        ...api.lastScorecard,
+        current_revision: session.revision,
+        current_semantic_content_hash: session.semantic_content_hash,
+        stale:
+          api.lastScorecard.evaluated_semantic_content_hash !==
+          session.semantic_content_hash,
+      });
     }
 
     return jsonResponse(404, { detail: { code: "not_found", message: "not found" } });

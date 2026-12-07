@@ -95,6 +95,8 @@ export interface Workbench {
   ) => void;
   updateGraph: (updater: (current: GraphState) => GraphState) => void;
   retrySave: () => void;
+  /** Persist pending drafts and resolve to whether the save succeeded. */
+  flushSave: () => Promise<boolean>;
   changePhase: (phase: number) => Promise<void>;
   ask: (question: string) => Promise<boolean>;
   retryClarification: () => Promise<boolean>;
@@ -400,6 +402,13 @@ export function useWorkbench(): Workbench {
     void runSave();
   }, [runSave]);
 
+  const flushSave = useCallback(async (): Promise<boolean> => {
+    forceRevisionRef.current = false;
+    saveFailedRef.current = false;
+    await runSave();
+    return !saveFailedRef.current;
+  }, [runSave]);
+
   const startSession = useCallback(
     async (problemId: string) => {
       setStarting(true);
@@ -538,6 +547,7 @@ export function useWorkbench(): Workbench {
     updateArtifacts,
     updateGraph,
     retrySave,
+    flushSave,
     changePhase,
     ask,
     retryClarification,
