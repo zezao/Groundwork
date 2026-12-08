@@ -58,6 +58,7 @@ function NodeHarness({
       onDeleteEdges={vi.fn()}
       onDeleteSelected={vi.fn()}
       onConnect={onConnect}
+      onSelectEdge={vi.fn()}
       onClose={vi.fn()}
     />
   );
@@ -82,6 +83,47 @@ function EdgeHarness({ onDeleteEdges = vi.fn() }: { onDeleteEdges?: (edgeIds: st
       onDeleteEdges={onDeleteEdges}
       onDeleteSelected={vi.fn()}
       onConnect={vi.fn()}
+      onSelectEdge={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+}
+
+const incomingEdge: GraphEdge = {
+  id: "edge_2",
+  source_node_id: "node_2",
+  target_node_id: "node_1",
+  label: null,
+  protocol: null,
+  interaction_pattern: "unspecified",
+  custom_interaction_name: null,
+  purpose: null,
+  annotations: [],
+};
+
+function ConnectionsHarness({
+  onSelectEdge = vi.fn(),
+  onDeleteEdges = vi.fn(),
+}: {
+  onSelectEdge?: (edgeId: string) => void;
+  onDeleteEdges?: (edgeIds: string[]) => void;
+}) {
+  return (
+    <SelectionInspector
+      document={{
+        schema_version: 1,
+        nodes: [service, database],
+        edges: [edge, incomingEdge],
+      }}
+      selectedNodeIds={[service.id]}
+      selectedEdgeIds={[]}
+      onSetNode={vi.fn()}
+      onSetEdge={vi.fn()}
+      onDeleteNodes={vi.fn()}
+      onDeleteEdges={onDeleteEdges}
+      onDeleteSelected={vi.fn()}
+      onConnect={vi.fn()}
+      onSelectEdge={onSelectEdge}
       onClose={vi.fn()}
     />
   );
@@ -149,6 +191,7 @@ describe("Selection Inspector", () => {
         onDeleteEdges={vi.fn()}
         onDeleteSelected={onDeleteSelected}
         onConnect={vi.fn()}
+        onSelectEdge={vi.fn()}
         onClose={vi.fn()}
       />,
     );
@@ -191,5 +234,56 @@ describe("Selection Inspector", () => {
     render(<EdgeHarness onDeleteEdges={onDelete} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete edge" }));
     expect(onDelete).toHaveBeenCalledWith(["edge_1"]);
+  });
+
+  it("lists outgoing and incoming connections with the other endpoint and label", () => {
+    render(<ConnectionsHarness />);
+    expect(screen.getByText("Outgoing")).toBeInTheDocument();
+    expect(screen.getByText("Incoming")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Open outgoing connection to Link store, Read link",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Open incoming connection from Link store",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Unlabeled")).toBeInTheDocument();
+  });
+
+  it("drills down to an edge when a connection is selected", () => {
+    const onSelectEdge = vi.fn();
+    render(<ConnectionsHarness onSelectEdge={onSelectEdge} />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open outgoing connection to Link store, Read link",
+      }),
+    );
+    expect(onSelectEdge).toHaveBeenCalledWith("edge_1");
+  });
+
+  it("deletes a listed connection without drilling down", () => {
+    const onDeleteEdges = vi.fn();
+    const onSelectEdge = vi.fn();
+    render(
+      <ConnectionsHarness
+        onDeleteEdges={onDeleteEdges}
+        onSelectEdge={onSelectEdge}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete incoming connection from Link store",
+      }),
+    );
+    expect(onDeleteEdges).toHaveBeenCalledWith(["edge_2"]);
+    expect(onSelectEdge).not.toHaveBeenCalled();
+  });
+
+  it("shows an empty hint when the node has no connections", () => {
+    render(<NodeHarness />);
+    expect(screen.getByText("No connections yet.")).toBeInTheDocument();
   });
 });

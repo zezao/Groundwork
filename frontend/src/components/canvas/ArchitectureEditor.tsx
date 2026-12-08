@@ -142,6 +142,7 @@ export function ArchitectureEditor({
           onDeleteEdges={deleteEdges}
           onDeleteSelected={deleteSelected}
           onConnect={connect}
+          onSelectEdge={(edgeId) => onSelectionChange({ nodes: [], edges: [edgeId] })}
           onClose={() => onSelectionChange({ nodes: [], edges: [] })}
         />
       ) : null}
