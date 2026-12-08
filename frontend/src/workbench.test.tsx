@@ -81,6 +81,29 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     );
   });
 
+  it("places the remove control left of the Done control when an entry is expanded", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    changeByLabel("Functional requirement 1", "Create short links");
+
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit functional requirement 1" }),
+    );
+
+    const remove = screen.getByRole("button", {
+      name: "Remove functional requirement 1",
+    });
+    const done = screen.getByRole("button", { name: "Done >" });
+    expect(
+      remove.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows the structured target grid for the active NFR", async () => {
     const api = installFakeApi();
     render(<App />);

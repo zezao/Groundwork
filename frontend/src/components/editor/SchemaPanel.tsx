@@ -367,6 +367,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       ))}
                     </div>
                     <div className="flex items-center gap-2">
+                      <RemoveButton
+                        label={`Remove entity ${index + 1}`}
+                        onClick={() => removeEntity(entity.id)}
+                      />
                       <button
                         type="button"
                         onClick={() => setActiveEntityId(null)}
@@ -374,10 +378,6 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       >
                         Done &gt;
                       </button>
-                      <RemoveButton
-                        label={`Remove entity ${index + 1}`}
-                        onClick={() => removeEntity(entity.id)}
-                      />
                     </div>
                   </div>
 
@@ -682,6 +682,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       ))}
                     </div>
                     <div className="flex items-center gap-2">
+                      <RemoveButton
+                        label={`Remove operation ${index + 1}`}
+                        onClick={() => removeOperation(operation.id)}
+                      />
                       <button
                         type="button"
                         onClick={() => setActiveOperationId(null)}
@@ -689,10 +693,6 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       >
                         Done &gt;
                       </button>
-                      <RemoveButton
-                        label={`Remove operation ${index + 1}`}
-                        onClick={() => removeOperation(operation.id)}
-                      />
                     </div>
                   </div>
 
@@ -987,6 +987,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       Step {index + 1}
                     </span>
                     <div className="flex items-center gap-2">
+                      <RemoveButton
+                        label={`Remove data flow step ${index + 1}`}
+                        onClick={() => removeStep(step.id)}
+                      />
                       <button
                         type="button"
                         onClick={() => setActiveStepId(null)}
@@ -994,10 +998,6 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       >
                         Done &gt;
                       </button>
-                      <RemoveButton
-                        label={`Remove data flow step ${index + 1}`}
-                        onClick={() => removeStep(step.id)}
-                      />
                     </div>
                   </div>
                   <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
