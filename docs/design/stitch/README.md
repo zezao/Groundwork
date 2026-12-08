@@ -5,7 +5,7 @@ Screens exported from Google Stitch, used as the visual reference for Groundwork
 ## How to use these files
 
 - **The HTML is reference only.** It is generated markup that loads Tailwind, fonts, and icons from CDNs and draws the architecture canvas with hand-built SVG. Do not copy it. Rebuild each screen as idiomatic React using the tokens in `../design-system.md`, and use React Flow for the real canvas (spec §6.1).
-- **Read the screenshot first.** Each screen folder holds `code.html` and, once exported, `screen.png`. The PNG is the clearest statement of intended composition; use the HTML to confirm exact spacing, labels, and states.
+- **Read the screenshot first.** Each screen folder holds `code.html` and `screen.png`. The PNG is the clearest statement of intended composition; use the HTML to confirm exact spacing, labels, and states.
 - **Who wins when sources disagree.** Behavior, content rules, and requirements come from `docs/spec/spec.md`. Visual composition comes from these screens. If they conflict, raise it in your issue. Do not guess.
 - **Sample data is illustrative.** Problem names, numbers, and model names in the mockups are placeholders.
 
@@ -14,35 +14,46 @@ Screens exported from Google Stitch, used as the visual reference for Groundwork
 ```text
 stitch/
   README.md
-  light/<screen>/code.html, screen.png
-  dark/<screen>/code.html, screen.png      # same screen names as light/
+  light/<light-folder>/code.html, screen.png
+  dark/<dark-folder>/code.html, screen.png
 ```
 
-Dark screens use the same folder names as their light counterparts.
+Light and dark folders are not always named identically because each theme is exported separately. The index below maps every light folder to its dark counterpart; a dash means no dark export exists.
 
 ## Screen index
 
-| Screen folder | What it shows | Spec |
-|---|---|---|
-| `groundwork_brand_identity_node_graph_g` | Selected Node-Graph G mark and wordmark | §6.1 |
-| `problem_catalog` | Problem catalog and session entry | §6.4, §14 |
-| `attempt_history` | Attempt history and filters | §6.4, §9 |
-| `settings_providers_privacy` | Providers, keys, active model, privacy disclosure | §11 |
-| `architecture_workbench_default_edge_legend` | Default workbench with compact edge legend | §6.3, §4 |
-| `workbench_phase_2_entities_api` | Phase 2: entities and API contracts in the Spec Drawer | §4 |
-| `component_picker_role_first` | Role-first component picker | §4 |
-| `workbench_custom_component_creation` | Creating a custom component | §4 |
-| `workbench_selected_node_inspector` | Selection Inspector, node selected | §4, §6.7 |
-| `workbench_selected_edge_inspector` | Selection Inspector, edge selected | §4, §6.7 |
-| `edge_visual_semantics_legend` | Edge line-pattern semantics | §4 |
-| `deep_dive_active_challenge` | Deep Dive question with the hypothetical label | §4, §6.5 |
-| `deep_dive_recoverable_failure` | Interviewer failure with Retry, Skip, Finish | §4, §5.6, §6.5 |
-| `deep_dive_completion_review` | Deep Dive completion review | §4, §6.5 |
-| `submission_review_modal_over_workbench` | Submission review and explicit confirmation | §4, §5 |
-| `evaluation_dashboard` | Scorecard with verified evaluator | §4, §10.11 |
-| `evaluation_dashboard_unverified_model` | Scorecard with unverified-model notice | §10.11 |
-| `evaluation_dashboard_stale_revision` | Scorecard with stale-revision banner | §9 |
+| Light folder | Dark folder | What it shows | Spec |
+|---|---|---|---|
+| `groundwork_brand_identity_node_graph_g` | — | Selected Node-Graph G mark and wordmark | §6.1 |
+| `problem_catalog` | `problem_catalog_dark` | Problem catalog and session entry | §6.4, §14 |
+| `attempt_history` | `attempt_history_dark` | Attempt history and filters | §6.4, §9 |
+| `settings_providers_privacy` | `settings_providers_privacy_dark` | Providers, keys, active model, privacy disclosure | §11 |
+| `architecture_workbench_default_edge_legend` | `architecture_workbench_dark` | Default workbench with compact edge legend | §6.3, §4 |
+| `component_picker_role_first` | `component_picker_dark` | Role-first component picker | §4 |
+| `workbench_custom_component_creation` | `workbench_custom_component_dark` | Creating a custom component | §4 |
+| `workbench_selected_node_inspector` | `workbench_node_inspector_dark` | Selection Inspector, node selected | §4, §6.7 |
+| `workbench_selected_edge_inspector` | `workbench_edge_inspector_dark` | Selection Inspector, edge selected | §4, §6.7 |
+| `edge_visual_semantics_legend` | — | Edge line-pattern semantics | §4 |
+| `workbench_phase_1_scoping_requirements` | `workbench_phase_1_scoping_requirements_dark` | Phase 1: clarifications, functional requirements, NFR targets, gate status | §4, §6.3 |
+| `workbench_phase_1_add_nfr_state` | `workbench_phase_1_add_nfr_state_dark` | Phase 1: adding an NFR with an optional structured target | §4, §6.8 |
+| `workbench_phase_1_edit_fr_state` | `workbench_phase_1_edit_fr_state_dark` | Phase 1: editing a functional requirement and its priority | §4 |
+| `workbench_phase_2_entities_api` | `workbench_phase_2_entities_api_dark` | Phase 2: entities and API contracts in the Spec Drawer | §4 |
+| `workbench_phase_2_add_entity_state` | `workbench_phase_2_add_entity_state_dark` | Phase 2: adding an entity, fields, and relationships | §4, §6.8 |
+| `workbench_phase_2_entity_details_tab` | `workbench_phase_2_entity_details_tab_dark` | Phase 2: entity Details tab with purpose and lifecycle notes | §4 |
+| `workbench_phase_2_api_guarantees_tab` | `workbench_phase_2_api_guarantees_tab_dark` | Phase 2: API contract Guarantees tab | §4 |
+| `deep_dive_active_challenge` | `deep_dive_active_challenge_dark` | Deep Dive question with the hypothetical label | §4, §6.5 |
+| `deep_dive_recoverable_failure` | `deep_dive_recoverable_failure_dark` | Interviewer failure with Retry, Skip, Finish | §4, §5.6, §6.5 |
+| `deep_dive_completion_review` | `deep_dive_completion_review_dark` | Deep Dive completion review | §4, §6.5 |
+| `submission_review_modal_over_workbench` | `submission_review_dark` | Submission review and explicit confirmation | §4, §5 |
+| `evaluation_dashboard` | `evaluation_dashboard_dark` | Scorecard with verified evaluator | §4, §10.11 |
+| `evaluation_dashboard_unverified_model` | `evaluation_dashboard_unverified_dark` | Scorecard with unverified-model notice | §10.11 |
+| `evaluation_dashboard_stale_revision` | `evaluation_dashboard_stale_dark` | Scorecard with stale-revision banner | §9 |
 
 ## Not included on purpose
 
-Two decision boards from the design process (a theme-toggle placement comparison and a typography comparison) are not part of this reference. The decisions they led to are recorded in the spec and in `../design-system.md`: dark theme included, body font Commissioner.
+Two decision boards from the design process are not part of this reference, although the Stitch export contains them:
+
+- `theme_toggle_header_options_comparison` compares three placements for the theme toggle: a global top-bar icon button on every screen, a Settings segmented control plus the ⌘K command, and a hybrid entry-header toggle plus ⌘K in the workbench.
+- `typography_alternatives_deep_dive_preview` compares the current font triad against three technical alternatives on Deep Dive copy.
+
+The decisions they led to are recorded in the spec and in `../design-system.md`: an icon-button theme toggle in the application header and Commissioner as the body font.

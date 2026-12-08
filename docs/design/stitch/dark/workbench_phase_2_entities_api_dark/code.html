@@ -248,55 +248,23 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <section class="flex flex-col gap-gutter-sm pb-gutter-md border-b border-dark-outline-variant">
               <div class="flex items-center justify-between gap-gutter-sm">
                 <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">ENTITIES</h2>
+                <span class="px-2 py-0.5 rounded-full bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">1 recorded</span>
+              </div>
+
+              <!-- Collapsed Summary Card: Message -->
+              <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono text-mono-sm font-bold text-dark-on-surface">Message</span>
+                  <span class="font-mono text-[11px] text-dark-on-surface-variant truncate">msg_id · 3 fields · N:1 Channel, User</span>
+                </div>
+                <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+              </div>
+
+              <div>
                 <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
                   <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
                   <span>Add entity</span>
                 </button>
-              </div>
-
-              <!-- Entity Card: Message -->
-              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-sm">
-                <div class="flex items-baseline justify-between gap-gutter-sm">
-                  <span class="font-mono text-mono-md text-dark-on-surface">Message</span>
-                  <span class="font-mono text-mono-sm text-dark-on-surface-variant">3 fields</span>
-                </div>
-                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
-                  Immutable chat message record partitioned by channel for ordered history sync.
-                </p>
-
-                <div class="border border-dark-outline-variant rounded-lg bg-dark-surface-container-lowest overflow-hidden">
-                  <table class="w-full text-left border-collapse">
-                    <thead>
-                      <tr class="bg-dark-surface-container-low border-b border-dark-outline-variant">
-                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">FIELD</th>
-                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">TYPE</th>
-                        <th class="px-gutter-sm py-1 font-label text-label-sm text-dark-on-surface-variant">CONSTRAINTS</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-dark-surface-variant">
-                      <tr>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">msg_id</td>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">bigint</td>
-                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">PK, Snowflake</td>
-                      </tr>
-                      <tr>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">channel_id</td>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">uuid</td>
-                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">Partition key</td>
-                      </tr>
-                      <tr>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-on-surface">client_msg_id</td>
-                        <td class="px-gutter-sm py-1 font-mono text-mono-sm text-dark-primary">uuid</td>
-                        <td class="px-gutter-sm py-1 font-body text-body-sm text-dark-on-surface-variant">Unique/channel</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <div class="font-body text-body-sm text-dark-on-surface-variant">
-                  <span class="font-label text-label-sm text-dark-on-surface">Relationships:</span>
-                  Belongs to <span class="font-mono text-mono-sm text-dark-primary">Channel</span> (N:1) · Authored by <span class="font-mono text-mono-sm text-dark-primary">User</span>
-                </div>
               </div>
             </section>
 
@@ -304,80 +272,116 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <section class="flex flex-col gap-gutter-sm">
               <div class="flex items-center justify-between gap-gutter-sm">
                 <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">API CONTRACTS</h2>
+                <span class="px-2 py-0.5 rounded-full bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">2 recorded</span>
+              </div>
+
+              <!-- Active Composer Card: Option 2 (Contract | Guarantees) -->
+              <div class="rounded-xl border-2 border-dark-primary/60 bg-dark-surface-container-lowest p-gutter-sm flex flex-col gap-2.5 shadow-sm">
+                <!-- Header + Segmented Pill -->
+                <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-dark-outline-variant">
+                  <div class="inline-flex rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-0.5" role="tablist" aria-label="API contract tabs">
+                    <button type="button" data-api-tab="contract" aria-selected="true" class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest text-dark-on-surface font-mono text-[10px] font-bold shadow-xs">Contract</button>
+                    <button type="button" data-api-tab="guarantees" aria-selected="false" class="px-2 py-0.5 rounded-sm text-dark-on-surface-variant font-mono text-[10px] hover:text-dark-on-surface">Guarantees (7)</button>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline">Done ▾</button>
+                    <button type="button" aria-label="Remove API contract" class="text-dark-on-surface-variant hover:text-dark-error">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Panel A: Contract -->
+                <div data-api-panel="contract" class="flex flex-col gap-2">
+                  <!-- Protocol Segmented Switch -->
+                  <div class="inline-flex items-center self-start p-0.5 rounded-md bg-dark-surface-container border border-dark-outline-variant font-mono text-[10px]">
+                    <button type="button" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest text-dark-on-surface font-bold shadow-xs">REST/HTTP</button>
+                    <button type="button" class="px-1.5 py-0.5 text-dark-on-surface-variant hover:text-dark-on-surface">gRPC</button>
+                    <button type="button" class="px-1.5 py-0.5 text-dark-on-surface-variant hover:text-dark-on-surface">WS</button>
+                    <button type="button" class="px-1.5 py-0.5 text-dark-primary border-l border-dark-outline-variant/60 hover:underline">+ Custom</button>
+                  </div>
+
+                  <!-- Endpoint -->
+                  <div class="rounded-sm bg-dark-surface-container-low border border-dark-primary p-1.5 flex flex-col gap-1">
+                    <div class="flex items-center justify-between px-0.5">
+                      <span class="font-mono text-[10px] text-dark-primary">ENDPOINT</span>
+                      <span class="font-mono text-[10px] text-dark-on-surface-variant">Required</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" class="px-1.5 py-0.5 rounded-sm bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono text-[10px] font-bold shrink-0">POST ▾</button>
+                      <div class="flex-1 min-w-0 rounded-sm bg-dark-surface-container-lowest border border-dark-primary/60 px-2 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">/v1/channels/{id}/messages</div>
+                    </div>
+                  </div>
+
+                  <!-- Request & Response -->
+                  <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-1">
+                    <span class="font-mono text-[10px] text-dark-on-surface-variant px-0.5">REQUEST</span>
+                    <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-2 py-1 font-mono text-[11px] text-dark-on-surface">{ body, client_msg_id }</div>
+                  </div>
+                  <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-1">
+                    <span class="font-mono text-[10px] text-dark-on-surface-variant px-0.5">RESPONSE</span>
+                    <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-2 py-1 font-mono text-[11px] text-dark-on-surface">201 { msg_id, sent_at }; 400 invalid payload</div>
+                  </div>
+
+                  <!-- FR Links -->
+                  <div class="flex items-center gap-1">
+                    <span class="font-mono text-[10px] text-dark-on-surface-variant mr-1">FRs:</span>
+                    <button type="button" class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-[10px] font-bold">FR1</button>
+                    <button type="button" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-low border border-dark-outline-variant font-mono text-[10px] text-dark-on-surface-variant hover:border-dark-primary">FR2</button>
+                    <button type="button" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-low border border-dark-outline-variant font-mono text-[10px] text-dark-on-surface-variant hover:border-dark-primary">FR3</button>
+                  </div>
+                </div>
+
+                <!-- Panel B: Guarantees (7) -->
+                <div data-api-panel="guarantees" class="hidden flex-col gap-2">
+                  <div class="rounded-sm bg-dark-surface-container-low border border-dark-primary p-1.5 flex flex-col gap-1">
+                    <label for="api-purpose-input" class="font-mono text-[9px] uppercase tracking-wider text-dark-primary px-0.5">PURPOSE</label>
+                    <textarea id="api-purpose-input" rows="2" class="w-full rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-2 py-1 font-body text-[11px] text-dark-on-surface leading-snug resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">Persist and broadcast a new message into a channel with idempotent retry safety.</textarea>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">AUTH</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">Bearer JWT</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">IDEMPOTENCY</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">Client uuid_v4</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">ERROR SEMANTICS</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">400 / 409 / 429</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">CONSISTENCY</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">Read-after-write</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">PAGINATION</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface-variant truncate">N/A (write)</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-0.5">
+                      <span class="font-mono text-[9px] text-dark-on-surface-variant px-0.5">ORDERING</span>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">Per-channel seq</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Color-Coded Collapsed Summary Row: GET -->
+              <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-sky-950/80 text-sky-300 border border-sky-700/60 font-mono text-[10px] font-bold shrink-0">GET</span>
+                  <span class="font-mono text-mono-sm text-dark-on-surface truncate">/v1/channels/{id}/messages</span>
+                  <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary/15 text-dark-primary font-mono text-[10px] font-bold shrink-0">FR2</span>
+                </div>
+                <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+              </div>
+
+              <div>
                 <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
                   <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
                   <span>Add operation</span>
                 </button>
-              </div>
-
-              <!-- Operation 1: POST -->
-              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-xs">
-                <div class="flex items-center justify-between gap-gutter-xs">
-                  <div class="flex items-center gap-gutter-xs min-w-0">
-                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-mono-sm shrink-0">POST</span>
-                    <span class="font-mono text-mono-sm text-dark-on-surface truncate">/v1/channels/{id}/messages</span>
-                  </div>
-                  <span class="px-gutter-xs py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-mono-sm text-dark-primary shrink-0">FR-1</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-gutter-xs pt-1">
-                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
-                    <div class="font-label text-label-sm text-dark-on-surface-variant">REQUEST</div>
-                    <div class="font-mono text-mono-sm text-dark-on-surface">{ body, client_msg_id }</div>
-                  </div>
-                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
-                    <div class="font-label text-label-sm text-dark-on-surface-variant">RESPONSE · 201</div>
-                    <div class="font-mono text-mono-sm text-dark-on-surface">{ msg_id, sent_at }</div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-gutter-xs pt-1 font-mono text-mono-sm text-dark-on-surface-variant">
-                  <span>Auth: Bearer JWT</span>
-                  <span>Idempotency-Key: uuid_v4</span>
-                </div>
-
-                <div class="flex items-center justify-between gap-gutter-xs pt-1 border-t border-dark-outline-variant">
-                  <span class="font-body text-[11px] text-dark-on-surface-variant">Supports requirements <span class="italic">(optional)</span></span>
-                  <div class="flex items-center gap-1">
-                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-primary/40 text-dark-primary font-mono text-[11px]">FR1</span>
-                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-[11px] text-dark-on-surface-variant">+ FR</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Operation 2: GET -->
-              <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-xs">
-                <div class="flex items-center justify-between gap-gutter-xs">
-                  <div class="flex items-center gap-gutter-xs min-w-0">
-                    <span class="px-1.5 py-0.5 rounded-sm bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono text-mono-sm shrink-0">GET</span>
-                    <span class="font-mono text-mono-sm text-dark-on-surface truncate">/v1/channels/{id}/messages</span>
-                  </div>
-                  <span class="px-gutter-xs py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-mono-sm text-dark-primary shrink-0">FR-2</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-gutter-xs pt-1">
-                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
-                    <div class="font-label text-label-sm text-dark-on-surface-variant">QUERY</div>
-                    <div class="font-mono text-mono-sm text-dark-on-surface">?cursor={msg_id}&amp;limit=50</div>
-                  </div>
-                  <div class="p-gutter-xs rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant">
-                    <div class="font-label text-label-sm text-dark-on-surface-variant">RESPONSE · 200</div>
-                    <div class="font-mono text-mono-sm text-dark-on-surface">{ items[], next_cursor }</div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-gutter-xs pt-1 font-mono text-mono-sm text-dark-on-surface-variant">
-                  <span>Auth: Bearer JWT</span>
-                  <span>Idempotent (read-only)</span>
-                </div>
-
-                <div class="flex items-center justify-between gap-gutter-xs pt-1 border-t border-dark-outline-variant">
-                  <span class="font-body text-[11px] text-dark-on-surface-variant">Supports requirements <span class="italic">(optional)</span></span>
-                  <div class="flex items-center gap-1">
-                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-primary/40 text-dark-primary font-mono text-[11px]">FR2</span>
-                    <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-[11px] text-dark-on-surface-variant">+ FR</span>
-                  </div>
-                </div>
               </div>
             </section>
 
@@ -595,6 +599,28 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
 
     renderDiagram();
+
+    const apiTabs = document.querySelectorAll('[data-api-tab]');
+    const apiPanels = document.querySelectorAll('[data-api-panel]');
+    apiTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.getAttribute('data-api-tab');
+        apiTabs.forEach((t) => {
+          const active = t.getAttribute('data-api-tab') === target;
+          t.setAttribute('aria-selected', String(active));
+          t.classList.toggle('bg-dark-surface-container-lowest', active);
+          t.classList.toggle('text-dark-on-surface', active);
+          t.classList.toggle('font-bold', active);
+          t.classList.toggle('shadow-xs', active);
+          t.classList.toggle('text-dark-on-surface-variant', !active);
+        });
+        apiPanels.forEach((p) => {
+          const show = p.getAttribute('data-api-panel') === target;
+          p.classList.toggle('hidden', !show);
+          p.classList.toggle('flex', show);
+        });
+      });
+    });
   </script>
 
 

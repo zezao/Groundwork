@@ -226,13 +226,81 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </p>
         </div>
         <div class="p-gutter-md flex flex-col gap-gutter-md">
+          <div class="pb-gutter-sm border-b border-light-outline-variant flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="font-label text-label-sm text-light-on-surface-variant">CLARIFICATIONS</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant font-mono text-[10px] text-light-on-surface-variant">1/5 asked</span>
+            </div>
+            <button type="button" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary font-label text-label-sm text-light-primary">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+              <span>Ask</span>
+            </button>
+          </div>
           <div>
-            <div class="font-label text-label-sm text-light-on-surface-variant mb-1">REQUIREMENTS</div>
-            <ul class="space-y-1.5 font-body text-body-sm text-light-on-surface">
-              <li><span class="font-mono text-mono-sm text-light-primary">FR-1</span> Idempotent message persistence</li>
-              <li><span class="font-mono text-mono-sm text-light-primary">FR-2</span> Real-time WebSocket fan-out</li>
-              <li><span class="font-mono text-mono-sm text-light-primary">FR-3</span> Heartbeat presence TTL</li>
-            </ul>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-label text-label-sm text-light-on-surface-variant">REQUIREMENTS</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant font-mono text-[10px] text-light-on-surface-variant">3 recorded</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-light-primary text-light-on-primary font-mono text-[10px] font-bold shrink-0">P0</span>
+                  <span class="font-body text-body-sm text-light-on-surface truncate">Idempotent message persistence</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+              </div>
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-light-primary text-light-on-primary font-mono text-[10px] font-bold shrink-0">P0</span>
+                  <span class="font-body text-body-sm text-light-on-surface truncate">Real-time WebSocket fan-out</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+              </div>
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-info-container text-on-info-container font-mono text-[10px] font-bold shrink-0">P1</span>
+                  <span class="font-body text-body-sm text-light-on-surface truncate">Heartbeat presence TTL</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+              </div>
+            </div>
+            <button type="button" class="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary font-label text-label-sm text-light-primary">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+              <span>Add requirement</span>
+            </button>
+          </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm text-light-on-surface-variant">NFR TARGETS</span>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-mono text-[10px]">● Numeric target</span>
+            </div>
+            <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-light-on-surface truncate">Fan-out p99 latency</span>
+                <span class="font-mono text-[11px] font-bold text-light-primary shrink-0">120 ms</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-light-on-surface truncate">Concurrent WebSockets</span>
+                <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">500K</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-light-on-surface truncate">Service availability</span>
+                <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">99.99%</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-light-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div>
+              <button type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary font-label text-label-sm text-light-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+                <span>Add NFR</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -241,14 +309,30 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section class="flex-1 bg-light-surface-container-low drafting-grid relative flex flex-col justify-between p-gutter-lg min-h-[720px]">
 
         <div class="flex items-center justify-between gap-gutter-sm flex-wrap z-10">
-          <div class="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm flex-wrap">
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm">Service</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm">Event Broker</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm">Database</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm">Cache</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full bg-light-surface-container text-light-primary border border-light-primary/30 font-label text-label-sm flex items-center gap-1">
+          <div class="inline-flex items-center gap-0.5 p-1 rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm flex-wrap">
+            <button type="button" class="px-2 py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">devices</span>
+              <span>Client</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">api</span>
+              <span>API Gateway</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">dns</span>
+              <span>Service</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-info" aria-hidden="true">hub</span>
+              <span>Event Broker</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-success" aria-hidden="true">storage</span>
+              <span>Database</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full bg-light-surface-container text-light-primary border border-light-primary/30 font-label text-label-sm flex items-center gap-1">
               <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
-              <span>Custom</span>
+              <span>All Roles / Custom</span>
             </button>
           </div>
           <span class="font-mono text-mono-sm text-light-primary bg-light-surface-container-lowest px-gutter-md py-gutter-xs rounded-full border border-light-primary">
@@ -266,27 +350,37 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <marker id="arrow-async-selected" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
                 <polygon points="0 0, 9 3.5, 0 7" fill="#004AC6"></polygon>
               </marker>
+              <marker id="arrow-stream" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#0369A1"></polygon>
+              </marker>
             </defs>
+            <!-- Client -> Edge Gateway (Streaming) -->
+            <path d="M 104 179 L 104 261" fill="none" stroke="#0369A1" stroke-width="2.2" stroke-dasharray="2 4" stroke-linecap="round" marker-end="url(#arrow-stream)"></path>
+            <text x="112" y="224" text-anchor="start" fill="#0369A1" font-family="Space Mono, monospace" font-size="11">Stream events</text>
             <!-- Client -> Chat Service -->
-            <path d="M 110 160 Q 175 145 245 160" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
+            <path d="M 192 137 L 211 137" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
+            <!-- Edge Gateway -> Chat Service -->
+            <path d="M 185 268 Q 204 220 222 181" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
 
             <!-- SELECTED EDGE: Chat Service -> Message Bus (Async Dashed + Halo) -->
-            <path d="M 305 120 Q 398 78 490 120" fill="none" stroke="#B4C5FF" stroke-width="8" stroke-linecap="round" opacity="0.55"></path>
-            <path d="M 305 120 Q 398 78 490 120" fill="none" stroke="#004AC6" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrow-async-selected)"></path>
+            <path d="M 340 95 Q 405 56 470 95" fill="none" stroke="#B4C5FF" stroke-width="8" stroke-linecap="round" opacity="0.55"></path>
+            <path d="M 340 95 Q 405 56 470 95" fill="none" stroke="#004AC6" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrow-async-selected)"></path>
 
+            <!-- Chat Service -> Presence Store -->
+            <path d="M 303 179 L 303 261" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
             <!-- Chat Service -> DB -->
-            <path d="M 290 200 L 290 320" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
+            <path d="M 386 175 Q 416 295 386 415" fill="none" stroke="#1B1B1E" stroke-width="1.8" marker-end="url(#arrow-sync)"></path>
             <!-- Message Bus -> Worker -->
-            <path d="M 510 200 L 510 320" fill="none" stroke="#004AC6" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-async-selected)"></path>
+            <path d="M 513 179 L 513 261" fill="none" stroke="#004AC6" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-async-selected)"></path>
           </svg>
 
           <!-- Selected Edge Pill -->
-          <div style="left: 344px; top: 72px;" class="absolute z-10 px-gutter-sm py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-[11px] shadow-sm">
+          <div style="left: 350px; top: 44px;" class="absolute z-10 px-gutter-sm py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-[11px] shadow-sm">
             Publish message
           </div>
 
           <!-- Node: Client -->
-          <div style="left: 16px; top: 120px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div style="left: 16px; top: 95px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="font-mono text-[10px] uppercase text-light-on-surface-variant mb-1">Client</div>
             <div class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">devices</span>
@@ -295,8 +389,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="mt-0.5 font-mono text-[11px] text-light-on-surface-variant">500K concurrent</div>
           </div>
 
+          <!-- Node: API Gateway -->
+          <div style="left: 16px; top: 265px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+            <div class="font-mono text-[10px] uppercase text-light-on-surface-variant mb-1">API Gateway</div>
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">api</span>
+              <span class="font-title text-title-sm text-light-on-surface">Edge Gateway</span>
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-light-on-surface-variant">TLS · Auth · WS</div>
+          </div>
+
           <!-- Node: Chat Service -->
-          <div style="left: 215px; top: 120px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div style="left: 215px; top: 95px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="font-mono text-[10px] uppercase text-light-on-surface-variant mb-1">Service</div>
             <div class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">dns</span>
@@ -305,8 +409,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="mt-0.5 font-mono text-[11px] text-light-on-surface-variant">Idempotent writes</div>
           </div>
 
+          <!-- Node: Cache -->
+          <div style="left: 215px; top: 265px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="font-mono text-[10px] uppercase text-light-on-surface-variant">Cache</span>
+              <span class="px-1.5 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-mono text-[10px] text-light-on-surface">Redis</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-title-md text-warning" aria-hidden="true">bolt</span>
+              <span class="font-title text-title-sm text-light-on-surface">Presence Store</span>
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-light-on-surface-variant">30s heartbeat TTL</div>
+          </div>
+
           <!-- Node: Message Bus -->
-          <div style="left: 425px; top: 120px;" class="absolute w-48 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div style="left: 425px; top: 95px;" class="absolute w-48 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="flex items-center justify-between gap-1 mb-1">
               <span class="font-mono text-[10px] uppercase text-light-on-surface-variant">Event Broker</span>
               <span class="px-1.5 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-mono text-[10px] text-light-on-surface">Kafka</span>
@@ -319,7 +436,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
 
           <!-- Node: Database -->
-          <div style="left: 215px; top: 325px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div style="left: 215px; top: 415px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="flex items-center justify-between gap-1 mb-1">
               <span class="font-mono text-[10px] uppercase text-light-on-surface-variant">Database</span>
               <span class="px-1.5 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-mono text-[10px] text-light-on-surface">PostgreSQL</span>
@@ -332,7 +449,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
 
           <!-- Node: Delivery Worker -->
-          <div style="left: 425px; top: 325px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+          <div style="left: 425px; top: 265px;" class="absolute w-44 p-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="font-mono text-[10px] uppercase text-light-on-surface-variant mb-1">Worker</div>
             <div class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">memory</span>
@@ -343,18 +460,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
 
         <!-- Bottom Canvas Controls + Edge Legend -->
-        <div class="flex items-center justify-between gap-gutter-md z-10">
+        <div class="flex items-end justify-between gap-gutter-md flex-wrap z-10">
           <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
             <div class="flex items-center gap-gutter-md flex-wrap">
-            <span class="font-label text-label-sm text-light-on-surface-variant">EDGES</span>
-            <span class="font-mono text-mono-sm text-light-on-surface">── Sync</span>
-            <span class="font-mono text-mono-sm text-light-primary">- - Async</span>
-            <span class="font-mono text-mono-sm text-info">··· Stream</span>
-          </div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">EDGES</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-light-on-surface">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#1B1B1E" stroke-width="1.8"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#1B1B1E"></polygon>
+                </svg>
+                <span>Sync</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-light-primary">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#004AC6" stroke-width="1.8" stroke-dasharray="4 3"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#004AC6"></polygon>
+                </svg>
+                <span>Async</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-info">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#0369A1" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#0369A1"></polygon>
+                </svg>
+                <span>Streaming</span>
+              </span>
+            </div>
             <span class="font-body text-[11px] text-light-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
-          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm font-mono text-mono-sm">
-            <span>−</span><span class="px-1">100%</span><span>+</span>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm">
+            <button type="button" aria-label="Zoom out" class="px-gutter-xs text-light-on-surface-variant hover:text-light-on-surface font-mono text-mono-sm">−</button>
+            <span class="font-mono text-mono-sm text-light-on-surface tabular-nums px-gutter-xs">100%</span>
+            <button type="button" aria-label="Zoom in" class="px-gutter-xs text-light-on-surface-variant hover:text-light-on-surface font-mono text-mono-sm">+</button>
+            <span class="text-light-outline-variant" aria-hidden="true">|</span>
+            <button type="button" class="px-gutter-xs text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm">Fit</button>
           </div>
         </div>
       </section>
@@ -362,91 +501,98 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- RIGHT: REUSABLE SELECTION INSPECTOR (EDGE STATE) -->
       <aside aria-label="Selection Inspector" class="w-[320px] shrink-0 bg-light-surface-container-lowest border-l border-light-outline-variant flex flex-col">
         <!-- Inspector Header -->
-        <div class="px-gutter-lg py-gutter-sm bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between">
-          <div class="flex items-center gap-gutter-xs">
-            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">tune</span>
-            <span class="font-label text-label-md text-light-on-surface">Selection Inspector</span>
+        <div class="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-light-outline-variant flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-sm text-light-primary" aria-hidden="true">tune</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Selection inspector</span>
+            </div>
+            <button type="button" aria-label="Close inspector" class="p-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
           </div>
-          <span class="px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container font-mono text-mono-sm">EDGE</span>
+          <!-- Source -> Target Context + Flip -->
+          <div class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-2 py-1 flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1 font-mono text-[11px] text-light-on-surface truncate">
+              <span class="px-1.5 py-0.5 rounded-sm bg-info-container text-on-info-container font-mono text-[10px] font-bold shrink-0">EDGE</span>
+              <span class="truncate">Chat Service</span>
+              <span class="text-light-primary shrink-0">→</span>
+              <span class="truncate">Message Bus</span>
+            </div>
+            <button type="button" class="px-1.5 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary font-mono text-[10px] text-light-primary shrink-0">⇄ Flip</button>
+          </div>
         </div>
 
-        <!-- Source -> Target Context -->
-        <div class="px-gutter-lg py-gutter-sm bg-light-surface-container border-b border-light-outline-variant flex items-center gap-gutter-xs font-mono text-mono-sm text-light-on-surface">
-          <span class="truncate">Chat Service</span>
-          <span class="material-symbols-outlined text-title-sm text-light-primary shrink-0" aria-hidden="true">arrow_forward</span>
-          <span class="truncate">Message Bus</span>
-        </div>
-
-        <!-- Edge Properties Form (Orthogonal Dimensions) -->
-        <div class="p-gutter-lg flex-1 flex flex-col gap-gutter-md">
+        <!-- Edge Properties Form -->
+        <div class="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
           <!-- Edge Label -->
           <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-light-on-surface-variant">Edge Label</span>
-            <input type="text" value="Publish message" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant">Edge Label</span>
+            <input type="text" value="Publish message" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
           </label>
 
-          <details class="border-t border-light-outline-variant pt-gutter-sm group">
-            <summary class="cursor-pointer select-none flex items-center justify-between font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface list-none">
-              <span>More details</span>
-              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">expand_more</span>
-            </summary>
-            <div class="pt-gutter-md flex flex-col gap-gutter-md">
-
-          <!-- Protocol / Transport (Independent Field) -->
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-light-on-surface-variant">Protocol / Transport</span>
-            <select class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-mono-sm text-light-on-surface focus:border-light-primary focus:ring-0">
-              <option>HTTP/REST</option>
-              <option>gRPC</option>
-              <option>WebSocket</option>
-              <option>SQL</option>
-              <option>Redis</option>
-              <option selected>Kafka</option>
-              <option>AMQP</option>
-              <option>Custom</option>
-            </select>
-          </label>
-
-          <!-- Interaction Pattern (Independent Field) -->
+          <!-- Promoted 1-Row Interaction Pattern Switch -->
           <div class="flex flex-col gap-1">
-            <div class="flex items-center justify-between"><span class="font-label text-label-sm text-light-on-surface-variant">Interaction Pattern</span><span class="font-mono text-[11px] text-light-on-surface-variant">Default: Unspecified</span></div>
-            <div class="grid grid-cols-2 gap-1.5">
-              <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface text-left flex items-center justify-between">
-                <span>Synchronous</span>
-                <span class="font-mono text-[11px]">──</span>
-              </button>
-              <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-light-primary text-light-on-primary font-label text-label-sm text-left flex items-center justify-between">
-                <span>Asynchronous</span>
-                <span class="font-mono text-[11px]">- -</span>
-              </button>
-              <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface text-left flex items-center justify-between">
-                <span>Streaming</span>
-                <span class="font-mono text-[11px]">···</span>
-              </button>
-              <button type="button" class="px-gutter-sm py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface text-left flex items-center justify-between">
-                <span>Unspecified</span>
-                <span class="font-mono text-[11px]">—</span>
-              </button>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant">Interaction Pattern</span>
+            <div class="grid grid-cols-4 p-0.5 rounded-lg bg-light-surface-container border border-light-outline-variant font-mono text-[10px] text-center">
+              <button type="button" class="py-1 text-light-on-surface-variant hover:text-light-on-surface">Sync ──</button>
+              <button type="button" class="py-1 rounded-md bg-light-surface-container-lowest text-light-primary font-bold shadow-sm">Async - -</button>
+              <button type="button" class="py-1 text-light-on-surface-variant hover:text-light-on-surface">Stream ··</button>
+              <button type="button" class="py-1 text-light-on-surface-variant hover:text-light-on-surface">Auto</button>
             </div>
           </div>
 
-          <!-- Purpose (Independent Field) -->
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-light-on-surface-variant">Purpose</span>
-            <input type="text" value="Distribute persisted messages to delivery workers" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
-          </label>
+          <!-- More details (optional) -->
+          <details open class="pt-1 group">
+            <summary class="cursor-pointer select-none inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full border border-light-primary/40 bg-light-surface-container-low font-label text-label-sm text-light-on-surface hover:border-light-primary list-none">
+              <span class="material-symbols-outlined text-[15px] text-light-primary" aria-hidden="true">expand_more</span>
+              <span>More details <span class="text-light-on-surface-variant font-normal">(optional)</span></span>
+            </summary>
 
-          <!-- Annotations -->
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-light-on-surface-variant">Annotations</span>
-            <textarea rows="3" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0 resize-none">At-least-once delivery with idempotency key; partitioned by channel_id for causal order.</textarea>
-          </label>
+            <div class="pt-gutter-sm pl-gutter-sm border-l border-light-outline-variant/60 ml-2 mt-1.5 flex flex-col gap-gutter-sm">
+              <!-- Protocol / Transport -->
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant">PROTOCOL / TRANSPORT</span>
+                <select class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-sm py-1.5 font-mono text-mono-sm text-light-on-surface focus:border-light-primary focus:ring-0">
+                  <option>HTTP/REST</option>
+                  <option>gRPC</option>
+                  <option>WebSocket</option>
+                  <option>SQL</option>
+                  <option>Redis</option>
+                  <option selected>Kafka</option>
+                  <option>AMQP</option>
+                  <option>Custom</option>
+                </select>
+              </label>
+
+              <!-- Purpose (optional) -->
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant">PURPOSE <span class="font-normal">(optional)</span></span>
+                <input type="text" value="Distribute persisted messages to workers" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
+              </label>
+
+              <!-- Annotations (optional) -->
+              <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant">ANNOTATIONS <span class="font-normal">(optional)</span></span>
+                <div class="flex items-center gap-1.5">
+                  <input type="text" value="At-least-once · partition by channel_id" class="flex-1 min-w-0 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-0">
+                  <button type="button" aria-label="Remove note" class="p-1 text-light-on-surface-variant hover:text-light-error shrink-0">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+                <div>
+                  <button type="button" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary hover:underline">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+                    <span>Add note</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </details>
         </div>
 
         <!-- Inspector Footer -->
-        <div class="px-gutter-lg py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+        <div class="px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
           <button type="button" class="font-label text-label-sm text-light-error hover:underline">Delete edge</button>
           <span class="font-mono text-[11px] text-light-on-surface-variant">id: edge_publish_1</span>
         </div>

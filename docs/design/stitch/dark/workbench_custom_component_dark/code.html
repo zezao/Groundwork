@@ -226,13 +226,81 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </p>
         </div>
         <div class="p-gutter-md flex flex-col gap-gutter-md">
+          <div class="pb-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="font-label text-label-sm text-dark-on-surface-variant">CLARIFICATIONS</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-[10px] text-dark-on-surface-variant">1/5 asked</span>
+            </div>
+            <button type="button" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+              <span>Ask</span>
+            </button>
+          </div>
           <div>
-            <div class="font-label text-label-sm text-dark-on-surface-variant mb-1">REQUIREMENTS</div>
-            <ul class="space-y-1.5 font-body text-body-sm text-dark-on-surface">
-              <li><span class="font-mono text-mono-sm text-dark-primary">FR-1</span> Idempotent message persistence</li>
-              <li><span class="font-mono text-mono-sm text-dark-primary">FR-2</span> Real-time WebSocket fan-out</li>
-              <li><span class="font-mono text-mono-sm text-dark-primary">FR-3</span> Heartbeat presence TTL</li>
-            </ul>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-label text-label-sm text-dark-on-surface-variant">REQUIREMENTS</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-[10px] text-dark-on-surface-variant">3 recorded</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-[10px] font-bold shrink-0">P0</span>
+                  <span class="font-body text-body-sm text-dark-on-surface truncate">Idempotent message persistence</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+              </div>
+              <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-[10px] font-bold shrink-0">P0</span>
+                  <span class="font-body text-body-sm text-dark-on-surface truncate">Real-time WebSocket fan-out</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+              </div>
+              <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded-sm bg-sky-900/60 text-sky-200 border border-sky-700/50 font-mono text-[10px] font-bold shrink-0">P1</span>
+                  <span class="font-body text-body-sm text-dark-on-surface truncate">Heartbeat presence TTL</span>
+                </div>
+                <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+              </div>
+            </div>
+            <button type="button" class="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+              <span>Add requirement</span>
+            </button>
+          </div>
+          <div class="pt-gutter-sm border-t border-dark-outline-variant flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm text-dark-on-surface-variant">NFR TARGETS</span>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-mono text-[10px]">● Numeric target</span>
+            </div>
+            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-dark-on-surface truncate">Fan-out p99 latency</span>
+                <span class="font-mono text-[11px] font-bold text-dark-primary shrink-0">120 ms</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-dark-on-surface truncate">Concurrent WebSockets</span>
+                <span class="font-mono text-[11px] text-dark-on-surface-variant shrink-0">500K</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-body text-body-sm text-dark-on-surface truncate">Service availability</span>
+                <span class="font-mono text-[11px] text-dark-on-surface-variant shrink-0">99.99%</span>
+              </div>
+              <button type="button" class="font-mono text-[11px] text-dark-primary hover:underline shrink-0">▸</button>
+            </div>
+            <div>
+              <button type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+                <span>Add NFR</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -241,14 +309,30 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section class="flex-1 bg-dark-surface-container-low drafting-grid relative flex flex-col justify-between p-gutter-lg min-h-[720px]">
 
         <div class="flex items-center justify-between gap-gutter-sm flex-wrap z-10">
-          <div class="inline-flex items-center gap-1 p-1 rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Service</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Event Broker</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Database</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Cache</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm flex items-center gap-1">
+          <div class="inline-flex items-center gap-0.5 p-1 rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
+            <button type="button" class="px-2 py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">devices</span>
+              <span>Client</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">api</span>
+              <span>API Gateway</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">dns</span>
+              <span>Service</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-sky-400" aria-hidden="true">hub</span>
+              <span>Event Broker</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-emerald-400" aria-hidden="true">storage</span>
+              <span>Database</span>
+            </button>
+            <button type="button" class="px-2 py-1 rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm flex items-center gap-1">
               <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
-              <span>Custom</span>
+              <span>All Roles / Custom</span>
             </button>
           </div>
           <span class="font-mono text-mono-sm text-dark-primary bg-dark-surface-container-lowest px-gutter-md py-gutter-xs rounded-full border border-dark-primary">
@@ -321,37 +405,69 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md z-10">
+        <div class="flex items-end justify-between gap-gutter-md flex-wrap z-10">
           <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
             <div class="flex items-center gap-gutter-md flex-wrap">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
-            <span class="font-mono text-mono-sm text-dark-on-surface">── Sync</span>
-            <span class="font-mono text-mono-sm text-dark-primary">- - Async</span>
-            <span class="font-mono text-mono-sm text-sky-400">··· Stream</span>
-          </div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-on-surface">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#E4E1E6" stroke-width="1.8"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#E4E1E6"></polygon>
+                </svg>
+                <span>Sync</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-primary">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#B4C5FF" stroke-width="1.8" stroke-dasharray="4 3"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#B4C5FF"></polygon>
+                </svg>
+                <span>Async</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-sky-400">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#38BDF8" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#38BDF8"></polygon>
+                </svg>
+                <span>Streaming</span>
+              </span>
+            </div>
             <span class="font-body text-[11px] text-dark-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
-          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm font-mono text-mono-sm">
-            <span>−</span><span class="px-1">100%</span><span>+</span>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+            <button type="button" aria-label="Zoom out" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">−</button>
+            <span class="font-mono text-mono-sm text-dark-on-surface tabular-nums px-gutter-xs">100%</span>
+            <button type="button" aria-label="Zoom in" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">+</button>
+            <span class="text-dark-outline-variant" aria-hidden="true">|</span>
+            <button type="button" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm">Fit</button>
           </div>
         </div>
       </section>
 
       <!-- RIGHT: REUSABLE SELECTION INSPECTOR (CUSTOM COMPONENT CREATION STATE) -->
       <aside aria-label="Selection Inspector" class="w-[320px] shrink-0 bg-dark-surface-container-lowest border-l border-dark-outline-variant flex flex-col">
-        <div class="px-gutter-lg py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between">
-          <div class="flex items-center gap-gutter-xs">
-            <span class="material-symbols-outlined text-title-md text-dark-primary" aria-hidden="true">tune</span>
-            <span class="font-label text-label-md text-dark-on-surface">Selection Inspector</span>
+        <div class="px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">tune</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Selection inspector</span>
+            </div>
+            <button type="button" aria-label="Close inspector" class="p-1 rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
           </div>
-          <span class="px-gutter-sm py-0.5 rounded-full bg-dark-surface-variant text-dark-primary font-mono text-mono-sm">CUSTOM</span>
+          <div class="rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant px-2 py-1 flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 font-mono text-[11px] text-dark-on-surface truncate">
+              <span class="px-1.5 py-0.5 rounded-sm bg-dark-primary/15 text-dark-primary font-mono text-[10px] font-bold shrink-0">CUSTOM</span>
+              <span class="truncate">Tenant Shard Router · Regional Router</span>
+            </div>
+          </div>
         </div>
 
-        <div class="p-gutter-lg flex-1 flex flex-col gap-gutter-md">
+        <div class="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
           <!-- Role Selector -->
           <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">Architectural Role</span>
-            <select class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-dark-on-surface-variant">Role</span>
+            <select class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
               <option>Service</option>
               <option>Event Broker</option>
               <option>Database</option>
@@ -362,61 +478,95 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Custom Role Name (Required when Role is Custom Component) -->
           <label class="flex flex-col gap-1">
             <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-dark-primary">Custom Role Name *</span>
+              <span class="font-label text-label-sm uppercase text-dark-primary">Custom Role Name *</span>
               <span class="font-mono text-[11px] text-dark-primary">Required</span>
             </div>
-            <input type="text" value="Tenant Shard Router" class="rounded-lg bg-dark-surface-container-low border border-dark-primary px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+            <input type="text" value="Tenant Shard Router" class="rounded-lg bg-dark-surface-container-low border border-dark-primary px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
           </label>
 
-          <!-- Display Name -->
+          <!-- Label -->
           <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">Display Name</span>
-            <input type="text" value="Regional Router" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-dark-on-surface-variant">Label</span>
+            <input type="text" value="Regional Router" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
           </label>
 
-          <!-- Optional Technology (Left Empty to show it is not required) -->
-          <label class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-dark-on-surface-variant">Technology</span>
-              <span class="font-mono text-[11px] text-dark-on-surface-variant">Optional</span>
-            </div>
-            <input type="text" value placeholder="None selected (optional)" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-0">
-          </label>
+          <!-- More details (optional) -->
+          <details open class="pt-1 group">
+            <summary class="cursor-pointer select-none inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full border border-dark-primary/40 bg-dark-surface-container-low font-label text-label-sm text-dark-on-surface hover:border-dark-primary list-none">
+              <span class="material-symbols-outlined text-[15px] text-dark-primary" aria-hidden="true">expand_more</span>
+              <span>More details <span class="text-dark-on-surface-variant font-normal">(optional)</span></span>
+            </summary>
 
-          <!-- Optional Subtitle -->
-          <label class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-dark-on-surface-variant">Subtitle / Capacity</span>
-              <span class="font-mono text-[11px] text-dark-on-surface-variant">Optional</span>
-            </div>
-            <input type="text" value="EU-West · 10K/shard" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
-          </label>
+            <div class="pt-gutter-sm pl-gutter-sm border-l border-dark-outline-variant/60 ml-2 mt-1.5 flex flex-col gap-gutter-sm">
+              <!-- Technology (optional) -->
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-dark-on-surface-variant">TECHNOLOGY <span class="font-normal">(optional)</span></span>
+                <input type="text" value placeholder="None selected (optional)" class="rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant px-gutter-sm py-1.5 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-0">
+              </label>
 
-          <!-- Icon Selector -->
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-dark-on-surface-variant">Icon</span>
-              <span class="font-mono text-[11px] text-dark-primary">alt_route</span>
+              <!-- Subtitle (optional) -->
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-dark-on-surface-variant">SUBTITLE <span class="font-normal">(optional)</span></span>
+                <input type="text" value="EU-West · 10K/shard" class="rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+              </label>
+
+              <!-- Icon Selector -->
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant">ICON</span>
+                  <span class="font-mono text-[11px] text-dark-primary">alt_route</span>
+                </div>
+                <div class="grid grid-cols-6 gap-1">
+                  <button type="button" class="h-8 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">alt_route</span></button>
+                  <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">extension</span></button>
+                  <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">dns</span></button>
+                  <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">hub</span></button>
+                  <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">memory</span></button>
+                  <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">shield</span></button>
+                </div>
+              </div>
+
+              <!-- Annotations (optional) -->
+              <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant">ANNOTATIONS <span class="font-normal">(optional)</span></span>
+                <div class="flex items-center gap-1.5">
+                  <input type="text" value="Routes group channels to isolated shards" class="flex-1 min-w-0 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+                  <button type="button" aria-label="Remove note" class="p-1 text-dark-on-surface-variant hover:text-dark-error shrink-0">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+                <div>
+                  <button type="button" class="inline-flex items-center gap-1 font-label text-label-sm text-dark-primary hover:underline">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+                    <span>Add note</span>
+                  </button>
+                </div>
+              </div>
             </div>
-            <div class="grid grid-cols-6 gap-1">
-              <button type="button" class="h-8 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">alt_route</span></button>
-              <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">extension</span></button>
-              <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">dns</span></button>
-              <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">hub</span></button>
-              <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">memory</span></button>
-              <button type="button" class="h-8 rounded bg-dark-surface-container-low border border-dark-outline-variant flex items-center justify-center"><span class="material-symbols-outlined text-title-sm">shield</span></button>
+          </details>
+
+          <!-- Connections Section -->
+          <div class="pt-gutter-sm border-t border-dark-outline-variant flex flex-col gap-gutter-xs mt-1">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-dark-on-surface-variant">Connections</span>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-dark-on-surface-variant">CONNECT TO</span>
+              <select class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
+                <option selected>Chat Service</option>
+                <option>Message Bus</option>
+                <option>Message Store</option>
+              </select>
+            </label>
+            <div class="pt-0.5">
+              <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+                <span>Add connection</span>
+              </button>
             </div>
           </div>
-
-          <!-- Annotations -->
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">Annotations</span>
-            <textarea rows="2" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0 resize-none">Routes large group channels to isolated partition shards without coupling to a specific proxy vendor.</textarea>
-          </label>
         </div>
 
-        <div class="px-gutter-lg py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container-low flex items-center justify-between">
-          <button type="button" class="font-label text-label-sm text-dark-error hover:underline">Delete node</button>
+        <div class="px-gutter-md py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container-low flex items-center justify-between">
+          <button type="button" class="font-label text-label-sm text-dark-error hover:underline">Delete component</button>
           <span class="font-mono text-[11px] text-dark-on-surface-variant">role: custom</span>
         </div>
       </aside>
