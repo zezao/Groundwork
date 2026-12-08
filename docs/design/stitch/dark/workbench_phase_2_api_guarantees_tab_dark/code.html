@@ -381,6 +381,37 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </div>
             </section>
 
+            <!-- Data Flow (Collapsible Summary Rows + + Add data flow step pill) -->
+            <section class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-dark-outline-variant">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">DATA FLOW</h2>
+                <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">2 steps</span>
+              </div>
+              <p class="font-body text-body-sm text-dark-on-surface-variant">Optional. Document a multi-step processing flow only when it matters.</p>
+              <div class="flex flex-col gap-1.5">
+                <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-mono text-[10px] font-bold text-dark-on-surface-variant shrink-0">1.</span>
+                    <span class="font-body text-body-sm text-dark-on-surface truncate">Client sends message → Chat Service persists &amp; publishes to Kafka.</span>
+                  </div>
+                  <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                </div>
+                <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-mono text-[10px] font-bold text-dark-on-surface-variant shrink-0">2.</span>
+                    <span class="font-body text-body-sm text-dark-on-surface truncate">Delivery Worker consumes from Kafka → fans out over WebSockets.</span>
+                  </div>
+                  <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                </div>
+              </div>
+              <div>
+                <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                  <span>Add data flow step</span>
+                </button>
+              </div>
+            </section>
+
           </div>
         </div>
       </aside>

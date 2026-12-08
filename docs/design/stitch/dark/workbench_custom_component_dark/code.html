@@ -464,16 +464,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
 
         <div class="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
-          <!-- Role Selector -->
-          <label class="flex flex-col gap-1">
+          <!-- Role Selector (Option 4 Custom Combobox Trigger) -->
+          <div class="flex flex-col gap-1">
             <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-dark-on-surface-variant">Role</span>
-            <select class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-0">
-              <option>Service</option>
-              <option>Event Broker</option>
-              <option>Database</option>
-              <option selected>Custom Component</option>
-            </select>
-          </label>
+            <button type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary px-gutter-sm py-1.5 flex items-center justify-between gap-2 text-left transition-colors duration-state-change">
+              <span class="flex items-center gap-1.5 font-body text-body-sm text-dark-on-surface">
+                <span class="material-symbols-outlined text-[15px] text-dark-primary" aria-hidden="true">alt_route</span>
+                <span>Custom Component</span>
+              </span>
+              <span class="material-symbols-outlined text-[16px] text-dark-on-surface-variant" aria-hidden="true">expand_more</span>
+            </button>
+          </div>
 
           <!-- Custom Role Name (Required when Role is Custom Component) -->
           <label class="flex flex-col gap-1">

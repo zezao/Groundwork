@@ -14,6 +14,7 @@ Screens exported from Google Stitch, used as the visual reference for Groundwork
 ```text
 stitch/
   README.md
+  groundwork_design_system.md      # raw Stitch design-system export
   light/<light-folder>/code.html, screen.png
   dark/<dark-folder>/code.html, screen.png
 ```
@@ -33,14 +34,18 @@ Light and dark folders are not always named identically because each theme is ex
 | `workbench_custom_component_creation` | `workbench_custom_component_dark` | Creating a custom component | §4 |
 | `workbench_selected_node_inspector` | `workbench_node_inspector_dark` | Selection Inspector, node selected | §4, §6.7 |
 | `workbench_selected_edge_inspector` | `workbench_edge_inspector_dark` | Selection Inspector, edge selected | §4, §6.7 |
+| `workbench_expanded_comboboxes_role_api_verb` | `workbench_expanded_comboboxes_role_api_verb_dark` | Workbench with the role and API-method comboboxes expanded | §4, §6.7 |
 | `edge_visual_semantics_legend` | — | Edge line-pattern semantics | §4 |
 | `workbench_phase_1_scoping_requirements` | `workbench_phase_1_scoping_requirements_dark` | Phase 1: clarifications, functional requirements, NFR targets, gate status | §4, §6.3 |
 | `workbench_phase_1_add_nfr_state` | `workbench_phase_1_add_nfr_state_dark` | Phase 1: adding an NFR with an optional structured target | §4, §6.8 |
 | `workbench_phase_1_edit_fr_state` | `workbench_phase_1_edit_fr_state_dark` | Phase 1: editing a functional requirement and its priority | §4 |
+| `workbench_phase_1_assumptions_capacity` | `workbench_phase_1_assumptions_capacity_dark` | Phase 1: assumptions and capacity estimates with math | §4 |
+| `workbench_phase_1_edit_assumption_math` | `workbench_phase_1_edit_assumption_math_dark` | Phase 1: editing an assumption and a capacity calculation | §4 |
 | `workbench_phase_2_entities_api` | `workbench_phase_2_entities_api_dark` | Phase 2: entities and API contracts in the Spec Drawer | §4 |
 | `workbench_phase_2_add_entity_state` | `workbench_phase_2_add_entity_state_dark` | Phase 2: adding an entity, fields, and relationships | §4, §6.8 |
 | `workbench_phase_2_entity_details_tab` | `workbench_phase_2_entity_details_tab_dark` | Phase 2: entity Details tab with purpose and lifecycle notes | §4 |
 | `workbench_phase_2_api_guarantees_tab` | `workbench_phase_2_api_guarantees_tab_dark` | Phase 2: API contract Guarantees tab | §4 |
+| `workbench_phase_2_edit_data_flow_step` | `workbench_phase_2_edit_data_flow_step_dark` | Phase 2: editing an optional data flow step | §4 |
 | `deep_dive_active_challenge` | `deep_dive_active_challenge_dark` | Deep Dive question with the hypothetical label | §4, §6.5 |
 | `deep_dive_recoverable_failure` | `deep_dive_recoverable_failure_dark` | Interviewer failure with Retry, Skip, Finish | §4, §5.6, §6.5 |
 | `deep_dive_completion_review` | `deep_dive_completion_review_dark` | Deep Dive completion review | §4, §6.5 |
@@ -48,6 +53,10 @@ Light and dark folders are not always named identically because each theme is ex
 | `evaluation_dashboard` | `evaluation_dashboard_dark` | Scorecard with verified evaluator | §4, §10.11 |
 | `evaluation_dashboard_unverified_model` | `evaluation_dashboard_unverified_dark` | Scorecard with unverified-model notice | §10.11 |
 | `evaluation_dashboard_stale_revision` | `evaluation_dashboard_stale_dark` | Scorecard with stale-revision banner | §9 |
+
+## Design system export
+
+`groundwork_design_system.md` is the raw design-system export bundled with the screens. `../design-system.md` is the curated reference and wins when the two differ. The export's Components section names `@components/*.html` sticker sheets; those files are not included in the Stitch export.
 
 ## Not included on purpose
 
