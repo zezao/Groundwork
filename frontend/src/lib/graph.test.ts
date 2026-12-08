@@ -10,6 +10,7 @@ import {
   insertEdge,
   insertNode,
   moveNode,
+  moveNodes,
   removeNodes,
   serializableGraph,
   setNode,
@@ -87,6 +88,18 @@ describe("graph domain operations", () => {
     expect(edited.document).not.toBe(moved.document);
     expect(edited.layout).toBe(moved.layout);
     expect(edited.document.nodes[0]?.label).toBe("Shortener");
+  });
+
+  it("moves a group of selected components in one presentation update", () => {
+    const before = stateWithNodes();
+    const moved = moveNodes(before, [
+      { id: "node_1", position: { x: 150, y: 100 } },
+      { id: "node_2", position: { x: 370, y: 100 } },
+    ]);
+    expect(moved.document).toBe(before.document);
+    expect(moved.layout.positions.node_1).toEqual({ x: 150, y: 100 });
+    expect(moved.layout.positions.node_2).toEqual({ x: 370, y: 100 });
+    expect(moveNodes(before, [])).toBe(before);
   });
 
   it("creates an unspecified edge and rejects a self connection", () => {

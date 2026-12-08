@@ -34,6 +34,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
 
     const schemaTab = screen.getByRole("tab", { name: "Schema & API" });
     expect(schemaTab).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByRole("button", { name: /Continue to Phase 2/ }),
+    ).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
     changeByLabel("Functional requirement 1", "Create short links");
@@ -55,6 +58,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       { timeout: 3000 },
     );
     expect(screen.getByLabelText("Requirements gate: passed")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Continue to Phase 2/ }),
+    ).not.toBeDisabled();
 
     const lastSave = api.saves[api.saves.length - 1];
     expect(lastSave?.functional_requirements).toHaveLength(2);

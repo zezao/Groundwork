@@ -13,16 +13,17 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
+  EMPTY_SELECTION,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
   type CanvasNode,
-  type CanvasSelection,
+  type CanvasSelectionState,
 } from "./adapter";
 import { FlowEdge } from "./FlowEdge";
 import { NodeCard } from "./NodeCard";
@@ -33,10 +34,10 @@ const edgeTypes: EdgeTypes = { groundwork: FlowEdge };
 export interface ArchitectureCanvasProps {
   document: GraphDocument;
   layout: GraphLayout;
-  selection: CanvasSelection | null;
+  selection: CanvasSelectionState;
   highlight: CanvasHighlight;
-  onSelect: (selection: CanvasSelection | null) => void;
-  onMoveNode: (nodeId: string, position: NodePosition) => void;
+  onSelectionChange: (selection: CanvasSelectionState) => void;
+  onMoveNodes: (moves: Array<{ id: string; position: NodePosition }>) => void;
   onConnect: (sourceId: string, targetId: string) => void;
   onDeleteNodes: (nodeIds: string[]) => void;
   onDeleteEdges: (edgeIds: string[]) => void;
@@ -47,19 +48,19 @@ export function ArchitectureCanvas({
   layout,
   selection,
   highlight,
-  onSelect,
-  onMoveNode,
+  onSelectionChange,
+  onMoveNodes,
   onConnect,
   onDeleteNodes,
   onDeleteEdges,
 }: ArchitectureCanvasProps) {
   const derivedNodes = useMemo(
-    () => toFlowNodes(document, layout, selection, highlight),
-    [document, layout, selection, highlight],
+    () => toFlowNodes(document, layout, null, highlight, selection.nodes),
+    [document, layout, selection.nodes, highlight],
   );
   const derivedEdges = useMemo(
-    () => toFlowEdges(document, selection, highlight),
-    [document, selection, highlight],
+    () => toFlowEdges(document, null, highlight, selection.edges),
+    [document, selection.edges, highlight],
   );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
@@ -86,6 +87,74 @@ export function ArchitectureCanvas({
     [],
   );
 
+  /*
+   * Selection is driven by explicit clicks rather than React Flow's
+   * `onSelectionChange` callback. The callback fires while the controlled
+   * `selected` props are syncing and would otherwise fight the inspector's
+   * selection state. Ctrl/Cmd (or Meta) toggles one element in the set.
+   */
+  const handleNodeClick = useCallback(
+    (event: MouseEvent, node: CanvasNode) => {
+      if (event.ctrlKey || event.metaKey) {
+        const alreadySelected = selection.nodes.includes(node.id);
+        onSelectionChange({
+          nodes: alreadySelected
+            ? selection.nodes.filter((id) => id !== node.id)
+            : [...selection.nodes, node.id],
+          edges: selection.edges,
+        });
+        return;
+      }
+      onSelectionChange({ nodes: [node.id], edges: [] });
+    },
+    [onSelectionChange, selection.nodes, selection.edges],
+  );
+
+  const handleEdgeClick = useCallback(
+    (event: MouseEvent, edge: CanvasFlowEdge) => {
+      if (event.ctrlKey || event.metaKey) {
+        const alreadySelected = selection.edges.includes(edge.id);
+        onSelectionChange({
+          nodes: selection.nodes,
+          edges: alreadySelected
+            ? selection.edges.filter((id) => id !== edge.id)
+            : [...selection.edges, edge.id],
+        });
+        return;
+      }
+      onSelectionChange({ nodes: [], edges: [edge.id] });
+    },
+    [onSelectionChange, selection.nodes, selection.edges],
+  );
+
+  const handleSelectionEnd = useCallback(() => {
+    onSelectionChange({
+      nodes: flowNodes.filter((node) => node.selected).map((node) => node.id),
+      edges: flowEdges.filter((edge) => edge.selected).map((edge) => edge.id),
+    });
+  }, [flowEdges, flowNodes, onSelectionChange]);
+
+  const handleNodeDragStart = useCallback(
+    (_: unknown, node: CanvasNode) => {
+      if (!selection.nodes.includes(node.id)) {
+        onSelectionChange({ nodes: [node.id], edges: [] });
+      }
+    },
+    [onSelectionChange, selection.nodes],
+  );
+
+  const handleNodeDragStop = useCallback(
+    (_: unknown, node: CanvasNode) => {
+      const moved = flowNodes.filter(
+        (entry) => entry.selected || entry.id === node.id,
+      );
+      onMoveNodes(
+        moved.map((entry) => ({ id: entry.id, position: entry.position })),
+      );
+    },
+    [flowNodes, onMoveNodes],
+  );
+
   const handleConnect = useCallback(
     (connection: Connection) => {
       if (
@@ -107,13 +176,15 @@ export function ArchitectureCanvas({
       edgeTypes={edgeTypes}
       onNodesChange={handleNodesChange}
       onEdgesChange={handleEdgesChange}
-      onNodeDragStop={(_, node) => onMoveNode(node.id, node.position)}
+      onNodeClick={handleNodeClick}
+      onEdgeClick={handleEdgeClick}
+      onPaneClick={() => onSelectionChange(EMPTY_SELECTION)}
+      onSelectionEnd={handleSelectionEnd}
+      onNodeDragStart={handleNodeDragStart}
+      onNodeDragStop={handleNodeDragStop}
       onConnect={handleConnect}
       onNodesDelete={(nodes) => onDeleteNodes(nodes.map((node) => node.id))}
       onEdgesDelete={(edges) => onDeleteEdges(edges.map((edge) => edge.id))}
-      onNodeClick={(_, node) => onSelect({ kind: "node", id: node.id })}
-      onEdgeClick={(_, edge) => onSelect({ kind: "edge", id: edge.id })}
-      onPaneClick={() => onSelect(null)}
       isValidConnection={(connection) =>
         Boolean(
           connection.source &&
@@ -126,6 +197,12 @@ export function ArchitectureCanvas({
       minZoom={0.25}
       maxZoom={1.75}
       deleteKeyCode={["Backspace", "Delete"]}
+      /* Left-click selects (and left-drag box-selects); the middle mouse
+       * button pans the viewport. */
+      panOnDrag={[1]}
+      selectionOnDrag
+      selectionKeyCode={null}
+      multiSelectionKeyCode={["Control", "Meta"]}
       nodesDraggable
       nodesConnectable
       elementsSelectable
@@ -137,7 +214,7 @@ export function ArchitectureCanvas({
         size={1}
         color="var(--gw-outline-variant)"
       />
-      <Controls showInteractive={false} position="top-right" />
+      <Controls showInteractive={false} position="bottom-right" />
     </ReactFlow>
   );
 }

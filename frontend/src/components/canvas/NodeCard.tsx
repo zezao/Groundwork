@@ -12,12 +12,12 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       data-testid={`gw-node-${id}`}
       data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "w-44 rounded-md border bg-surface-container-lowest px-3 py-2 motion-state",
+        "rounded-md bg-surface-container-lowest px-3 py-2 motion-state",
         selected
-          ? "border-primary ring-2 ring-primary"
+          ? "w-48 border-2 border-primary shadow-md ring-4 ring-primary/20"
           : highlighted
-            ? "border-info ring-2 ring-info"
-            : "border-outline-variant",
+            ? "w-44 border border-info ring-2 ring-info/30"
+            : "w-44 border border-outline-variant",
       )}
     >
       <Handle
@@ -26,22 +26,29 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
         className="gw-handle"
         aria-label={`${node.label} input`}
       />
-      <div className="flex items-center gap-1.5 text-on-surface-variant">
-        <RoleGlyph role={node.role} iconKey={node.icon_key} size={14} />
-        <span className="truncate font-label text-label-sm uppercase tracking-wide">
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
           {displayRole(node)}
         </span>
+        {node.technology ? (
+          <span className="max-w-[5.5rem] shrink-0 truncate rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
+            {node.technology}
+          </span>
+        ) : null}
       </div>
-      <div className="mt-0.5 truncate font-title text-title-sm text-on-surface">
-        {node.label}
+      <div className="mt-0.5 flex items-center gap-1.5">
+        <RoleGlyph
+          role={node.role}
+          iconKey={node.icon_key}
+          size={16}
+          className="shrink-0 text-primary"
+        />
+        <span className="truncate font-title text-title-sm text-on-surface">
+          {node.label}
+        </span>
       </div>
-      {node.technology ? (
-        <div className="truncate font-mono text-mono-sm text-on-surface-variant">
-          {node.technology}
-        </div>
-      ) : null}
       {node.subtitle ? (
-        <div className="mt-0.5 line-clamp-2 font-body text-body-sm text-on-surface-variant">
+        <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
           {node.subtitle}
         </div>
       ) : null}

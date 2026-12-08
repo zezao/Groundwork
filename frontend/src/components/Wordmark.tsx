@@ -55,7 +55,7 @@ export function Wordmark({ className, problemTitle }: WordmarkProps) {
           <span aria-hidden="true" className="text-outline-variant">
             /
           </span>
-          <span className="truncate font-body text-body-sm text-on-surface-variant">
+          <span className="truncate font-title text-title-md text-on-surface">
             {problemTitle}
           </span>
         </>

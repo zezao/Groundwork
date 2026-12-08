@@ -125,7 +125,7 @@ export function SpecDrawer({ workbench, onCollapse }: SpecDrawerProps) {
   return (
     <aside
       aria-label="Spec drawer"
-      className="flex w-[420px] shrink-0 flex-col border-r border-outline-variant bg-surface-container-lowest"
+      className="flex min-h-0 w-[420px] shrink-0 flex-col overflow-hidden border-r border-outline-variant bg-surface-container-lowest"
     >
       {workbench.phaseError ? (
         <div

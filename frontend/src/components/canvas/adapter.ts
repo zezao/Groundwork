@@ -32,6 +32,22 @@ export interface CanvasSelection {
   id: string;
 }
 
+/**
+ * The set of canvas elements the candidate has selected. Node and edge
+ * selections are tracked independently so a box selection can include both,
+ * and the inspector can offer bulk actions.
+ */
+export interface CanvasSelectionState {
+  nodes: string[];
+  edges: string[];
+}
+
+export const EMPTY_SELECTION: CanvasSelectionState = { nodes: [], edges: [] };
+
+export function totalSelected(selection: CanvasSelectionState): number {
+  return selection.nodes.length + selection.edges.length;
+}
+
 export function edgeDashArray(
   pattern: InteractionPattern,
 ): string | undefined {
@@ -70,8 +86,13 @@ export function toFlowNodes(
   layout: GraphLayout,
   selection: CanvasSelection | null,
   highlight: CanvasHighlight,
+  selectedNodeIds?: string[],
 ): CanvasNode[] {
   const highlighted = new Set(highlight.nodes);
+  const selected = new Set(
+    selectedNodeIds ??
+      (selection?.kind === "node" ? [selection.id] : []),
+  );
   return document.nodes.map((node) => {
     const position = layout.positions[node.id] ?? { x: 0, y: 0 };
     return {
@@ -79,7 +100,7 @@ export function toFlowNodes(
       type: "groundwork" as const,
       position: { x: position.x, y: position.y },
       data: { node, highlighted: highlighted.has(node.id) },
-      selected: selection?.kind === "node" && selection.id === node.id,
+      selected: selected.has(node.id),
       ariaLabel: `Component: ${node.label}. Role: ${displayRole(node)}.`,
       className: "gw-node",
       draggable: true,
@@ -107,11 +128,16 @@ export function toFlowEdges(
   document: GraphDocument,
   selection: CanvasSelection | null,
   highlight: CanvasHighlight,
+  selectedEdgeIds?: string[],
 ): CanvasFlowEdge[] {
   const highlighted = new Set(highlight.edges);
+  const selected = new Set(
+    selectedEdgeIds ??
+      (selection?.kind === "edge" ? [selection.id] : []),
+  );
   return document.edges.map((edge) => {
     const isHighlighted = highlighted.has(edge.id);
-    const isSelected = selection?.kind === "edge" && selection.id === edge.id;
+    const isSelected = selected.has(edge.id);
     return {
       id: edge.id,
       type: "groundwork" as const,

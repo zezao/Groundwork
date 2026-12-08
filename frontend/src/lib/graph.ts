@@ -64,6 +64,32 @@ export const ROLE_OPTIONS: Array<{ value: NodeRole; label: string }> =
     label: ROLE_META[role].label,
   }));
 
+/**
+ * Role-first palette tint. The palette uses the semantic accent that matches
+ * each role family, while node cards use the cobalt focus color.
+ */
+const ROLE_PALETTE_TONE: Record<NodeRole, string> = {
+  client: "text-primary",
+  service: "text-primary",
+  api_gateway: "text-primary",
+  load_balancer: "text-secondary",
+  database: "text-success",
+  cache: "text-warning",
+  event_broker: "text-info",
+  message_queue: "text-info",
+  object_storage: "text-success",
+  worker: "text-secondary",
+  cdn: "text-secondary",
+  search_index: "text-secondary",
+  rate_limiter: "text-primary",
+  external_system: "text-secondary",
+  custom: "text-primary",
+};
+
+export function rolePaletteTone(role: NodeRole): string {
+  return ROLE_PALETTE_TONE[role];
+}
+
 export const PROTOCOL_OPTIONS: Array<{ value: ProtocolKind; label: string }> = [
   { value: "http_rest", label: "HTTP REST" },
   { value: "graphql", label: "GraphQL" },
@@ -246,6 +272,17 @@ export function moveNode(
       positions: { ...state.layout.positions, [nodeId]: position },
     },
   };
+}
+
+export function moveNodes(
+  state: GraphState,
+  updates: Array<{ id: string; position: NodePosition }>,
+): GraphState {
+  let next = state;
+  for (const update of updates) {
+    next = moveNode(next, update.id, update.position);
+  }
+  return next;
 }
 
 export function setNode(

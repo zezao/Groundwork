@@ -13,6 +13,7 @@ import {
   nfrHasNumericTarget,
 } from "../../lib/artifacts";
 import type { FunctionalRequirement, NonFunctionalRequirement, SnapshotArtifacts } from "../../contracts";
+import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
@@ -131,6 +132,12 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   const requirementWithTarget = artifacts.non_functional_requirements.some(
     (nfr) => nfrHasNumericTarget(nfr),
   );
+  const phase2Unlocked = (workbench.session?.unlocked_phase ?? 1) >= 2;
+  const phase1Gate = workbench.session?.gates.phase_1;
+  const phase2Blocker =
+    phase1Gate?.issues[0] !== undefined
+      ? gateMessage(phase1Gate.issues[0].code, phase1Gate.issues[0].message)
+      : "Complete the Phase 1 gate to continue.";
 
   function addRequirement(afterId: string | null = null): void {
     const id = newRequirementId(artifacts);
@@ -474,6 +481,37 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           )}
           <Button variant="secondary" size="sm" className="self-start" onClick={() => addEstimate()}>
             Add estimate
+          </Button>
+        </section>
+
+        <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+          <SectionHeader title="Next phase" />
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Phase 2 · Core Entities &amp; API. Define the system&rsquo;s nouns
+            and the contracts clients use.
+          </p>
+          {phase2Unlocked ? null : (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              {phase2Blocker}
+            </p>
+          )}
+          <Button
+            className="self-start"
+            disabled={!phase2Unlocked || workbench.changingPhase}
+            onClick={() => void workbench.changePhase(2)}
+          >
+            {workbench.changingPhase
+              ? "Opening Phase 2…"
+              : "Continue to Phase 2 · Entities & API"}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14M14 7l5 5-5 5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </Button>
         </section>
       </div>

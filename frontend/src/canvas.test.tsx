@@ -21,24 +21,23 @@ describe("architecture canvas", () => {
     });
     fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
     expect(screen.getByLabelText("Selection inspector")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Label"), {
+    fireEvent.change(screen.getByLabelText("Display name"), {
       target: { value: "Redirect service" },
     });
 
     fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
-    fireEvent.change(screen.getByLabelText("Label"), {
+    fireEvent.change(screen.getByLabelText("Display name"), {
       target: { value: "Link store" },
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     expect(
-      await screen.findByRole("button", { name: "Delete connection" }),
+      await screen.findByRole("button", { name: "Delete edge" }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /More details/ }));
-    fireEvent.change(screen.getByLabelText("Interaction pattern"), {
-      target: { value: "asynchronous" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /Asynchronous/ }));
 
     await waitFor(
       () => {
@@ -59,5 +58,31 @@ describe("architecture canvas", () => {
     expect(
       await screen.findByLabelText("Architecture gate: satisfied"),
     ).toBeInTheDocument();
+  });
+
+  it("selects with the left click and adds to the selection with Ctrl+click", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+
+    const service = await screen.findByTestId("gw-node-node_1");
+    const database = await screen.findByTestId("gw-node-node_2");
+
+    fireEvent.click(service);
+    expect(screen.getByRole("button", { name: "Delete node" })).toBeInTheDocument();
+
+    fireEvent.click(database, { ctrlKey: true });
+    expect(
+      await screen.findByRole("button", { name: "Delete 2 selected" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 selected" }));
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
   });
 });

@@ -125,6 +125,11 @@ export interface GateStripProps {
  */
 export function GateStrip({ workbench, onOpenShortcuts }: GateStripProps) {
   const { session } = workbench;
+  const readyForSubmission =
+    session !== null &&
+    session.gates.phase_1.passed &&
+    session.gates.phase_2.passed &&
+    session.gates.phase_3.passed;
   return (
     <footer className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-outline-variant bg-surface-container-lowest px-4 font-mono text-mono-sm text-on-surface-variant">
       <SaveState workbench={workbench} />
@@ -141,13 +146,21 @@ export function GateStrip({ workbench, onOpenShortcuts }: GateStripProps) {
         <GateSegment label="Architecture" result={session?.gates.phase_3} available={session !== null} />
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenShortcuts}
-        className="hidden rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-label text-label-sm motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline"
-      >
-        Press ? for shortcuts
-      </button>
+      <div className="flex items-center gap-2">
+        {readyForSubmission ? (
+          <span className="hidden items-center gap-1.5 rounded-full border border-success bg-success-container px-2 py-0.5 font-label text-label-sm text-on-success-container md:inline-flex">
+            <CheckIcon />
+            Ready to submit
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={onOpenShortcuts}
+          className="hidden rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-label text-label-sm motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary xl:inline"
+        >
+          Press ? for shortcuts
+        </button>
+      </div>
     </footer>
   );
 }

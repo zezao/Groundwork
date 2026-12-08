@@ -4,13 +4,15 @@ function Pattern({
   label,
   dash,
   cap,
+  tone,
 }: {
   label: string;
   dash?: string;
   cap?: "round";
+  tone: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-on-surface-variant">
+    <span className={cn("inline-flex items-center gap-1.5 font-mono text-mono-sm", tone)}>
       <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
         <line
           x1="0"
@@ -34,7 +36,7 @@ export function EdgeLegend({ className }: { className?: string }) {
     <section
       aria-label="Edge legend"
       className={cn(
-        "max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 shadow-sm",
+        "rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-1.5 shadow-sm",
         className,
       )}
     >
@@ -42,11 +44,11 @@ export function EdgeLegend({ className }: { className?: string }) {
         <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
           Edges
         </span>
-        <Pattern label="Sync" />
-        <Pattern label="Async" dash="6 4" />
-        <Pattern label="Stream" dash="1.5 3.5" cap="round" />
+        <Pattern label="Sync" tone="text-on-surface" />
+        <Pattern label="Async" dash="6 4" tone="text-primary" />
+        <Pattern label="Stream" dash="1.5 3.5" cap="round" tone="text-info" />
       </div>
-      <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-on-surface-variant">
         Arrows point from the caller or publisher to the receiver.
       </p>
     </section>

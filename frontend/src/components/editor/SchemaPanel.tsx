@@ -8,6 +8,7 @@ import {
   newDataFlowStepId,
   newEntityId,
 } from "../../lib/artifacts";
+import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
@@ -141,6 +142,12 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
   }
 
   const entityTargets = artifacts.entities.filter((entity) => entity.name.trim().length > 0);
+  const phase3Unlocked = (workbench.session?.unlocked_phase ?? 1) >= 3;
+  const phase2Gate = workbench.session?.gates.phase_2;
+  const phase3Blocker =
+    phase2Gate?.issues[0] !== undefined
+      ? gateMessage(phase2Gate.issues[0].code, phase2Gate.issues[0].message)
+      : "Complete the Phase 2 gate to continue.";
 
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -631,6 +638,37 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
           }}
         >
           Add data flow step
+        </Button>
+      </section>
+
+      <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+        <SectionHeader title="Next phase" />
+        <p className="font-body text-body-sm text-on-surface-variant">
+          Phase 3 · Architecture. Draw the high-level design on the canvas and
+          refine it with Deep Dives.
+        </p>
+        {phase3Unlocked ? null : (
+          <p className="font-body text-body-sm text-on-surface-variant">
+            {phase3Blocker}
+          </p>
+        )}
+        <Button
+          className="self-start"
+          disabled={!phase3Unlocked || workbench.changingPhase}
+          onClick={() => void workbench.changePhase(3)}
+        >
+          {workbench.changingPhase
+            ? "Opening Phase 3…"
+            : "Continue to Phase 3 · Architecture"}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M5 12h14M14 7l5 5-5 5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </Button>
       </section>
     </div>
