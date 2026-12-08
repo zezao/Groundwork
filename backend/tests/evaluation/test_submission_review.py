@@ -89,8 +89,6 @@ async def test_review_reports_the_next_immutable_revision_number(
 
     session_id = await create_session(api_client)
     await seed_design(api_client, session_id)
-    # Seed several autosaves so the draft counter is far ahead of the immutable
-    # revision counter.
     for _ in range(3):
         await seed_design(api_client, session_id)
 

@@ -195,10 +195,6 @@ export function ScorecardView({
 }: ScorecardViewProps) {
   const [filter, setFilter] = useState<string>("all");
   const evaluator = scorecard.evaluator;
-  // The backend compares the evaluated semantic hash with the current draft's
-  // semantic hash (spec §5.4, §8.3). The client never re-derives staleness from
-  // a cached session snapshot: Deep Dive and clarification changes are not
-  // mirrored into that snapshot, which produced false "stale" scorecards.
   const stale = scorecard.stale;
   const totals = outcomeTotals(scorecard.dimensions);
 
