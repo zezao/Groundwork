@@ -250,61 +250,128 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </p>
             </section>
 
-            <div class="p-gutter-lg flex flex-col gap-gutter-lg">
+            <div class="p-gutter-lg flex flex-col gap-gutter-md">
               <!-- Clarifications -->
               <section class="flex flex-col gap-gutter-sm pb-gutter-md border-b border-dark-outline-variant">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-gutter-xs">
                   <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">CLARIFICATIONS</h2>
-                  <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-mono-sm">2/5</span>
+                  <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">1/5 asked</span>
                 </div>
                 <div class="pl-gutter-sm border-l-2 border-dark-outline-variant flex flex-col gap-1">
                   <p class="font-body text-body-sm text-dark-on-surface">Q: Max group channel size and concurrent online users?</p>
                   <p class="font-body text-body-sm text-dark-on-surface-variant">A: Up to 10,000 members per channel; 500K concurrent WebSocket connections.</p>
                 </div>
+                <div>
+                  <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                    <span>Ask question</span>
+                  </button>
+                </div>
               </section>
 
-              <!-- Functional Requirements -->
+              <!-- Functional Requirements (Option 4A: P0/P1/P2 Badges + + Add requirement pill) -->
               <section class="flex flex-col gap-gutter-sm pb-gutter-md border-b border-dark-outline-variant">
-                <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">FUNCTIONAL REQUIREMENTS</h2>
-                <ul class="divide-y divide-dark-surface-variant">
-                  <li class="py-gutter-xs flex items-baseline gap-gutter-sm">
-                    <span class="font-mono text-mono-sm text-dark-primary shrink-0">FR-1</span>
-                    <span class="font-body text-body-sm text-dark-on-surface">Send &amp; persist 1:1 and group messages with idempotent client IDs.</span>
-                  </li>
-                  <li class="py-gutter-xs flex items-baseline gap-gutter-sm">
-                    <span class="font-mono text-mono-sm text-dark-primary shrink-0">FR-2</span>
-                    <span class="font-body text-body-sm text-dark-on-surface">Real-time fan-out over persistent WebSockets with offline catch-up.</span>
-                  </li>
-                  <li class="py-gutter-xs flex items-baseline gap-gutter-sm">
-                    <span class="font-mono text-mono-sm text-dark-primary shrink-0">FR-3</span>
-                    <span class="font-body text-body-sm text-dark-on-surface">Heartbeat-driven online/last-seen presence per user.</span>
-                  </li>
-                </ul>
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">FUNCTIONAL REQUIREMENTS</h2>
+                  <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">3 recorded</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <button type="button" title="Cycle priority" class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-[10px] font-bold shrink-0">P0</button>
+                      <span class="font-body text-body-sm text-dark-on-surface truncate">Send &amp; persist 1:1 and group messages with idempotent client IDs.</span>
+                    </div>
+                    <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                  </div>
+                  <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <button type="button" title="Cycle priority" class="px-1.5 py-0.5 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-[10px] font-bold shrink-0">P0</button>
+                      <span class="font-body text-body-sm text-dark-on-surface truncate">Real-time fan-out over persistent WebSockets with offline catch-up.</span>
+                    </div>
+                    <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                  </div>
+                  <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <button type="button" title="Cycle priority" class="px-1.5 py-0.5 rounded-sm bg-sky-900/60 text-sky-200 border border-sky-700/50 font-mono text-[10px] font-bold shrink-0">P1</button>
+                      <span class="font-body text-body-sm text-dark-on-surface truncate">Heartbeat-driven online/last-seen presence per user.</span>
+                    </div>
+                    <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                  </div>
+                </div>
+                <div>
+                  <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                    <span>Add requirement</span>
+                  </button>
+                </div>
               </section>
 
-              <!-- NFRs -->
+              <!-- NFR Targets & Math (Option 4A: Labeled 2x2 Grid + Collapsed Summaries + + Add NFR pill) -->
               <section class="flex flex-col gap-gutter-sm">
-                <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">NFR TARGETS &amp; MATH</h2>
-                <div class="w-full border-y border-dark-outline-variant">
-                  <table class="w-full text-left border-collapse">
-                    <tbody class="divide-y divide-dark-surface-variant">
-                      <tr>
-                        <td class="py-gutter-xs pr-gutter-sm font-body text-body-sm text-dark-on-surface">Fan-out p99</td>
-                        <td class="py-gutter-xs pr-gutter-sm font-mono text-mono-sm text-dark-primary tabular-nums">&lt; 120 ms</td>
-                        <td class="py-gutter-xs font-body text-body-sm text-dark-on-surface-variant">Same region</td>
-                      </tr>
-                      <tr>
-                        <td class="py-gutter-xs pr-gutter-sm font-body text-body-sm text-dark-on-surface">WS Conns</td>
-                        <td class="py-gutter-xs pr-gutter-sm font-mono text-mono-sm text-dark-primary tabular-nums">500K</td>
-                        <td class="py-gutter-xs font-body text-body-sm text-dark-on-surface-variant">~2.8K msg/s</td>
-                      </tr>
-                      <tr>
-                        <td class="py-gutter-xs pr-gutter-sm font-body text-body-sm text-dark-on-surface">Availability</td>
-                        <td class="py-gutter-xs pr-gutter-sm font-mono text-mono-sm text-dark-primary tabular-nums">99.99%</td>
-                        <td class="py-gutter-xs font-body text-body-sm text-dark-on-surface-variant">Multi-AZ</td>
-                      </tr>
-                    </tbody>
-                  </table>
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <h2 data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">NFR TARGETS &amp; MATH</h2>
+                  <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-label text-label-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    <span>Numeric target</span>
+                  </span>
+                </div>
+                <p class="font-body text-body-sm text-dark-on-surface-variant">
+                  Write a number in the NFR text, or set a structured threshold, to satisfy the Phase 1 gate.
+                </p>
+
+                <!-- Active Expanded NFR Card -->
+                <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-lowest p-gutter-sm flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="font-body text-body-sm font-medium text-dark-on-surface">Fan-out delivery p99 latency</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 font-mono text-mono-sm">● Recorded</span>
+                      <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline">Done ▾</button>
+                      <button type="button" aria-label="Remove NFR" class="text-dark-on-surface-variant hover:text-dark-error">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-1">
+                      <div class="font-mono text-[10px] text-dark-on-surface-variant px-0.5">METRIC</div>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">p99 latency</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-primary p-1.5 flex flex-col gap-1">
+                      <div class="font-mono text-[10px] text-dark-primary px-0.5">THRESHOLD</div>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-primary/60 px-1.5 py-0.5 font-mono text-[11px] font-bold text-dark-on-surface tabular-nums truncate">120</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-1">
+                      <div class="font-mono text-[10px] text-dark-on-surface-variant px-0.5">UNIT</div>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">ms</div>
+                    </div>
+                    <div class="rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-1.5 flex flex-col gap-1">
+                      <div class="font-mono text-[10px] text-dark-on-surface-variant px-0.5">SCOPE</div>
+                      <div class="rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant/80 px-1.5 py-0.5 font-mono text-[11px] text-dark-on-surface truncate">same region</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Collapsed NFR Summary Cards -->
+                <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-body text-body-sm text-dark-on-surface truncate">Concurrent WebSockets</span>
+                    <span class="font-mono text-[11px] text-dark-on-surface-variant shrink-0">500K · ~2.8K msg/s</span>
+                  </div>
+                  <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                </div>
+                <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container-low/60 px-gutter-sm py-2 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-body text-body-sm text-dark-on-surface truncate">Service availability</span>
+                    <span class="font-mono text-[11px] text-dark-on-surface-variant shrink-0">99.99% · multi-AZ</span>
+                  </div>
+                  <button type="button" class="font-mono text-mono-sm text-dark-primary hover:underline shrink-0">▸</button>
+                </div>
+
+                <div>
+                  <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary font-label text-label-sm text-dark-primary transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+                    <span>Add NFR</span>
+                  </button>
                 </div>
               </section>
             </div>

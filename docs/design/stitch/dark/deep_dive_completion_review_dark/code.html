@@ -313,10 +313,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <div class="flex items-center justify-between gap-gutter-md flex-wrap z-10">
           <div class="inline-flex items-center gap-1 p-1 rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm flex-wrap">
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Service</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Event Broker</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm">Database</button>
-            <button type="button" class="px-gutter-sm py-1 rounded-full bg-dark-surface-container text-dark-primary border border-dark-primary/30 font-label text-label-sm">+ Custom</button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">devices</span>
+              <span>Client</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">api</span>
+              <span>API Gateway</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">dns</span>
+              <span>Service</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-sky-400" aria-hidden="true">hub</span>
+              <span>Event Broker</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-emerald-400" aria-hidden="true">storage</span>
+              <span>Database</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full text-dark-on-surface hover:bg-dark-surface-container-low font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm text-amber-300" aria-hidden="true">bolt</span>
+              <span>Cache</span>
+            </button>
+            <button type="button" class="px-gutter-sm py-1 rounded-full bg-dark-surface-container text-dark-primary border border-dark-primary/30 font-label text-label-sm flex items-center gap-1">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
+              <span>All Roles / Custom</span>
+            </button>
           </div>
 
           <span class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-lowest px-gutter-md py-gutter-xs rounded-full border border-dark-outline-variant">
@@ -342,18 +366,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <div id="diagram-nodes" class="absolute inset-0"></div>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md z-10">
+        <div class="flex items-end justify-between gap-gutter-md flex-wrap z-10">
           <div class="inline-flex flex-col gap-0.5 px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
             <div class="flex items-center gap-gutter-md flex-wrap">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
-            <span class="font-mono text-mono-sm text-dark-on-surface">── Sync</span>
-            <span class="font-mono text-mono-sm text-dark-primary">- - Async</span>
-            <span class="font-mono text-mono-sm text-sky-400">··· Stream</span>
-          </div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant">EDGES</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-on-surface">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#E4E1E6" stroke-width="1.8"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#E4E1E6"></polygon>
+                </svg>
+                <span>Sync</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-dark-primary">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#B4C5FF" stroke-width="1.8" stroke-dasharray="4 3"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#B4C5FF"></polygon>
+                </svg>
+                <span>Async</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-sky-400">
+                <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+                  <line x1="0" y1="5" x2="18" y2="5" stroke="#38BDF8" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"></line>
+                  <polygon points="18,2 24,5 18,8" fill="#38BDF8"></polygon>
+                </svg>
+                <span>Streaming</span>
+              </span>
+            </div>
             <span class="font-body text-[11px] text-dark-on-surface-variant">Arrows point from the caller or publisher to the receiver.</span>
           </div>
-          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm font-mono text-mono-sm">
-            <span>−</span><span class="px-1">100%</span><span>+</span>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant shadow-sm">
+            <button type="button" aria-label="Zoom out" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">−</button>
+            <span class="font-mono text-mono-sm text-dark-on-surface tabular-nums px-gutter-xs">100%</span>
+            <button type="button" aria-label="Zoom in" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm">+</button>
+            <span class="text-dark-outline-variant" aria-hidden="true">|</span>
+            <button type="button" class="px-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm">Fit</button>
           </div>
         </div>
 
