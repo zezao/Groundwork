@@ -9,6 +9,12 @@ Screens exported from Google Stitch, used as the visual reference for Groundwork
 - **Who wins when sources disagree.** Behavior, content rules, and requirements come from `docs/spec/spec.md`. Visual composition comes from these screens. If they conflict, raise it in your issue. Do not guess.
 - **Sample data is illustrative.** Problem names, numbers, and model names in the mockups are placeholders.
 
+## Provenance
+
+The screens were exported from the Google Stitch project **"Groundwork Canvas Design System"** (`projects/10191095557813014955`). For every screen, the Stitch HTML export is the source and `screen.png` is a derived artifact; the two must not drift, so regenerate the PNG after any `code.html` change. Stitch's per-screen screenshot is empty for this project, so the PNG must be rendered from `code.html` rather than downloaded.
+
+The committed set is curated: 28 light and 26 dark screens (54 total). The two decision boards named under [Not included on purpose](#not-included-on-purpose) are deliberately excluded.
+
 ## Layout
 
 ```text
@@ -54,6 +60,42 @@ Light and dark folders are not always named identically because each theme is ex
 | `evaluation_dashboard_unverified_model` | `evaluation_dashboard_unverified_dark` | Scorecard with unverified-model notice | §10.11 |
 | `evaluation_dashboard_stale_revision` | `evaluation_dashboard_stale_dark` | Scorecard with stale-revision banner | §9 |
 
+## Regenerating the screenshots
+
+Each `screen.png` is rendered from its sibling `code.html` with Playwright. The recipe is pinned so regeneration is reproducible:
+
+| Setting | Value |
+|---|---|
+| Viewport | 1440 × 900 CSS px |
+| Device scale factor | 2 (output is 2880 px wide) |
+| Screenshot | full page |
+| Wait | `load`, then `networkidle` (best effort), `document.fonts.ready`, then 800 ms |
+
+The 52 screens whose page wrapper carries the export's `min-h-[1024px]` annotation are 1024 CSS px tall (2048 px output) regardless of the 900 px viewport; taller pages grow to their content. The two full-bleed screens without that wrapper (`groundwork_brand_identity_node_graph_g` and `edge_visual_semantics_legend`) are 900 CSS px tall (1800 px output). That is why heights vary while the width is always 2880 px.
+
+Rendering needs network access to `cdn.tailwindcss.com` (Tailwind) and `fonts.googleapis.com` / `fonts.gstatic.com` (Space Grotesk, Commissioner, Space Mono). Offline renders fall back to system fonts and do not match.
+
+### Toolchain and dependency choice
+
+Playwright is **not** a committed dependency. `make stitch-screens` installs the pinned `playwright@1.65.2` package and its Chromium build into a disposable local cache (`~/.cache/groundwork/stitch-render` by default; override with `STITCH_RENDER_CACHE=...`), then renders every screen. Re-rendering the committed HTML with this pin reproduces the checked-in PNGs byte for byte.
+
+```bash
+make stitch-screens                               # all screens
+make stitch-screens ARGS="light/problem_catalog"  # filter by path substring
+```
+
+If Playwright is already available, `node scripts/render_stitch_screens.mjs [filter...]` renders directly; set `PLAYWRIGHT_MODULE` to the package path if it is not resolvable.
+
+### Refreshing `code.html` from Stitch (agent step)
+
+Stitch is an MCP tool, not a repository CLI; only the rendering is scripted. To pull the current HTML:
+
+1. `list_projects`, then select **Groundwork Canvas Design System** (`projects/10191095557813014955`).
+2. `list_screens` with that project id. Each screen exposes an `htmlCode.name`; its `screenshot` is empty and must not be relied on.
+3. For each curated screen, call `download_file` with `htmlCode.name` and write the returned HTML to the matching `light/<folder>/code.html` or `dark/<folder>/code.html` (the index above maps the folders). Skip the two decision-board screens.
+4. Review the diff before rendering. The checked-in export normalizes the page wrapper from `min-h-screen` to `min-h-[1024px]` and records `data-stitch-vh="min-h-[1024px]===min-h-screen"`; keep that annotation, or the 1024 px design height—and the PNG dimensions—will change. Some MCP clients also scrub attribute values that resemble tokens, so reject non-visual diffs.
+5. Run `make stitch-screens`, review `git diff --stat` for changed PNGs, and commit only genuine visual changes. Update the [Screen index](#screen-index) if screens, folders, or themes change.
+
 ## Design system export
 
 `groundwork_design_system.md` is the raw design-system export bundled with the screens. `../design-system.md` is the curated reference and wins when the two differ. The export's Components section names `@components/*.html` sticker sheets; those files are not included in the Stitch export.
@@ -66,3 +108,5 @@ Two decision boards from the design process are not part of this reference, alth
 - `typography_alternatives_deep_dive_preview` compares the current font triad against three technical alternatives on Deep Dive copy.
 
 The decisions they led to are recorded in the spec and in `../design-system.md`: an icon-button theme toggle in the application header and Commissioner as the body font.
+
+These two screens are the only exclusions from the regeneration and curation flow. Do not render or commit them.
