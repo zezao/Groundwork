@@ -19,7 +19,7 @@ import {
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { Combobox } from "../editor/Combobox";
-import { Disclosure, SelectField, TextField } from "../editor/Fields";
+import { Disclosure, TextField } from "../editor/Fields";
 import type { CanvasSelectionState } from "./adapter";
 import { RoleGlyph } from "./RoleGlyph";
 
@@ -161,11 +161,14 @@ function ProtocolFields({
 
   return (
     <>
-      <SelectField
+      <Combobox
         label="Protocol / transport"
         value={protocol?.kind ?? NO_PROTOCOL}
         onValueChange={changeKind}
-        options={options}
+        options={options.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
       />
       {protocol?.kind === "custom" ? (
         <TextField

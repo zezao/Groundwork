@@ -165,11 +165,12 @@ describe("Selection Inspector", () => {
     fireEvent.change(label, { target: { value: "Lookup" } });
     expect(screen.getByLabelText(/^Edge label/)).toHaveValue("Lookup");
 
-    fireEvent.change(screen.getByLabelText("Protocol / transport"), {
-      target: { value: "kafka" },
-    });
+    fireEvent.click(screen.getByLabelText("Protocol / transport"));
+    fireEvent.click(screen.getByRole("option", { name: "Kafka" }));
     fireEvent.click(screen.getByRole("button", { name: /Async/ }));
-    expect(screen.getByLabelText("Protocol / transport")).toHaveValue("kafka");
+    expect(screen.getByLabelText("Protocol / transport")).toHaveTextContent(
+      "Kafka",
+    );
     expect(
       screen.getByRole("button", { name: /Async/ }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -177,9 +178,8 @@ describe("Selection Inspector", () => {
 
   it("preserves a custom protocol display value", () => {
     render(<EdgeHarness />);
-    fireEvent.change(screen.getByLabelText("Protocol / transport"), {
-      target: { value: "custom" },
-    });
+    fireEvent.click(screen.getByLabelText("Protocol / transport"));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     const custom = screen.getByLabelText("Custom protocol");
     expect(custom).toHaveValue("Read link");
     fireEvent.change(custom, { target: { value: "Binary frame" } });
