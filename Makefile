@@ -1,6 +1,11 @@
 SHELL := /bin/bash
 
-.PHONY: install dev test lint typecheck build hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check counters conformance clean
+# Stitch reference renderer (see docs/design/stitch/README.md).
+# Override the disposable cache with `make stitch-screens STITCH_RENDER_CACHE=/tmp/x`.
+STITCH_PLAYWRIGHT_VERSION := 1.65.2
+STITCH_RENDER_CACHE ?= $(HOME)/.cache/groundwork/stitch-render
+
+.PHONY: install dev test lint typecheck build stitch-screens hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check counters conformance clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -23,6 +28,11 @@ typecheck: ## Type-check backend and frontend sources.
 
 build: ## Build the frontend static assets.
 	pnpm --dir frontend run build
+
+stitch-screens: ## Regenerate the Stitch reference PNGs from their code.html (pinned Playwright).
+	npm install --prefix $(STITCH_RENDER_CACHE) --no-save --no-package-lock --no-audit --no-fund playwright@$(STITCH_PLAYWRIGHT_VERSION)
+	PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node $(STITCH_RENDER_CACHE)/node_modules/playwright/cli.js install chromium
+	PLAYWRIGHT_MODULE=$(STITCH_RENDER_CACHE)/node_modules/playwright PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node scripts/render_stitch_screens.mjs $(ARGS)
 
 hooks: ## Install .githooks and align the local identity with the owner.
 	./scripts/install-hooks.sh
