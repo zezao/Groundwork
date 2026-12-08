@@ -71,6 +71,24 @@ function errorMessage(error: unknown): string {
   return "Something went wrong.";
 }
 
+/**
+ * The current server revision carried by a `session.revision_conflict` response,
+ * or null when the error is something else. A conflict means another operation
+ * (for example a Deep Dive turn) advanced the session revision, so the client
+ * must adopt the server value and retry instead of staying pinned to a stale
+ * expected revision (§5.2).
+ */
+function revisionConflictCurrent(error: unknown): number | null {
+  if (
+    error instanceof ApiError &&
+    error.code === "session.revision_conflict" &&
+    typeof error.detail.current_revision === "number"
+  ) {
+    return error.detail.current_revision;
+  }
+  return null;
+}
+
 export interface Workbench {
   status: LoadStatus;
   loadError: string | null;
@@ -94,6 +112,12 @@ export interface Workbench {
     updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
   ) => void;
   updateGraph: (updater: (current: GraphState) => GraphState) => void;
+  /**
+   * Adopt a newer server revision after an operation that bumped it outside the
+   * autosave path (for example a committed Deep Dive turn). Never lowers the
+   * revision, so a late response cannot roll the client back (§5.2).
+   */
+  syncRevision: (revision: number) => void;
   retrySave: () => void;
   /** Persist pending drafts and resolve to whether the save succeeded. */
   flushSave: () => Promise<boolean>;
@@ -402,6 +426,23 @@ export function useWorkbench(): Workbench {
     void runSave();
   }, [runSave]);
 
+  const syncRevision = useCallback((revision: number) => {
+    const current = sessionRef.current;
+    if (
+      current === null ||
+      !Number.isFinite(revision) ||
+      revision <= current.revision
+    ) {
+      return;
+    }
+    const next = { ...current, revision };
+    sessionRef.current = next;
+    setSession(next);
+    // The stale-token guard only applies to the failed request that produced
+    // the conflict; a server-provided revision is authoritative.
+    forceRevisionRef.current = false;
+  }, []);
+
   const flushSave = useCallback(async (): Promise<boolean> => {
     forceRevisionRef.current = false;
     saveFailedRef.current = false;
@@ -461,7 +502,28 @@ export function useWorkbench(): Workbench {
         sessionRef.current = updated;
         setSession(updated);
       } catch (error) {
-        setPhaseError(errorMessage(error));
+        const currentRevision = revisionConflictCurrent(error);
+        if (currentRevision === null) {
+          setPhaseError(errorMessage(error));
+          return;
+        }
+        // Another operation advanced the session, so retry once against the
+        // server's current revision instead of trapping the candidate on an
+        // unrecoverable conflict.
+        const reconciled = { ...latest, revision: currentRevision };
+        sessionRef.current = reconciled;
+        setSession(reconciled);
+        try {
+          const retried = await updatePhase(
+            reconciled.id,
+            phase,
+            currentRevision,
+          );
+          sessionRef.current = retried;
+          setSession(retried);
+        } catch (retryError) {
+          setPhaseError(errorMessage(retryError));
+        }
       } finally {
         setChangingPhase(false);
       }
@@ -546,6 +608,7 @@ export function useWorkbench(): Workbench {
     retryLoad,
     updateArtifacts,
     updateGraph,
+    syncRevision,
     retrySave,
     flushSave,
     changePhase,

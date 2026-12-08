@@ -63,8 +63,12 @@ export default function App() {
     clear: clearHighlight,
   } = useCanvasHighlight();
   const workbench = useWorkbench();
-  const deepDive = useDeepDive(workbench.session, deepDiveOpen);
-  const evaluation = useEvaluation(workbench.flushSave);
+  const deepDive = useDeepDive(
+    workbench.session,
+    deepDiveOpen,
+    workbench.syncRevision,
+  );
+  const evaluation = useEvaluation(workbench.flushSave, workbench.syncRevision);
 
   useEffect(() => {
     applyTheme(theme);

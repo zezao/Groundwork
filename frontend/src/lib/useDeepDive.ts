@@ -55,21 +55,73 @@ function messageOf(error: unknown): string {
   return "Something went wrong.";
 }
 
+/**
+ * True when a message is a serialized object/array rather than prose. The panel
+ * must never render raw error JSON to the candidate (§4 failure and recovery),
+ * so a backend or proxy that leaks structured detail is replaced by prose.
+ */
+function looksLikeJson(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+    return false;
+  }
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function recoveryMessage(operation: DeepDiveOperation): string {
+  switch (operation) {
+    case "turn":
+      return "The interviewer could not respond. Your answer is saved.";
+    case "generate":
+      return "The next probe could not be generated.";
+    case "skip":
+      return "The probe could not be skipped. Retry when you are ready.";
+    case "finish":
+      return "Deep Dives could not be finished. Retry when you are ready.";
+    case "revisit":
+      return "That conversation could not be loaded.";
+    default:
+      return "The Deep Dive request could not be completed.";
+  }
+}
+
+function friendlyMessage(error: ApiError, operation: DeepDiveOperation): string {
+  if (error.code === "deep_dive.validation_failed") {
+    return operation === "turn"
+      ? "Your response is saved. Retry, skip this probe, or finish Deep Dives."
+      : "Retry, or finish Deep Dives if you have covered what you want to discuss.";
+  }
+  const message = error.message;
+  if (message.trim().length === 0 || looksLikeJson(message)) {
+    return recoveryMessage(operation);
+  }
+  return message;
+}
+
 function toError(error: unknown, operation: DeepDiveOperation): DeepDiveError {
   if (error instanceof ApiError) {
     const category =
       typeof error.detail.category === "string" ? error.detail.category : null;
     return {
       operation,
-      message: error.message,
+      message: friendlyMessage(error, operation),
       code: error.code,
       category,
       retryable: error.status === 0 || error.status >= 500,
     };
   }
+  const message = messageOf(error);
   return {
     operation,
-    message: messageOf(error),
+    message:
+      message.trim().length === 0 || looksLikeJson(message)
+        ? recoveryMessage(operation)
+        : message,
     code: null,
     category: null,
     retryable: true,
@@ -123,6 +175,7 @@ function activeProbeOf(state: DeepDiveState | null): ProbeView | null {
 export function useDeepDive(
   session: SessionResponse | null,
   enabled: boolean,
+  onRevision?: (revision: number) => void,
 ): DeepDive {
   const [status, setStatus] = useState<DeepDiveLoadStatus>("idle");
   const [state, setState] = useState<DeepDiveState | null>(null);
@@ -139,6 +192,9 @@ export function useDeepDive(
   const sessionRef = useRef<SessionResponse | null>(session);
   const stateRef = useRef<DeepDiveState | null>(state);
   const errorRef = useRef<DeepDiveError | null>(error);
+  const onRevisionRef = useRef<((revision: number) => void) | undefined>(
+    onRevision,
+  );
   const mountedRef = useRef(true);
   const draftsRef = useRef<Record<string, string>>({});
   const draftKeyRef = useRef<string | null>(null);
@@ -150,6 +206,10 @@ export function useDeepDive(
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
+
+  useEffect(() => {
+    onRevisionRef.current = onRevision;
+  }, [onRevision]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -169,6 +229,11 @@ export function useDeepDive(
   const applyState = useCallback((next: DeepDiveState) => {
     stateRef.current = next;
     setState(next);
+    // A Deep Dive turn that commits the candidate response advances the session
+    // revision before the interviewer call. Keep the workbench's expected
+    // revision current so the next architecture edit is not pinned to a stale
+    // token (§5.2, §5.6).
+    onRevisionRef.current?.(next.revision);
     const activeId = next.active_probe_id;
     if (activeId !== draftKeyRef.current) {
       draftKeyRef.current = activeId;

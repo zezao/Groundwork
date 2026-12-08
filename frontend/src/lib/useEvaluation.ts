@@ -49,6 +49,12 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+function isRevisionConflict(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.code === "session.revision_conflict"
+  );
+}
+
 /**
  * Submission review, immutable-revision creation, and scorecard state
  * (spec §4, §5.4, §9). Evaluation may run asynchronously, so a completed
@@ -56,6 +62,7 @@ function delay(ms: number): Promise<void> {
  */
 export function useEvaluation(
   flushSave: () => Promise<boolean>,
+  onRevision?: (revision: number) => void,
 ): Evaluation {
   const [view, setView] = useState<EvaluationView>("workbench");
   const [review, setReview] = useState<SubmissionReviewResponse | null>(null);
@@ -140,15 +147,34 @@ export function useEvaluation(
         pendingKeyRef.current = { sessionId, key: newIdempotencyKey() };
       }
       const key = pendingKeyRef.current.key;
+      // A stale expected revision (for example because a Deep Dive turn bumped
+      // the session after the review was loaded) is recoverable: refresh the
+      // review's current revision and retry once with the same idempotency key
+      // so a browser retry cannot create a duplicate revision (§5.2, §5.4).
+      const createWithRecovery = async (
+        expectedRevision: number | null,
+      ): Promise<ScorecardResponse> => {
+        try {
+          return await createRevision(sessionId, true, expectedRevision, key);
+        } catch (error) {
+          if (!isRevisionConflict(error)) {
+            throw error;
+          }
+          const fresh = await fetchSubmissionReview(sessionId);
+          setReview(fresh);
+          onRevision?.(fresh.current_revision);
+          return await createRevision(
+            sessionId,
+            true,
+            fresh.current_revision,
+            key,
+          );
+        }
+      };
       try {
         let next: ScorecardResponse;
         try {
-          next = await createRevision(
-            sessionId,
-            true,
-            review?.current_revision ?? null,
-            key,
-          );
+          next = await createWithRecovery(review?.current_revision ?? null);
         } catch (error) {
           if (
             error instanceof ApiError &&
@@ -171,7 +197,7 @@ export function useEvaluation(
         setSubmitting(false);
       }
     },
-    [flushSave, review, waitForScorecard],
+    [flushSave, onRevision, review, waitForScorecard],
   );
 
   const retryConfirm = useCallback(
