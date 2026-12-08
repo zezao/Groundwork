@@ -1,0 +1,75 @@
+name: CI
+
+# Runs on every pull request and on the protected integration branch. CI uses
+# the same Make targets as local development (AGENTS.md), so the two stay in
+# sync. Real provider calls never run here: the suite uses mocked gateway
+# responses and the calibration check is offline (spec §15, §10.11).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# Only the checked-out sources and dependency caches are read.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels an in-flight run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, type-check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          # Match the uv version pinned in the Dockerfile.
+          version: "0.13.12"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          # Match the pnpm major used by the Dockerfile frontend build.
+          version: "9"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          # Match the Dockerfile frontend build image.
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Lint
+        run: make lint
+
+      - name: Type-check
+        run: make typecheck
+
+      # Includes the OpenAPI snapshot drift check, the golden-file projection
+      # check, and the gateway import-boundary, egress, and contract tests.
+      - name: Test
+        run: make test
+
+      - name: Build frontend
+        run: make build
+
+      # Validates calibration fixture and expectation schemas offline; makes no
+      # provider calls (spec §10.11).
+      - name: Validate calibration fixtures
+        run: make calibration-check
