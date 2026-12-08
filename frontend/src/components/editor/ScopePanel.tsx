@@ -522,7 +522,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           <SectionHeader
             title="NFR targets & math"
             badge={
-              <Badge tone={requirementWithTarget ? "success" : "neutral"} dot>
+              <Badge
+                tone={requirementWithTarget ? "success" : "neutral"}
+                dot
+                mono
+              >
                 {requirementWithTarget ? "Numeric target" : "No numeric target"}
               </Badge>
             }
@@ -549,11 +553,13 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       </span>
                       <div className="flex items-center gap-1.5">
                         {nfrHasNumericTarget(nfr) ? (
-                          <Badge tone="success" dot>
+                          <Badge tone="success" dot mono>
                             Recorded
                           </Badge>
                         ) : (
-                          <Badge tone="neutral">No number</Badge>
+                          <Badge tone="neutral" dot mono>
+                            No number
+                          </Badge>
                         )}
                         <button
                           type="button"

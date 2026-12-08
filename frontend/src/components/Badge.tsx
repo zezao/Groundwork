@@ -56,11 +56,14 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
   /** Render a leading status dot alongside the label. */
   dot?: boolean;
+  /** Use the monospace status-pill type instead of the label type. */
+  mono?: boolean;
 }
 
 export function Badge({
   tone = "neutral",
   dot = false,
+  mono = false,
   className,
   children,
   ...props
@@ -68,7 +71,8 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-label text-label-sm",
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5",
+        mono ? "font-mono text-mono-sm" : "font-label text-label-sm",
         toneClasses[tone],
         className,
       )}
