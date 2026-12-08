@@ -2,7 +2,8 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 
 import type { ClarificationAnswer } from "../../lib/api";
 import type { ClarificationBudget } from "../../lib/useWorkbench";
-import { Button } from "../Button";
+import { CountPill } from "../Badge";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { TextAreaField } from "./Fields";
 
@@ -15,19 +16,6 @@ export interface ClarificationPanelProps {
   error: string | null;
   onAsk: (question: string) => Promise<boolean>;
   onRetry: () => Promise<boolean>;
-}
-
-function PlusIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 /**
@@ -48,7 +36,7 @@ export function ClarificationPanel({
   const max = budget?.max ?? 5;
   const remaining = budget?.remaining ?? Math.max(0, max - clarifications.length);
   const exhausted = remaining <= 0;
-  const showComposer = composerOpen || clarifications.length === 0;
+  const showComposer = composerOpen;
 
   async function submit(): Promise<void> {
     const question = draft.trim();
@@ -83,9 +71,9 @@ export function ClarificationPanel({
         <Text as="h2" variant="label-md" className="uppercase tracking-wide text-on-surface-variant">
           Clarifications
         </Text>
-        <span className="rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant">
+        <CountPill>
           {used}/{max} asked
-        </span>
+        </CountPill>
       </div>
 
       {clarifications.length === 0 ? (
@@ -175,15 +163,13 @@ export function ClarificationPanel({
         </form>
       ) : (
         <div>
-          <button
-            type="button"
+          <AddButton
+            size="sm"
             disabled={exhausted}
             onClick={() => setComposerOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container-low px-2 py-1 font-label text-label-sm text-primary motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <PlusIcon />
             Ask question
-          </button>
+          </AddButton>
         </div>
       )}
     </section>

@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 import { cn } from "../lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "add";
 export type ButtonSize = "sm" | "md";
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -12,6 +12,8 @@ const variantClasses: Record<ButtonVariant, string> = {
     "border border-outline-variant bg-surface-container-low text-on-surface hover:border-primary disabled:hover:border-outline-variant",
   ghost:
     "bg-transparent text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:hover:bg-transparent",
+  add:
+    "border border-outline-variant bg-surface-container-low text-primary hover:border-primary disabled:hover:border-outline-variant",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -24,6 +26,25 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Square icon-only button. Provide an accessible label via aria-label. */
   iconOnly?: boolean;
+}
+
+export type AddButtonProps = Omit<ButtonProps, "variant">;
+
+/** Pill action with the blue text and leading plus used for add actions. */
+export function AddButton({ children, ...props }: AddButtonProps) {
+  return (
+    <Button variant="add" {...props}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M12 5v14M5 12h14"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+      {children}
+    </Button>
+  );
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

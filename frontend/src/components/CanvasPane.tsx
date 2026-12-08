@@ -22,6 +22,8 @@ export function CanvasPane({
   highlight,
   onSelectionChange,
 }: CanvasPaneProps) {
+  const nodes = workbench.graph.document.nodes;
+  const edges = workbench.graph.document.edges;
   const hasSession = workbench.status === "ready" && workbench.session !== null;
 
   return (
@@ -58,6 +60,10 @@ export function CanvasPane({
             Architecture
           </span>
         </div>
+        <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
+          {nodes.length} {nodes.length === 1 ? "node" : "nodes"} ·{" "}
+          {edges.length} {edges.length === 1 ? "edge" : "edges"}
+        </span>
       </div>
 
       {hasSession ? (

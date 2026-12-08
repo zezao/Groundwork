@@ -148,8 +148,9 @@ export function toFlowEdges(
       ariaLabel: edgeAriaLabel(edge, document),
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        width: 16,
-        height: 16,
+        width: 12,
+        height: 12,
+        strokeWidth: 0,
         color: isSelected
           ? "var(--gw-primary)"
           : isHighlighted

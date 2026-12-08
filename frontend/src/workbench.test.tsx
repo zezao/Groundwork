@@ -151,6 +151,7 @@ describe("clarification panel", () => {
     render(<App />);
 
     await screen.findByRole("button", { name: "Add requirement" });
+    fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
     const input = screen.getByLabelText("Clarifying question");
     fireEvent.change(input, { target: { value: "How long are the short codes?" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -169,6 +170,7 @@ describe("clarification panel", () => {
     render(<App />);
 
     await screen.findByRole("button", { name: "Add requirement" });
+    fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
     const input = screen.getByLabelText("Clarifying question");
     fireEvent.change(input, { target: { value: "Are custom aliases supported?" } });
     fireEvent.keyDown(input, { key: "Enter" });

@@ -21,11 +21,11 @@ import type {
 import { cn } from "../../lib/cn";
 import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
-import { Badge } from "../Badge";
-import { Button } from "../Button";
+import { Badge, CountPill } from "../Badge";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { ClarificationPanel } from "./ClarificationPanel";
-import { Disclosure, TextAreaField, TextField } from "./Fields";
+import { TextAreaField, TextField } from "./Fields";
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -54,9 +54,9 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 const PRIORITY_ORDER: Priority[] = ["P0", "P1", "P2"];
 
 const PRIORITY_TONE: Record<Priority, string> = {
-  P0: "bg-primary text-on-primary",
-  P1: "bg-info-container text-on-info-container",
-  P2: "bg-surface-container border border-outline-variant text-on-surface-variant",
+  P0: "border border-transparent bg-primary text-on-primary",
+  P1: "border border-transparent bg-info-container text-on-info-container",
+  P2: "border border-transparent bg-surface-container text-on-surface-variant",
 };
 
 function PriorityButton({
@@ -209,6 +209,15 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   const [activeNfrId, setActiveNfrId] = useState<string | null | undefined>(
     artifacts.non_functional_requirements[0]?.id,
   );
+  const [activeAssumptionId, setActiveAssumptionId] = useState<
+    string | null | undefined
+  >(artifacts.assumptions[0]?.id);
+  const [activeEstimateId, setActiveEstimateId] = useState<
+    string | null | undefined
+  >(artifacts.estimates[0]?.id);
+  const [estimateTab, setEstimateTab] = useState<"estimate" | "math">(
+    "estimate",
+  );
 
   useEffect(() => {
     if (
@@ -227,6 +236,18 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
       setActiveRequirementId(artifacts.functional_requirements[0]?.id);
     }
   }, [activeRequirementId, artifacts.functional_requirements]);
+
+  useEffect(() => {
+    if (activeAssumptionId === undefined && artifacts.assumptions.length > 0) {
+      setActiveAssumptionId(artifacts.assumptions[0]?.id);
+    }
+  }, [activeAssumptionId, artifacts.assumptions]);
+
+  useEffect(() => {
+    if (activeEstimateId === undefined && artifacts.estimates.length > 0) {
+      setActiveEstimateId(artifacts.estimates[0]?.id);
+    }
+  }, [activeEstimateId, artifacts.estimates]);
 
   const setRequirements = (list: FunctionalRequirement[]) =>
     updateArtifacts((current) => ({ ...current, functional_requirements: list }));
@@ -270,12 +291,15 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   function addAssumption(afterId: string | null = null): void {
     const id = newAssumptionId(artifacts);
     setAssumptions(insertAfter(artifacts.assumptions, afterId, blankAssumption(id)));
+    setActiveAssumptionId(id);
     setFocusTarget(`asm-text-${id}`);
   }
 
   function addEstimate(afterId: string | null = null): void {
     const id = newEstimateId(artifacts);
     setEstimates(insertAfter(artifacts.estimates, afterId, blankEstimate(id)));
+    setActiveEstimateId(id);
+    setEstimateTab("estimate");
     setFocusTarget(`est-text-${id}`);
   }
 
@@ -312,6 +336,22 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     setNfrs(remaining);
     if (activeNfrId === id) {
       setActiveNfrId(remaining[0]?.id);
+    }
+  }
+
+  function removeAssumption(id: string): void {
+    const remaining = artifacts.assumptions.filter((item) => item.id !== id);
+    setAssumptions(remaining);
+    if (activeAssumptionId === id) {
+      setActiveAssumptionId(remaining[0]?.id);
+    }
+  }
+
+  function removeEstimate(id: string): void {
+    const remaining = artifacts.estimates.filter((item) => item.id !== id);
+    setEstimates(remaining);
+    if (activeEstimateId === id) {
+      setActiveEstimateId(remaining[0]?.id);
     }
   }
 
@@ -366,9 +406,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           <SectionHeader
             title="Functional requirements"
             badge={
-              <Badge tone="neutral">
+              <CountPill>
                 {artifacts.functional_requirements.length} recorded
-              </Badge>
+              </CountPill>
             }
           />
           {artifacts.functional_requirements.length === 0 ? (
@@ -410,7 +450,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           onClick={() => setActiveRequirementId(null)}
                           className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
                         >
-                          Done ▾
+                          Done &gt;
                         </button>
                         <RemoveButton
                           label={`Remove functional requirement ${index + 1}`}
@@ -473,9 +513,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
               )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addRequirement()}>
+          <AddButton size="sm" className="self-start" onClick={() => addRequirement()}>
             Add requirement
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
@@ -524,7 +564,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           onClick={() => setActiveNfrId(null)}
                           className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
                         >
-                          Done ▾
+                          Done &gt;
                         </button>
                         <RemoveButton
                           label={`Remove non-functional requirement ${index + 1}`}
@@ -605,114 +645,220 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
               )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addNfr()}>
+          <AddButton size="sm" className="self-start" onClick={() => addNfr()}>
             Add NFR
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
           <SectionHeader
             title="Assumptions"
-            badge={<Badge tone="neutral">{artifacts.assumptions.length} recorded</Badge>}
+            badge={<CountPill>{artifacts.assumptions.length} recorded</CountPill>}
           />
           {artifacts.assumptions.length === 0 ? (
             <Text variant="body-sm" className="text-on-surface-variant">
               No assumptions captured yet.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {artifacts.assumptions.map((assumption, index) => (
-                <li key={assumption.id} className="flex items-start gap-1.5">
-                  <TextField
-                    id={`asm-text-${assumption.id}`}
-                    label={`Assumption ${index + 1}`}
-                    hideLabel
-                    value={assumption.text}
-                    onValueChange={(text) => updateAssumption(assumption.id, text)}
-                    onKeyDown={(event) =>
-                      enterToAdd(event, (afterId) => addAssumption(afterId), assumption.id)
-                    }
-                    placeholder="State an assumption where the brief is silent."
-                  />
-                  <RemoveButton
-                    label={`Remove assumption ${index + 1}`}
-                    onClick={() =>
-                      setAssumptions(
-                        artifacts.assumptions.filter((item) => item.id !== assumption.id),
-                      )
-                    }
-                  />
-                </li>
-              ))}
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.assumptions.map((assumption, index) =>
+                activeAssumptionId === assumption.id ? (
+                  <li
+                    key={assumption.id}
+                    className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        Assumption
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveAssumptionId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove assumption ${index + 1}`}
+                          onClick={() => removeAssumption(assumption.id)}
+                        />
+                      </div>
+                    </div>
+                    <TextField
+                      id={`asm-text-${assumption.id}`}
+                      label={`Assumption ${index + 1}`}
+                      hideLabel
+                      value={assumption.text}
+                      onValueChange={(text) => updateAssumption(assumption.id, text)}
+                      onKeyDown={(event) =>
+                        enterToAdd(event, (afterId) => addAssumption(afterId), assumption.id)
+                      }
+                      placeholder="State an assumption where the brief is silent."
+                    />
+                  </li>
+                ) : (
+                  <li
+                    key={assumption.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <span className="truncate font-body text-body-sm text-on-surface">
+                      {assumption.text.trim() || "Untitled assumption"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Edit assumption ${index + 1}`}
+                      onClick={() => setActiveAssumptionId(assumption.id)}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addAssumption()}>
+          <AddButton size="sm" className="self-start" onClick={() => addAssumption()}>
             Add assumption
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2">
           <SectionHeader
             title="Capacity estimates"
-            badge={<Badge tone="neutral">{artifacts.estimates.length} recorded</Badge>}
+            badge={<CountPill>{artifacts.estimates.length} recorded</CountPill>}
           />
           {artifacts.estimates.length === 0 ? (
             <Text variant="body-sm" className="text-on-surface-variant">
               Estimates are optional. Record the math when it changes a design decision.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {artifacts.estimates.map((estimate, index) => (
-                <li
-                  key={estimate.id}
-                  className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-2.5"
-                >
-                  <div className="flex items-start gap-1.5">
-                    <TextField
-                      id={`est-text-${estimate.id}`}
-                      label={`Estimate ${index + 1}`}
-                      hideLabel
-                      value={estimate.text}
-                      onValueChange={(text) => updateEstimate(estimate.id, { text })}
-                      onKeyDown={(event) =>
-                        enterToAdd(event, (afterId) => addEstimate(afterId), estimate.id)
-                      }
-                      placeholder="QPS, storage, bandwidth…"
-                    />
-                    <RemoveButton
-                      label={`Remove estimate ${index + 1}`}
-                      onClick={() =>
-                        setEstimates(
-                          artifacts.estimates.filter((item) => item.id !== estimate.id),
-                        )
-                      }
-                    />
-                  </div>
-                  <Disclosure summary="Calculation and implication" optional>
-                    <TextAreaField
-                      label="Calculation"
-                      value={estimate.calculation ?? ""}
-                      onValueChange={(value) =>
-                        updateEstimate(estimate.id, { calculation: value || null })
-                      }
-                      rows={2}
-                    />
-                    <TextAreaField
-                      label="Implication"
-                      value={estimate.implication ?? ""}
-                      onValueChange={(value) =>
-                        updateEstimate(estimate.id, { implication: value || null })
-                      }
-                      rows={2}
-                    />
-                  </Disclosure>
-                </li>
-              ))}
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.estimates.map((estimate, index) =>
+                activeEstimateId === estimate.id ? (
+                  <li
+                    key={estimate.id}
+                    className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
+                      <div
+                        role="group"
+                        aria-label="Capacity estimate tabs"
+                        className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                      >
+                        {(["estimate", "math"] as const).map((tab) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            aria-pressed={estimateTab === tab}
+                            onClick={() => setEstimateTab(tab)}
+                            className={cn(
+                              "rounded-sm px-2 py-0.5 font-bold motion-state",
+                              estimateTab === tab
+                                ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                                : "text-on-surface-variant hover:text-on-surface",
+                            )}
+                          >
+                            {tab === "estimate" ? "Estimate" : "Math"}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveEstimateId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove estimate ${index + 1}`}
+                          onClick={() => removeEstimate(estimate.id)}
+                        />
+                      </div>
+                    </div>
+                    {estimateTab === "estimate" ? (
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                          Estimate
+                        </span>
+                        <TextField
+                          id={`est-text-${estimate.id}`}
+                          label={`Estimate ${index + 1}`}
+                          hideLabel
+                          value={estimate.text}
+                          onValueChange={(text) =>
+                            updateEstimate(estimate.id, { text })
+                          }
+                          onKeyDown={(event) =>
+                            enterToAdd(
+                              event,
+                              (afterId) => addEstimate(afterId),
+                              estimate.id,
+                            )
+                          }
+                          placeholder="QPS, storage, bandwidth…"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <TextAreaField
+                          label="Calculation"
+                          value={estimate.calculation ?? ""}
+                          onValueChange={(value) =>
+                            updateEstimate(estimate.id, {
+                              calculation: value || null,
+                            })
+                          }
+                          rows={2}
+                        />
+                        <TextAreaField
+                          label="Implication"
+                          value={estimate.implication ?? ""}
+                          onValueChange={(value) =>
+                            updateEstimate(estimate.id, {
+                              implication: value || null,
+                            })
+                          }
+                          rows={2}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ) : (
+                  <li
+                    key={estimate.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {estimate.text.trim() || "Untitled estimate"}
+                      </span>
+                      {estimate.calculation ? (
+                        <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                          Math
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Edit estimate ${index + 1}`}
+                      onClick={() => {
+                        setActiveEstimateId(estimate.id);
+                        setEstimateTab("estimate");
+                      }}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addEstimate()}>
+          <AddButton size="sm" className="self-start" onClick={() => addEstimate()}>
             Add estimate
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">

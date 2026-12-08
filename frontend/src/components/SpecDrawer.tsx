@@ -1,3 +1,11 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+
 import type { Workbench } from "../lib/useWorkbench";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
@@ -88,8 +96,55 @@ export interface SpecDrawerProps {
  * 420px collapsible Spec Drawer with the Phase 1 and Phase 2 editors. Forward
  * navigation to the Phase 2 tab is gated by the backend's Phase 1 gate.
  */
+const MIN_DRAWER_WIDTH = 320;
+const MAX_DRAWER_WIDTH = 760;
+
 export function SpecDrawer({ workbench, onCollapse }: SpecDrawerProps) {
   const { session } = workbench;
+  const [width, setWidth] = useState(420);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => cleanupRef.current?.();
+  }, []);
+
+  const startResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      dragRef.current = { startX: event.clientX, startWidth: width };
+      const onMove = (moveEvent: PointerEvent) => {
+        const drag = dragRef.current;
+        if (drag === null) {
+          return;
+        }
+        const next = Math.min(
+          MAX_DRAWER_WIDTH,
+          Math.max(
+            MIN_DRAWER_WIDTH,
+            drag.startWidth + (moveEvent.clientX - drag.startX),
+          ),
+        );
+        setWidth(next);
+      };
+      const onUp = () => {
+        dragRef.current = null;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        cleanupRef.current = null;
+      };
+      cleanupRef.current = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    },
+    [width],
+  );
   const ready = workbench.status === "ready" && session !== null;
   const phase2Unlocked = ready && (session?.unlocked_phase ?? 1) >= 2;
   const activeId = ready && (session?.current_phase ?? 1) >= 2 ? "schema" : "scope";
@@ -125,8 +180,16 @@ export function SpecDrawer({ workbench, onCollapse }: SpecDrawerProps) {
   return (
     <aside
       aria-label="Spec drawer"
-      className="flex min-h-0 w-[420px] shrink-0 flex-col overflow-hidden border-r border-outline-variant bg-surface-container-lowest"
+      style={{ width }}
+      className="relative flex min-h-0 shrink-0 flex-col overflow-hidden border-r border-outline-variant bg-surface-container-lowest"
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize spec drawer"
+        onPointerDown={startResize}
+        className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none select-none bg-transparent motion-state hover:bg-primary/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+      />
       {workbench.phaseError ? (
         <div
           role="alert"

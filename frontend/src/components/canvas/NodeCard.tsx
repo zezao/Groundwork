@@ -14,7 +14,7 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       className={cn(
         "w-44 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
         selected
-          ? "border-2 border-primary shadow-md ring-4 ring-primary/15"
+          ? "border border-primary shadow-md ring-4 ring-primary/15"
           : highlighted
             ? "border border-info ring-2 ring-info/30"
             : "border border-outline-variant",
@@ -52,13 +52,13 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
           <div className="truncate font-title text-title-sm text-on-surface">
             {node.label}
           </div>
-          {node.subtitle ? (
-            <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
-              {node.subtitle}
-            </div>
-          ) : null}
         </div>
       </div>
+      {node.subtitle ? (
+        <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
+          {node.subtitle}
+        </div>
+      ) : null}
       <Handle
         type="source"
         position={Position.Right}

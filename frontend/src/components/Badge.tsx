@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "../lib/cn";
 
@@ -31,6 +31,26 @@ const dotClasses: Record<BadgeTone, string> = {
   info: "bg-info",
   error: "bg-error",
 };
+
+/** Mono count pill used by the spec-drawer section headers. */
+export function CountPill({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;

@@ -36,7 +36,6 @@ export function ArchitectureEditor({
 }: ArchitectureEditorProps) {
   const { graph, updateGraph } = workbench;
   const nodes = graph.document.nodes;
-  const edges = graph.document.edges;
 
   function addNode(role: NodeRole, options?: ComponentOptions): void {
     const node = createNode(graph.document, role, options);
@@ -89,12 +88,8 @@ export function ArchitectureEditor({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 pb-1 pt-2">
+        <div className="@container flex shrink-0 justify-center px-3 pb-1 pt-2">
           <RolePalette onAdd={addNode} />
-          <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
-            {nodes.length} {nodes.length === 1 ? "node" : "nodes"} ·{" "}
-            {edges.length} {edges.length === 1 ? "edge" : "edges"}
-          </span>
         </div>
 
         <div className="relative min-h-0 flex-1 overflow-hidden">

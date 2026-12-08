@@ -15,7 +15,7 @@ import {
   PROTOCOL_OPTIONS,
   ROLE_OPTIONS,
 } from "../../lib/graph";
-import { Button } from "../Button";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { Disclosure, SelectField, TextField } from "../editor/Fields";
 import type { CanvasSelectionState } from "./adapter";
@@ -101,14 +101,21 @@ function AnnotationList({
           </Button>
         </div>
       ))}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-start"
+      <button
+        type="button"
         onClick={() => onChange([...values, ""])}
+        className="inline-flex items-center gap-1 self-start font-label text-label-sm text-primary motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
       >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 5v14M5 12h14"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
         Add note
-      </Button>
+      </button>
     </div>
   );
 }
@@ -391,23 +398,14 @@ function NodeInspector({
           }))}
           disabled={otherNodes.length === 0}
         />
-        <Button
-          variant="secondary"
+        <AddButton
           size="sm"
           className="self-start"
           disabled={selectedTarget === "" || otherNodes.length === 0}
           onClick={() => onConnect(selectedTarget)}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 5v14M5 12h14"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
           Add connection
-        </Button>
+        </AddButton>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">

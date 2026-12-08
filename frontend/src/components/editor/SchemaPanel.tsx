@@ -11,8 +11,8 @@ import {
 import { cn } from "../../lib/cn";
 import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
-import { Badge } from "../Badge";
-import { Button } from "../Button";
+import { CountPill } from "../Badge";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { SelectField, TextAreaField, TextField } from "./Fields";
 
@@ -63,19 +63,6 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
         />
       </svg>
     </Button>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 
@@ -168,6 +155,18 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
   );
   const [entityTab, setEntityTab] = useState<"schema" | "details">("schema");
   const [apiTab, setApiTab] = useState<"contract" | "guarantees">("contract");
+  const [activeStepId, setActiveStepId] = useState<string | null | undefined>(
+    artifacts.data_flow?.steps[0]?.id,
+  );
+
+  useEffect(() => {
+    if (
+      activeStepId === undefined &&
+      (artifacts.data_flow?.steps.length ?? 0) > 0
+    ) {
+      setActiveStepId(artifacts.data_flow?.steps[0]?.id);
+    }
+  }, [activeStepId, artifacts.data_flow]);
 
   const setEntities = (list: Entity[]) =>
     updateArtifacts((current) => ({ ...current, entities: list }));
@@ -220,6 +219,45 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
     if (activeOperationId === id) {
       setActiveOperationId(remaining[0]?.id ?? null);
     }
+  }
+
+  function updateStep(id: string, description: string): void {
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: {
+        steps: (current.data_flow?.steps ?? []).map((step) =>
+          step.id === id ? { ...step, description } : step,
+        ),
+      },
+    }));
+  }
+
+  function removeStep(id: string): void {
+    const remaining = (artifacts.data_flow?.steps ?? []).filter(
+      (step) => step.id !== id,
+    );
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: { steps: remaining },
+    }));
+    if (activeStepId === id) {
+      setActiveStepId(remaining[0]?.id);
+    }
+  }
+
+  function addStep(): void {
+    const stepId = newDataFlowStepId(artifacts);
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: {
+        steps: [
+          ...(current.data_flow?.steps ?? []),
+          { id: stepId, description: "" },
+        ],
+      },
+    }));
+    setActiveStepId(stepId);
+    setFocusTarget(`step-${stepId}`);
   }
 
   function enterToAdd(
@@ -282,7 +320,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
       <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
         <SectionHeader
           title="Entities"
-          badge={<Badge tone="neutral">{artifacts.entities.length} recorded</Badge>}
+          badge={<CountPill>{artifacts.entities.length} recorded</CountPill>}
         />
         {artifacts.entities.length === 0 ? (
           <Text variant="body-sm" className="text-on-surface-variant">
@@ -325,7 +363,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                         onClick={() => setActiveEntityId(null)}
                         className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
                       >
-                        Done
+                        Done &gt;
                       </button>
                       <RemoveButton
                         label={`Remove entity ${index + 1}`}
@@ -589,16 +627,15 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
             )}
           </ul>
         )}
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => addEntity()}>
-          <PlusIcon />
+        <AddButton size="sm" className="self-start" onClick={() => addEntity()}>
           Add entity
-        </Button>
+        </AddButton>
       </section>
 
       <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
         <SectionHeader
           title="API contracts"
-          badge={<Badge tone="neutral">{artifacts.api_operations.length} recorded</Badge>}
+          badge={<CountPill>{artifacts.api_operations.length} recorded</CountPill>}
         />
         {artifacts.api_operations.length === 0 ? (
           <Text variant="body-sm" className="text-on-surface-variant">
@@ -641,7 +678,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                         onClick={() => setActiveOperationId(null)}
                         className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
                       >
-                        Done
+                        Done &gt;
                       </button>
                       <RemoveButton
                         label={`Remove operation ${index + 1}`}
@@ -894,81 +931,95 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
             )}
           </ul>
         )}
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => addOperation()}>
-          <PlusIcon />
+        <AddButton size="sm" className="self-start" onClick={() => addOperation()}>
           Add operation
-        </Button>
+        </AddButton>
       </section>
 
       <section className="flex flex-col gap-2">
         <SectionHeader
           title="Data flow"
-          badge={<Badge tone="neutral">{artifacts.data_flow?.steps.length ?? 0} steps</Badge>}
+          badge={<CountPill>{artifacts.data_flow?.steps.length ?? 0} steps</CountPill>}
         />
         <Text variant="body-sm" className="text-on-surface-variant">
           Optional. Document a multi-step processing flow only when it matters.
         </Text>
         {artifacts.data_flow === null || artifacts.data_flow.steps.length === 0 ? null : (
-          <ol className="flex flex-col gap-1.5">
-            {artifacts.data_flow.steps.map((step, index) => (
-              <li key={step.id} className="flex items-start gap-1.5">
-                <span className="mt-1.5 w-5 shrink-0 font-mono text-mono-sm text-on-surface-variant">
-                  {index + 1}.
-                </span>
-                <TextField
-                  label={`Data flow step ${index + 1}`}
-                  hideLabel
-                  value={step.description}
-                  onValueChange={(description) =>
-                    updateArtifacts((current) => ({
-                      ...current,
-                      data_flow: {
-                        steps: (current.data_flow?.steps ?? []).map((entry) =>
-                          entry.id === step.id ? { ...entry, description } : entry,
-                        ),
-                      },
-                    }))
-                  }
-                  placeholder="Describe one step."
-                />
-                <RemoveButton
-                  label={`Remove data flow step ${index + 1}`}
-                  onClick={() =>
-                    updateArtifacts((current) => ({
-                      ...current,
-                      data_flow: {
-                        steps: (current.data_flow?.steps ?? []).filter(
-                          (entry) => entry.id !== step.id,
-                        ),
-                      },
-                    }))
-                  }
-                />
-              </li>
-            ))}
-          </ol>
+          <ul className="flex flex-col gap-1.5">
+            {artifacts.data_flow.steps.map((step, index) =>
+              activeStepId === step.id ? (
+                <li
+                  key={step.id}
+                  className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-sm border border-outline-variant bg-surface-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-surface-variant">
+                      Step {index + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStepId(null)}
+                        className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                      >
+                        Done &gt;
+                      </button>
+                      <RemoveButton
+                        label={`Remove data flow step ${index + 1}`}
+                        onClick={() => removeStep(step.id)}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        Flow step
+                      </span>
+                      <span className="font-mono text-[10px] text-on-surface-variant">
+                        {index + 1} of {artifacts.data_flow?.steps.length ?? 0}
+                      </span>
+                    </div>
+                    <TextField
+                      id={`step-${step.id}`}
+                      label={`Data flow step ${index + 1}`}
+                      hideLabel
+                      value={step.description}
+                      onValueChange={(description) =>
+                        updateStep(step.id, description)
+                      }
+                      placeholder="Describe one step."
+                    />
+                  </div>
+                </li>
+              ) : (
+                <li
+                  key={step.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
+                      {index + 1}.
+                    </span>
+                    <span className="truncate font-body text-body-sm text-on-surface">
+                      {step.description.trim() || "Untitled step"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Edit data flow step ${index + 1}`}
+                    onClick={() => setActiveStepId(step.id)}
+                    className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                  >
+                    ▸
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          onClick={() => {
-            const stepId = newDataFlowStepId(artifacts);
-            updateArtifacts((current) => ({
-              ...current,
-              data_flow: {
-                steps: [
-                  ...(current.data_flow?.steps ?? []),
-                  { id: stepId, description: "" },
-                ],
-              },
-            }));
-            setFocusTarget(`step-${stepId}`);
-          }}
-        >
-          <PlusIcon />
+        <AddButton size="sm" className="self-start" onClick={addStep}>
           Add data flow step
-        </Button>
+        </AddButton>
       </section>
 
       <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
