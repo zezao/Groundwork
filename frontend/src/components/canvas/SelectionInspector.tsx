@@ -314,17 +314,122 @@ function IconPicker({
   );
 }
 
+function ConnectionRow({
+  edge,
+  direction,
+  otherLabel,
+  onSelect,
+  onDelete,
+}: {
+  edge: GraphEdge;
+  direction: "outgoing" | "incoming";
+  otherLabel: string;
+  onSelect: () => void;
+  onDelete: () => void;
+}) {
+  const label = edge.label?.trim();
+  const directionText = direction === "outgoing" ? "to" : "from";
+  const description = `${direction} connection ${directionText} ${otherLabel}${
+    label ? `, ${label}` : ""
+  }`;
+  return (
+    <li className="flex items-stretch overflow-hidden rounded-md border border-outline-variant bg-surface-container-low">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-label={`Open ${description}`}
+        title="Open this connection in the inspector"
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-l-md px-2 py-1.5 text-left motion-state hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+      >
+        <span
+          className="shrink-0 font-mono text-mono-sm text-primary"
+          aria-hidden="true"
+        >
+          {direction === "outgoing" ? "→" : "←"}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-body text-body-sm text-on-surface">
+            {otherLabel}
+          </span>
+          <span
+            className={
+              label
+                ? "truncate font-body text-body-sm text-on-surface-variant"
+                : "truncate font-body text-body-sm italic text-on-surface-variant"
+            }
+          >
+            {label || "Unlabeled"}
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Delete ${description}`}
+        title="Delete connection"
+        className="flex shrink-0 items-center rounded-r-md px-1.5 text-on-surface-variant motion-state hover:bg-surface-container hover:text-error focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+      >
+        <TrashIcon />
+      </button>
+    </li>
+  );
+}
+
+function ConnectionGroup({
+  label,
+  direction,
+  edgeEntries,
+  onSelectEdge,
+  onDeleteEdge,
+}: {
+  label: string;
+  direction: "outgoing" | "incoming";
+  edgeEntries: Array<{ edge: GraphEdge; otherLabel: string }>;
+  onSelectEdge: (edgeId: string) => void;
+  onDeleteEdge: (edgeId: string) => void;
+}) {
+  if (edgeEntries.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+        {label}
+        <span className="ml-1 tabular-nums text-on-surface-variant/80">
+          {edgeEntries.length}
+        </span>
+      </span>
+      <ul className="flex flex-col gap-1">
+        {edgeEntries.map(({ edge, otherLabel }) => (
+          <ConnectionRow
+            key={edge.id}
+            edge={edge}
+            direction={direction}
+            otherLabel={otherLabel}
+            onSelect={() => onSelectEdge(edge.id)}
+            onDelete={() => onDeleteEdge(edge.id)}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function NodeInspector({
   node,
   document,
   onSetNode,
   onDeleteNode,
+  onDeleteEdge,
+  onSelectEdge,
   onConnect,
 }: {
   node: GraphNode;
   document: GraphDocument;
   onSetNode: (patch: Partial<GraphNode>) => void;
   onDeleteNode: () => void;
+  onDeleteEdge: (edgeId: string) => void;
+  onSelectEdge: (edgeId: string) => void;
   onConnect: (targetId: string) => void;
 }) {
   const otherNodes = document.nodes.filter((entry) => entry.id !== node.id);
@@ -332,6 +437,19 @@ function NodeInspector({
   const selectedTarget = otherNodes.some((entry) => entry.id === target)
     ? target
     : (otherNodes[0]?.id ?? "");
+  const labelById = new Map(document.nodes.map((entry) => [entry.id, entry.label]));
+  const outgoing = document.edges
+    .filter((entry) => entry.source_node_id === node.id)
+    .map((edge) => ({
+      edge,
+      otherLabel: labelById.get(edge.target_node_id) ?? edge.target_node_id,
+    }));
+  const incoming = document.edges
+    .filter((entry) => entry.target_node_id === node.id)
+    .map((edge) => ({
+      edge,
+      otherLabel: labelById.get(edge.source_node_id) ?? edge.source_node_id,
+    }));
 
   function changeRole(value: string): void {
     const role = value as NodeRole;
@@ -425,6 +543,31 @@ function NodeInspector({
         >
           Add connection
         </AddButton>
+
+        <div className="mt-1 flex flex-col gap-2 border-t border-outline-variant/60 pt-2">
+          {outgoing.length + incoming.length === 0 ? (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              No connections yet.
+            </p>
+          ) : (
+            <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
+              <ConnectionGroup
+                label="Outgoing"
+                direction="outgoing"
+                edgeEntries={outgoing}
+                onSelectEdge={onSelectEdge}
+                onDeleteEdge={onDeleteEdge}
+              />
+              <ConnectionGroup
+                label="Incoming"
+                direction="incoming"
+                edgeEntries={incoming}
+                onSelectEdge={onSelectEdge}
+                onDeleteEdge={onDeleteEdge}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
@@ -550,6 +693,7 @@ export interface SelectionInspectorProps {
   onDeleteEdges: (edgeIds: string[]) => void;
   onDeleteSelected: () => void;
   onConnect: (sourceId: string, targetId: string) => void;
+  onSelectEdge: (edgeId: string) => void;
   onClose: () => void;
 }
 
@@ -563,6 +707,7 @@ export function SelectionInspector({
   onDeleteEdges,
   onDeleteSelected,
   onConnect,
+  onSelectEdge,
   onClose,
 }: SelectionInspectorProps) {
   const singleNode =
@@ -665,6 +810,8 @@ export function SelectionInspector({
             document={document}
             onSetNode={(patch) => onSetNode(singleNode.id, patch)}
             onDeleteNode={() => onDeleteNodes([singleNode.id])}
+            onDeleteEdge={(edgeId) => onDeleteEdges([edgeId])}
+            onSelectEdge={onSelectEdge}
             onConnect={(targetId) => onConnect(singleNode.id, targetId)}
           />
         ) : null}
