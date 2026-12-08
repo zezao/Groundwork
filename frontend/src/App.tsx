@@ -4,7 +4,7 @@ import type { ArtifactRef, NodeRole } from "./contracts";
 
 import { CanvasPane } from "./components/CanvasPane";
 import { Button } from "./components/Button";
-import type { CanvasSelection } from "./components/canvas/adapter";
+import { EMPTY_SELECTION, type CanvasSelectionState } from "./components/canvas/adapter";
 import { DeepDivePanel } from "./components/deepdive/DeepDivePanel";
 import { GateStrip } from "./components/GateStrip";
 import { ShellHeader } from "./components/ShellHeader";
@@ -35,6 +35,7 @@ import {
   nextPosition,
   PALETTE_ROLES,
   ROLE_META,
+  type ComponentOptions,
 } from "./lib/graph";
 import {
   applyTheme,
@@ -54,7 +55,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [canvasSelection, setCanvasSelection] =
-    useState<CanvasSelection | null>(null);
+    useState<CanvasSelectionState>(EMPTY_SELECTION);
   const [deepDiveOpen, setDeepDiveOpen] = useState(false);
   const {
     highlight: canvasHighlight,
@@ -121,16 +122,13 @@ export default function App() {
 
   function addComponent(
     role: NodeRole,
-    custom?: { customRoleName?: string; label?: string },
+    options?: ComponentOptions,
   ): void {
-    const node = createNode(workbench.graph.document, role, {
-      customRoleName: custom?.customRoleName,
-      label: custom?.label,
-    });
+    const node = createNode(workbench.graph.document, role, options);
     workbench.updateGraph((state) =>
       insertNode(state, node, nextPosition(state)),
     );
-    setCanvasSelection({ kind: "node", id: node.id });
+    setCanvasSelection({ nodes: [node.id], edges: [] });
   }
 
   const { artifacts, updateArtifacts, session } = workbench;
@@ -396,7 +394,7 @@ export default function App() {
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-on-surface">
+    <div className="flex h-dvh flex-col overflow-hidden bg-surface text-on-surface">
       <ViewportNotice />
       <ShellHeader
         theme={theme}
@@ -413,7 +411,7 @@ export default function App() {
         scorecardLoading={evaluation.scorecardLoading}
         onViewScorecard={viewScorecard}
       />
-      <main className="flex min-h-0 flex-1">
+      <main className="flex min-h-0 flex-1 overflow-hidden">
         {deepDiveOpen && ready ? (
           <DeepDivePanel
             deepDive={deepDive}

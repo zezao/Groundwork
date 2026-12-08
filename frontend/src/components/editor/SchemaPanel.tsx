@@ -8,11 +8,14 @@ import {
   newDataFlowStepId,
   newEntityId,
 } from "../../lib/artifacts";
+import { cn } from "../../lib/cn";
+import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
-import { Badge } from "../Badge";
-import { Button } from "../Button";
+import { CountPill } from "../Badge";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
-import { Disclosure, SelectField, TextAreaField, TextField } from "./Fields";
+import { Combobox } from "./Combobox";
+import { SelectField, TextAreaField, TextField } from "./Fields";
 
 const INTERFACE_OPTIONS: Array<{ value: ApiInterfaceType; label: string }> = [
   { value: "rest", label: "REST/HTTP" },
@@ -27,6 +30,26 @@ const METHOD_OPTIONS = ["GET", "POST", "PUT", "PATCH", "DELETE"].map((method) =>
   value: method,
   label: method,
 }));
+
+const METHOD_TONE: Record<string, string> = {
+  GET: "bg-info-container text-on-info-container",
+  POST: "bg-success-container text-on-success-container",
+  PUT: "bg-warning-container text-on-warning-container",
+  PATCH: "bg-warning-container text-on-warning-container",
+  DELETE: "bg-error-container text-on-error-container",
+};
+
+const METHOD_DESCRIPTION: Record<string, string> = {
+  GET: "Read",
+  POST: "Create",
+  PUT: "Replace",
+  PATCH: "Update",
+  DELETE: "Delete",
+};
+
+function methodTone(method: string | null): string {
+  return METHOD_TONE[method ?? ""] ?? "bg-surface-container text-on-surface-variant";
+}
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -63,6 +86,42 @@ function SectionHeader({ title, badge }: { title: string; badge?: ReactNode }) {
   );
 }
 
+function FieldBox({
+  label,
+  required = false,
+  children,
+  highlight = false,
+}: {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-1 rounded-sm border bg-surface-container-low p-1.5",
+        highlight ? "border-primary" : "border-outline-variant",
+      )}
+    >
+      <div className="flex items-center justify-between px-0.5">
+        <span
+          className={cn(
+            "font-mono text-[10px] uppercase tracking-wide",
+            highlight ? "text-primary" : "text-on-surface-variant",
+          )}
+        >
+          {label}
+        </span>
+        {required ? (
+          <span className="font-mono text-[10px] text-on-surface-variant">Required</span>
+        ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function insertAfter<T extends { id: string }>(list: T[], id: string | null, item: T): T[] {
   if (id === null) {
     return [...list, item];
@@ -93,10 +152,30 @@ export interface SchemaPanelProps {
   workbench: Workbench;
 }
 
-/** Phase 2 — Core Entities &amp; API/interface editors (spec §4, §6.8). */
+/** Phase 2 — Core Entities & API/interface editors (spec §4, §6.8). */
 export function SchemaPanel({ workbench }: SchemaPanelProps) {
   const { artifacts, updateArtifacts } = workbench;
   const setFocusTarget = useFocusTarget();
+  const [activeEntityId, setActiveEntityId] = useState<string | null>(
+    artifacts.entities[0]?.id ?? null,
+  );
+  const [activeOperationId, setActiveOperationId] = useState<string | null>(
+    artifacts.api_operations[0]?.id ?? null,
+  );
+  const [entityTab, setEntityTab] = useState<"schema" | "details">("schema");
+  const [apiTab, setApiTab] = useState<"contract" | "guarantees">("contract");
+  const [activeStepId, setActiveStepId] = useState<string | null | undefined>(
+    artifacts.data_flow?.steps[0]?.id,
+  );
+
+  useEffect(() => {
+    if (
+      activeStepId === undefined &&
+      (artifacts.data_flow?.steps.length ?? 0) > 0
+    ) {
+      setActiveStepId(artifacts.data_flow?.steps[0]?.id);
+    }
+  }, [activeStepId, artifacts.data_flow]);
 
   const setEntities = (list: Entity[]) =>
     updateArtifacts((current) => ({ ...current, entities: list }));
@@ -106,12 +185,16 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
   function addEntity(afterId: string | null = null): void {
     const id = newEntityId(artifacts);
     setEntities(insertAfter(artifacts.entities, afterId, blankEntity(id)));
+    setActiveEntityId(id);
+    setEntityTab("schema");
     setFocusTarget(`entity-name-${id}`);
   }
 
   function addOperation(afterId: string | null = null): void {
     const id = newApiId(artifacts);
     setOperations(insertAfter(artifacts.api_operations, afterId, blankApiOperation(id)));
+    setActiveOperationId(id);
+    setApiTab("contract");
     setFocusTarget(`api-path-${id}`);
   }
 
@@ -129,6 +212,63 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
     );
   }
 
+  function removeEntity(id: string): void {
+    const remaining = artifacts.entities.filter((entity) => entity.id !== id);
+    setEntities(remaining);
+    if (activeEntityId === id) {
+      setActiveEntityId(remaining[0]?.id ?? null);
+    }
+  }
+
+  function removeOperation(id: string): void {
+    const remaining = artifacts.api_operations.filter(
+      (operation) => operation.id !== id,
+    );
+    setOperations(remaining);
+    if (activeOperationId === id) {
+      setActiveOperationId(remaining[0]?.id ?? null);
+    }
+  }
+
+  function updateStep(id: string, description: string): void {
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: {
+        steps: (current.data_flow?.steps ?? []).map((step) =>
+          step.id === id ? { ...step, description } : step,
+        ),
+      },
+    }));
+  }
+
+  function removeStep(id: string): void {
+    const remaining = (artifacts.data_flow?.steps ?? []).filter(
+      (step) => step.id !== id,
+    );
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: { steps: remaining },
+    }));
+    if (activeStepId === id) {
+      setActiveStepId(remaining[0]?.id);
+    }
+  }
+
+  function addStep(): void {
+    const stepId = newDataFlowStepId(artifacts);
+    updateArtifacts((current) => ({
+      ...current,
+      data_flow: {
+        steps: [
+          ...(current.data_flow?.steps ?? []),
+          { id: stepId, description: "" },
+        ],
+      },
+    }));
+    setActiveStepId(stepId);
+    setFocusTarget(`step-${stepId}`);
+  }
+
   function enterToAdd(
     event: KeyboardEvent<HTMLInputElement>,
     add: (afterId: string) => void,
@@ -141,496 +281,805 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
   }
 
   const entityTargets = artifacts.entities.filter((entity) => entity.name.trim().length > 0);
+  const phase3Unlocked = (workbench.session?.unlocked_phase ?? 1) >= 3;
+  const phase2Gate = workbench.session?.gates.phase_2;
+  const phase3Blocker =
+    phase2Gate?.issues[0] !== undefined
+      ? gateMessage(phase2Gate.issues[0].code, phase2Gate.issues[0].message)
+      : "Complete the Phase 2 gate to continue.";
+
+  function entitySummary(entity: Entity): string {
+    const keys = entity.keys.length > 0 ? entity.keys.join(", ") : "No keys";
+    const fieldCount = `${entity.fields.length} ${
+      entity.fields.length === 1 ? "field" : "fields"
+    }`;
+    const relations =
+      entity.relationships.length > 0
+        ? entity.relationships
+            .map((relationship) => {
+              const target = artifacts.entities.find(
+                (candidate) => candidate.id === relationship.target_entity_id,
+              );
+              return `${relationship.cardinality || "—"} ${
+                target?.name ?? "unlinked"
+              }`;
+            })
+            .join(", ")
+        : "No relationships";
+    return `${keys} · ${fieldCount} · ${relations}`;
+  }
+
+  function apiSummary(operation: ApiOperation): string {
+    return operation.path_or_name.trim() || "Untitled operation";
+  }
+
+  function firstLinkedFrNumber(operation: ApiOperation): number | null {
+    const firstId = operation.supports_requirement_ids?.[0];
+    if (firstId === undefined) {
+      return null;
+    }
+    const index = artifacts.functional_requirements.findIndex(
+      (requirement) => requirement.id === firstId,
+    );
+    return index >= 0 ? index + 1 : null;
+  }
 
   return (
     <div className="flex flex-col gap-5 p-4">
       <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
         <SectionHeader
           title="Entities"
-          badge={<Badge tone="neutral">{artifacts.entities.length} recorded</Badge>}
+          badge={<CountPill>{artifacts.entities.length} recorded</CountPill>}
         />
         {artifacts.entities.length === 0 ? (
           <Text variant="body-sm" className="text-on-surface-variant">
             No entities yet. The gate needs at least one with a name.
           </Text>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {artifacts.entities.map((entity, index) => (
-              <li
-                key={entity.id}
-                className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-2.5"
-              >
-                <div className="flex items-start gap-1.5">
-                  <TextField
-                    id={`entity-name-${entity.id}`}
-                    label={`Entity ${index + 1} name`}
-                    hideLabel
-                    value={entity.name}
-                    onValueChange={(name) => updateEntity(entity.id, { name })}
-                    onKeyDown={(event) =>
-                      enterToAdd(event, (afterId) => addEntity(afterId), entity.id)
-                    }
-                    placeholder="Entity name (for example Link)"
-                  />
-                  <RemoveButton
-                    label={`Remove entity ${index + 1}`}
-                    onClick={() =>
-                      setEntities(artifacts.entities.filter((item) => item.id !== entity.id))
-                    }
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Text variant="label-sm" className="uppercase tracking-wide text-on-surface-variant">
-                      Fields
-                    </Text>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        updateEntity(entity.id, {
-                          fields: [
-                            ...entity.fields,
-                            { name: "", type: "", nullable: false, constraints: [] },
-                          ],
-                        })
-                      }
+          <ul className="flex flex-col gap-1.5">
+            {artifacts.entities.map((entity, index) =>
+              activeEntityId === entity.id ? (
+                <li
+                  key={entity.id}
+                  className="flex flex-col gap-2.5 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
+                    <div
+                      role="group"
+                      aria-label="Entity composer tabs"
+                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
                     >
-                      Add field
-                    </Button>
+                      {(["schema", "details"] as const).map((tab) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          aria-pressed={entityTab === tab}
+                          onClick={() => setEntityTab(tab)}
+                          className={cn(
+                            "rounded-sm px-2 py-0.5 font-bold motion-state",
+                            entityTab === tab
+                              ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                              : "text-on-surface-variant hover:text-on-surface",
+                          )}
+                        >
+                          {tab === "schema" ? "Schema" : "Details"}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveEntityId(null)}
+                        className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                      >
+                        Done &gt;
+                      </button>
+                      <RemoveButton
+                        label={`Remove entity ${index + 1}`}
+                        onClick={() => removeEntity(entity.id)}
+                      />
+                    </div>
                   </div>
-                  {entity.fields.length === 0 ? (
-                    <Text variant="body-sm" className="text-on-surface-variant">
-                      No fields yet. Fields are optional at entry.
-                    </Text>
-                  ) : (
-                    <ul className="flex flex-col gap-1.5">
-                      {entity.fields.map((field, fieldIndex) => (
-                        <li key={fieldIndex} className="flex items-start gap-1.5">
+
+                  {entityTab === "schema" ? (
+                    <div className="flex flex-col gap-2.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <FieldBox label="Entity name" highlight>
                           <TextField
-                            label={`Field ${fieldIndex + 1} name`}
+                            id={`entity-name-${entity.id}`}
+                            label={`Entity ${index + 1} name`}
                             hideLabel
-                            value={field.name}
-                            onValueChange={(name) =>
+                            value={entity.name}
+                            onValueChange={(name) => updateEntity(entity.id, { name })}
+                            onKeyDown={(event) =>
+                              enterToAdd(
+                                event,
+                                (afterId) => addEntity(afterId),
+                                entity.id,
+                              )
+                            }
+                            placeholder="Entity name (for example Link)"
+                          />
+                        </FieldBox>
+                        <FieldBox label="Keys">
+                          <TextField
+                            label="Keys"
+                            hideLabel
+                            value={entity.keys.join(", ")}
+                            onValueChange={(value) =>
                               updateEntity(entity.id, {
-                                fields: entity.fields.map((entry, entryIndex) =>
-                                  entryIndex === fieldIndex ? { ...entry, name } : entry,
-                                ),
+                                keys: value
+                                  .split(",")
+                                  .map((key) => key.trim())
+                                  .filter((key) => key.length > 0),
                               })
                             }
-                            placeholder="name"
-                            className="flex-1"
+                            placeholder="PK: entity_id"
                           />
-                          <TextField
-                            label={`Field ${fieldIndex + 1} type`}
-                            hideLabel
-                            value={field.type}
-                            onValueChange={(type) =>
-                              updateEntity(entity.id, {
-                                fields: entity.fields.map((entry, entryIndex) =>
-                                  entryIndex === fieldIndex ? { ...entry, type } : entry,
-                                ),
-                              })
-                            }
-                            placeholder="type"
-                            className="flex-1"
-                          />
-                          <RemoveButton
-                            label={`Remove field ${fieldIndex + 1}`}
+                        </FieldBox>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[10px] uppercase tracking-wide text-on-surface-variant">
+                            Fields
+                          </span>
+                          <button
+                            type="button"
                             onClick={() =>
                               updateEntity(entity.id, {
-                                fields: entity.fields.filter(
-                                  (_, entryIndex) => entryIndex !== fieldIndex,
-                                ),
+                                fields: [
+                                  ...entity.fields,
+                                  { name: "", type: "", nullable: false, constraints: [] },
+                                ],
                               })
                             }
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <Disclosure summary="More details">
-                  <TextAreaField
-                    label="Purpose"
-                    value={entity.purpose ?? ""}
-                    onValueChange={(value) => updateEntity(entity.id, { purpose: value || null })}
-                    rows={2}
-                  />
-                  <TextField
-                    label="Keys"
-                    value={entity.keys.join(", ")}
-                    onValueChange={(value) =>
-                      updateEntity(entity.id, {
-                        keys: value
-                          .split(",")
-                          .map((key) => key.trim())
-                          .filter((key) => key.length > 0),
-                      })
-                    }
-                    placeholder="pk_link_id"
-                  />
-                  <TextAreaField
-                    label="Lifecycle notes"
-                    value={entity.lifecycle_notes ?? ""}
-                    onValueChange={(value) =>
-                      updateEntity(entity.id, { lifecycle_notes: value || null })
-                    }
-                    rows={2}
-                  />
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Text variant="label-sm" className="uppercase tracking-wide text-on-surface-variant">
-                        Relationships
-                      </Text>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          updateEntity(entity.id, {
-                            relationships: [
-                              ...entity.relationships,
-                              { target_entity_id: "", cardinality: "", description: null },
-                            ],
-                          })
-                        }
-                      >
-                        Add relationship
-                      </Button>
-                    </div>
-                    {entity.relationships.map((relationship, relationshipIndex) => (
-                      <div
-                        key={relationshipIndex}
-                        className="flex items-start gap-1.5"
-                      >
-                        <SelectField
-                          label={`Relationship ${relationshipIndex + 1} target`}
-                          hideLabel
-                          value={relationship.target_entity_id}
-                          onValueChange={(target) =>
-                            updateEntity(entity.id, {
-                              relationships: entity.relationships.map((entry, entryIndex) =>
-                                entryIndex === relationshipIndex
-                                  ? { ...entry, target_entity_id: target }
-                                  : entry,
-                              ),
-                            })
-                          }
-                          options={[
-                            { value: "", label: "Target entity" },
-                            ...entityTargets
-                              .filter((target) => target.id !== entity.id)
-                              .map((target) => ({ value: target.id, label: target.name })),
-                          ]}
-                        />
-                        <TextField
-                          label={`Relationship ${relationshipIndex + 1} cardinality`}
-                          hideLabel
-                          value={relationship.cardinality}
-                          onValueChange={(cardinality) =>
-                            updateEntity(entity.id, {
-                              relationships: entity.relationships.map((entry, entryIndex) =>
-                                entryIndex === relationshipIndex
-                                  ? { ...entry, cardinality }
-                                  : entry,
-                              ),
-                            })
-                          }
-                          placeholder="1:N"
-                          className="w-24 shrink-0"
-                        />
-                        <RemoveButton
-                          label={`Remove relationship ${relationshipIndex + 1}`}
-                          onClick={() =>
-                            updateEntity(entity.id, {
-                              relationships: entity.relationships.filter(
-                                (_, entryIndex) => entryIndex !== relationshipIndex,
-                              ),
-                            })
-                          }
-                        />
+                            className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                          >
+                            + Add field
+                          </button>
+                        </div>
+                        {entity.fields.length === 0 ? (
+                          <Text variant="body-sm" className="text-on-surface-variant">
+                            No fields yet. Fields are optional at entry.
+                          </Text>
+                        ) : (
+                          <ul className="flex flex-col gap-1 rounded-sm border border-outline-variant bg-surface-container-low p-1.5">
+                            {entity.fields.map((field, fieldIndex) => (
+                              <li key={fieldIndex} className="flex items-start gap-1">
+                                <TextField
+                                  label={`Field ${fieldIndex + 1} name`}
+                                  hideLabel
+                                  value={field.name}
+                                  onValueChange={(name) =>
+                                    updateEntity(entity.id, {
+                                      fields: entity.fields.map((entry, entryIndex) =>
+                                        entryIndex === fieldIndex
+                                          ? { ...entry, name }
+                                          : entry,
+                                      ),
+                                    })
+                                  }
+                                  placeholder="name"
+                                  className="flex-1"
+                                />
+                                <TextField
+                                  label={`Field ${fieldIndex + 1} type`}
+                                  hideLabel
+                                  value={field.type}
+                                  onValueChange={(type) =>
+                                    updateEntity(entity.id, {
+                                      fields: entity.fields.map((entry, entryIndex) =>
+                                        entryIndex === fieldIndex
+                                          ? { ...entry, type }
+                                          : entry,
+                                      ),
+                                    })
+                                  }
+                                  placeholder="type"
+                                  className="w-24 shrink-0"
+                                />
+                                <RemoveButton
+                                  label={`Remove field ${fieldIndex + 1}`}
+                                  onClick={() =>
+                                    updateEntity(entity.id, {
+                                      fields: entity.fields.filter(
+                                        (_, entryIndex) => entryIndex !== fieldIndex,
+                                      ),
+                                    })
+                                  }
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </Disclosure>
-              </li>
-            ))}
+
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[10px] uppercase tracking-wide text-on-surface-variant">
+                            Relationships
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateEntity(entity.id, {
+                                relationships: [
+                                  ...entity.relationships,
+                                  { target_entity_id: "", cardinality: "", description: null },
+                                ],
+                              })
+                            }
+                            className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                          >
+                            + Add relationship
+                          </button>
+                        </div>
+                        {entity.relationships.length === 0 ? (
+                          <Text variant="body-sm" className="text-on-surface-variant">
+                            No relationships yet.
+                          </Text>
+                        ) : (
+                          <div className="flex flex-col gap-1 rounded-sm border border-outline-variant bg-surface-container-low p-1.5">
+                            {entity.relationships.map((relationship, relationshipIndex) => (
+                              <div
+                                key={relationshipIndex}
+                                className="flex items-start gap-1"
+                              >
+                                <SelectField
+                                  label={`Relationship ${relationshipIndex + 1} target`}
+                                  hideLabel
+                                  value={relationship.target_entity_id}
+                                  onValueChange={(target) =>
+                                    updateEntity(entity.id, {
+                                      relationships: entity.relationships.map(
+                                        (entry, entryIndex) =>
+                                          entryIndex === relationshipIndex
+                                            ? { ...entry, target_entity_id: target }
+                                            : entry,
+                                      ),
+                                    })
+                                  }
+                                  options={[
+                                    { value: "", label: "Target entity" },
+                                    ...entityTargets
+                                      .filter((target) => target.id !== entity.id)
+                                      .map((target) => ({
+                                        value: target.id,
+                                        label: target.name,
+                                      })),
+                                  ]}
+                                  className="flex-1"
+                                />
+                                <TextField
+                                  label={`Relationship ${relationshipIndex + 1} cardinality`}
+                                  hideLabel
+                                  value={relationship.cardinality}
+                                  onValueChange={(cardinality) =>
+                                    updateEntity(entity.id, {
+                                      relationships: entity.relationships.map(
+                                        (entry, entryIndex) =>
+                                          entryIndex === relationshipIndex
+                                            ? { ...entry, cardinality }
+                                            : entry,
+                                      ),
+                                    })
+                                  }
+                                  placeholder="1:N"
+                                  className="w-24 shrink-0"
+                                />
+                                <RemoveButton
+                                  label={`Remove relationship ${relationshipIndex + 1}`}
+                                  onClick={() =>
+                                    updateEntity(entity.id, {
+                                      relationships: entity.relationships.filter(
+                                        (_, entryIndex) => entryIndex !== relationshipIndex,
+                                      ),
+                                    })
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <FieldBox label="Purpose">
+                        <TextAreaField
+                          label="Purpose"
+                          hideLabel
+                          value={entity.purpose ?? ""}
+                          onValueChange={(value) =>
+                            updateEntity(entity.id, { purpose: value || null })
+                          }
+                          rows={2}
+                        />
+                      </FieldBox>
+                      <FieldBox label="Lifecycle notes">
+                        <TextAreaField
+                          label="Lifecycle notes"
+                          hideLabel
+                          value={entity.lifecycle_notes ?? ""}
+                          onValueChange={(value) =>
+                            updateEntity(entity.id, { lifecycle_notes: value || null })
+                          }
+                          rows={2}
+                        />
+                      </FieldBox>
+                    </div>
+                  )}
+                </li>
+              ) : (
+                <li key={entity.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveEntityId(entity.id);
+                      setEntityTab("schema");
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 font-mono text-mono-sm font-bold text-on-surface">
+                        {entity.name.trim() || "Untitled entity"}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-on-surface-variant">
+                        {entitySummary(entity)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono text-mono-sm text-primary">▸</span>
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
         )}
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => addEntity()}>
+        <AddButton size="sm" className="self-start" onClick={() => addEntity()}>
           Add entity
-        </Button>
+        </AddButton>
       </section>
 
-      <section className="flex flex-col gap-3 border-b border-outline-variant pb-4">
+      <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
         <SectionHeader
           title="API contracts"
-          badge={<Badge tone="neutral">{artifacts.api_operations.length} recorded</Badge>}
+          badge={<CountPill>{artifacts.api_operations.length} recorded</CountPill>}
         />
         {artifacts.api_operations.length === 0 ? (
           <Text variant="body-sm" className="text-on-surface-variant">
             No API operations yet. The gate needs at least one path or operation name.
           </Text>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {artifacts.api_operations.map((operation, index) => (
-              <li
-                key={operation.id}
-                className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-2.5"
-              >
-                <div className="flex items-center gap-1.5">
-                  <SelectField
-                    label={`Interface type for operation ${index + 1}`}
-                    hideLabel
-                    value={operation.interface_type}
-                    onValueChange={(value) => {
-                      const interfaceType = value as ApiInterfaceType;
-                      updateOperation(operation.id, {
-                        interface_type: interfaceType,
-                        method:
-                          interfaceType === "rest" ? (operation.method ?? "GET") : null,
-                        custom_interface_type:
-                          interfaceType === "custom"
-                            ? (operation.custom_interface_type ?? "")
-                            : null,
-                      });
-                    }}
-                    options={INTERFACE_OPTIONS}
-                    className="w-32 shrink-0"
-                  />
-                  {operation.interface_type === "rest" ? (
-                    <SelectField
-                      label={`HTTP method for operation ${index + 1}`}
-                      hideLabel
-                      value={operation.method ?? "GET"}
-                      onValueChange={(method) => updateOperation(operation.id, { method })}
-                      options={METHOD_OPTIONS}
-                      className="w-24 shrink-0"
-                    />
-                  ) : null}
-                  <RemoveButton
-                    label={`Remove operation ${index + 1}`}
-                    onClick={() =>
-                      setOperations(
-                        artifacts.api_operations.filter((item) => item.id !== operation.id),
-                      )
-                    }
-                  />
-                </div>
-                <TextField
-                  id={`api-path-${operation.id}`}
-                  label={
-                    operation.interface_type === "rest"
-                      ? `Path for operation ${index + 1}`
-                      : `Operation name for operation ${index + 1}`
-                  }
-                  hideLabel
-                  value={operation.path_or_name}
-                  onValueChange={(path) => updateOperation(operation.id, { path_or_name: path })}
-                  onKeyDown={(event) =>
-                    enterToAdd(event, (afterId) => addOperation(afterId), operation.id)
-                  }
-                  placeholder={
-                    operation.interface_type === "rest"
-                      ? "/v1/links"
-                      : "operation name"
-                  }
-                />
-
-                {operation.interface_type === "custom" ? (
-                  <TextField
-                    label="Custom interface name"
-                    value={operation.custom_interface_type ?? ""}
-                    onValueChange={(value) =>
-                      updateOperation(operation.id, { custom_interface_type: value })
-                    }
-                    placeholder="Custom protocol or interface"
-                  />
-                ) : null}
-
-                <div className="flex flex-col gap-2">
-                  <TextAreaField
-                    label="Request"
-                    value={operation.request ?? ""}
-                    onValueChange={(value) => updateOperation(operation.id, { request: value || null })}
-                    rows={2}
-                  />
-                  <TextAreaField
-                    label="Response"
-                    value={operation.response ?? ""}
-                    onValueChange={(value) => updateOperation(operation.id, { response: value || null })}
-                    rows={2}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Text variant="label-sm" className="uppercase tracking-wide text-on-surface-variant">
-                    Supports requirements
-                  </Text>
-                  {artifacts.functional_requirements.length === 0 ? (
-                    <Text variant="body-sm" className="text-on-surface-variant">
-                      Add a functional requirement to link one.
-                    </Text>
-                  ) : (
-                    artifacts.functional_requirements.map((requirement, requirementIndex) => {
-                      const selected = (
-                        operation.supports_requirement_ids ?? []
-                      ).includes(requirement.id);
-                      return (
+          <ul className="flex flex-col gap-1.5">
+            {artifacts.api_operations.map((operation, index) =>
+              activeOperationId === operation.id ? (
+                <li
+                  key={operation.id}
+                  className="flex flex-col gap-2.5 rounded-xl border-2 border-primary/60 bg-surface-container-lowest p-3 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
+                    <div
+                      role="group"
+                      aria-label="API contract tabs"
+                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                    >
+                      {(["contract", "guarantees"] as const).map((tab) => (
                         <button
-                          key={requirement.id}
+                          key={tab}
                           type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            const current = operation.supports_requirement_ids ?? [];
-                            const next = selected
-                              ? current.filter((id) => id !== requirement.id)
-                              : [...current, requirement.id];
-                            updateOperation(operation.id, {
-                              supports_requirement_ids: next,
-                            });
-                          }}
-                          className={
-                            selected
-                              ? "rounded-full border border-transparent bg-primary-container px-2 py-0.5 font-label text-label-sm text-on-primary-container motion-state"
-                              : "rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-label text-label-sm text-on-surface-variant motion-state hover:border-primary"
-                          }
+                          aria-pressed={apiTab === tab}
+                          onClick={() => setApiTab(tab)}
+                          className={cn(
+                            "rounded-sm px-2 py-0.5 font-bold motion-state",
+                            apiTab === tab
+                              ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                              : "text-on-surface-variant hover:text-on-surface",
+                          )}
                         >
-                          FR{requirementIndex + 1}
+                          {tab === "contract" ? "Contract" : "Guarantees"}
                         </button>
-                      );
-                    })
-                  )}
-                </div>
-
-                <Disclosure summary="More details">
-                  <TextAreaField
-                    label="Purpose"
-                    value={operation.purpose ?? ""}
-                    onValueChange={(value) => updateOperation(operation.id, { purpose: value || null })}
-                    rows={2}
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <TextField
-                      label="Auth"
-                      value={operation.auth ?? ""}
-                      onValueChange={(value) => updateOperation(operation.id, { auth: value || null })}
-                    />
-                    <TextField
-                      label="Idempotency"
-                      value={operation.idempotency ?? ""}
-                      onValueChange={(value) =>
-                        updateOperation(operation.id, { idempotency: value || null })
-                      }
-                    />
-                    <TextField
-                      label="Error semantics"
-                      value={operation.error_semantics ?? ""}
-                      onValueChange={(value) =>
-                        updateOperation(operation.id, { error_semantics: value || null })
-                      }
-                    />
-                    <TextField
-                      label="Consistency"
-                      value={operation.consistency ?? ""}
-                      onValueChange={(value) =>
-                        updateOperation(operation.id, { consistency: value || null })
-                      }
-                    />
-                    <TextField
-                      label="Pagination"
-                      value={operation.pagination ?? ""}
-                      onValueChange={(value) =>
-                        updateOperation(operation.id, { pagination: value || null })
-                      }
-                    />
-                    <TextField
-                      label="Ordering"
-                      value={operation.ordering ?? ""}
-                      onValueChange={(value) =>
-                        updateOperation(operation.id, { ordering: value || null })
-                      }
-                    />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveOperationId(null)}
+                        className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                      >
+                        Done &gt;
+                      </button>
+                      <RemoveButton
+                        label={`Remove operation ${index + 1}`}
+                        onClick={() => removeOperation(operation.id)}
+                      />
+                    </div>
                   </div>
-                </Disclosure>
-              </li>
-            ))}
+
+                  {apiTab === "contract" ? (
+                    <div className="flex flex-col gap-2">
+                      <div
+                        role="group"
+                        aria-label="API interface type"
+                        className="inline-flex items-center self-start rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-[10px]"
+                      >
+                        {INTERFACE_OPTIONS.map((option) => {
+                          const active = operation.interface_type === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                const interfaceType = option.value;
+                                updateOperation(operation.id, {
+                                  interface_type: interfaceType,
+                                  method:
+                                    interfaceType === "rest"
+                                      ? (operation.method ?? "GET")
+                                      : null,
+                                  custom_interface_type:
+                                    interfaceType === "custom"
+                                      ? (operation.custom_interface_type ?? "")
+                                      : null,
+                                });
+                              }}
+                              className={cn(
+                                "rounded-sm px-1.5 py-0.5 font-bold motion-state",
+                                active
+                                  ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                                  : "text-on-surface-variant hover:text-on-surface",
+                              )}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {operation.interface_type === "custom" ? (
+                        <TextField
+                          label="Custom interface name"
+                          value={operation.custom_interface_type ?? ""}
+                          onValueChange={(value) =>
+                            updateOperation(operation.id, { custom_interface_type: value })
+                          }
+                          placeholder="Custom protocol or interface"
+                        />
+                      ) : null}
+
+                      <FieldBox label="Endpoint" highlight required>
+                        <div className="flex items-center gap-1.5">
+                          {operation.interface_type === "rest" ? (
+                            <Combobox
+                              label={`HTTP method for operation ${index + 1}`}
+                              hideLabel
+                              variant="badge"
+                              value={operation.method ?? "GET"}
+                              onValueChange={(method) =>
+                                updateOperation(operation.id, { method })
+                              }
+                              options={METHOD_OPTIONS.map((option) => ({
+                                value: option.value,
+                                label: option.value,
+                                toneClass: methodTone(option.value),
+                                triggerContent: option.value,
+                                content: (
+                                  <span
+                                    className={cn(
+                                      "rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                                      methodTone(option.value),
+                                    )}
+                                  >
+                                    {option.value}
+                                  </span>
+                                ),
+                                meta: (
+                                  <span className="font-mono text-[10px] text-on-surface-variant">
+                                    {METHOD_DESCRIPTION[option.value]}
+                                  </span>
+                                ),
+                              }))}
+                              className="shrink-0"
+                            />
+                          ) : null}
+                          <TextField
+                            id={`api-path-${operation.id}`}
+                            label={
+                              operation.interface_type === "rest"
+                                ? `Path for operation ${index + 1}`
+                                : `Operation name for operation ${index + 1}`
+                            }
+                            hideLabel
+                            value={operation.path_or_name}
+                            onValueChange={(path) =>
+                              updateOperation(operation.id, { path_or_name: path })
+                            }
+                            onKeyDown={(event) =>
+                              enterToAdd(
+                                event,
+                                (afterId) => addOperation(afterId),
+                                operation.id,
+                              )
+                            }
+                            placeholder={
+                              operation.interface_type === "rest"
+                                ? "/v1/channels/{id}/messages"
+                                : "operation name"
+                            }
+                            className="flex-1"
+                          />
+                        </div>
+                      </FieldBox>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <FieldBox label="Request">
+                          <TextAreaField
+                            label="Request"
+                            hideLabel
+                            value={operation.request ?? ""}
+                            onValueChange={(value) =>
+                              updateOperation(operation.id, { request: value || null })
+                            }
+                            rows={2}
+                          />
+                        </FieldBox>
+                        <FieldBox label="Response">
+                          <TextAreaField
+                            label="Response"
+                            hideLabel
+                            value={operation.response ?? ""}
+                            onValueChange={(value) =>
+                              updateOperation(operation.id, { response: value || null })
+                            }
+                            rows={2}
+                          />
+                        </FieldBox>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="mr-1 font-mono text-[10px] text-on-surface-variant">
+                          FRs:
+                        </span>
+                        {artifacts.functional_requirements.length === 0 ? (
+                          <Text variant="body-sm" className="text-on-surface-variant">
+                            Add a functional requirement to link one.
+                          </Text>
+                        ) : (
+                          artifacts.functional_requirements.map(
+                            (requirement, requirementIndex) => {
+                              const selected = (
+                                operation.supports_requirement_ids ?? []
+                              ).includes(requirement.id);
+                              return (
+                                <button
+                                  key={requirement.id}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    const current =
+                                      operation.supports_requirement_ids ?? [];
+                                    const next = selected
+                                      ? current.filter((id) => id !== requirement.id)
+                                      : [...current, requirement.id];
+                                    updateOperation(operation.id, {
+                                      supports_requirement_ids: next,
+                                    });
+                                  }}
+                                  className={cn(
+                                    "rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold motion-state",
+                                    selected
+                                      ? "bg-primary text-on-primary"
+                                      : "border border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary",
+                                  )}
+                                >
+                                  FR{requirementIndex + 1}
+                                </button>
+                              );
+                            },
+                          )
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <FieldBox label="Purpose">
+                        <TextAreaField
+                          label="Purpose"
+                          hideLabel
+                          value={operation.purpose ?? ""}
+                          onValueChange={(value) =>
+                            updateOperation(operation.id, { purpose: value || null })
+                          }
+                          rows={2}
+                        />
+                      </FieldBox>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            ["Auth", "auth"],
+                            ["Idempotency", "idempotency"],
+                            ["Error semantics", "error_semantics"],
+                            ["Consistency", "consistency"],
+                            ["Pagination", "pagination"],
+                            ["Ordering", "ordering"],
+                          ] as const
+                        ).map(([label, key]) => (
+                          <FieldBox key={key} label={label}>
+                            <TextField
+                              label={label}
+                              hideLabel
+                              value={operation[key] ?? ""}
+                              onValueChange={(value) =>
+                                updateOperation(operation.id, {
+                                  [key]: value || null,
+                                })
+                              }
+                            />
+                          </FieldBox>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ) : (
+                <li key={operation.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveOperationId(operation.id);
+                      setApiTab("contract");
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                          operation.interface_type === "rest"
+                            ? methodTone(operation.method)
+                            : "bg-surface-container text-on-surface-variant",
+                        )}
+                      >
+                        {operation.interface_type === "rest"
+                          ? (operation.method ?? "GET")
+                          : operation.interface_type.toUpperCase()}
+                      </span>
+                      <span className="truncate font-mono text-mono-sm text-on-surface">
+                        {apiSummary(operation)}
+                      </span>
+                      {firstLinkedFrNumber(operation) !== null ? (
+                        <span className="shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                          FR{firstLinkedFrNumber(operation)}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 font-mono text-mono-sm text-primary">▸</span>
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
         )}
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => addOperation()}>
+        <AddButton size="sm" className="self-start" onClick={() => addOperation()}>
           Add operation
-        </Button>
+        </AddButton>
       </section>
 
       <section className="flex flex-col gap-2">
         <SectionHeader
           title="Data flow"
-          badge={<Badge tone="neutral">{artifacts.data_flow?.steps.length ?? 0} steps</Badge>}
+          badge={<CountPill>{artifacts.data_flow?.steps.length ?? 0} steps</CountPill>}
         />
         <Text variant="body-sm" className="text-on-surface-variant">
           Optional. Document a multi-step processing flow only when it matters.
         </Text>
         {artifacts.data_flow === null || artifacts.data_flow.steps.length === 0 ? null : (
-          <ol className="flex flex-col gap-1.5">
-            {artifacts.data_flow.steps.map((step, index) => (
-              <li key={step.id} className="flex items-start gap-1.5">
-                <span className="mt-1.5 w-5 shrink-0 font-mono text-mono-sm text-on-surface-variant">
-                  {index + 1}.
-                </span>
-                <TextField
-                  label={`Data flow step ${index + 1}`}
-                  hideLabel
-                  value={step.description}
-                  onValueChange={(description) =>
-                    updateArtifacts((current) => ({
-                      ...current,
-                      data_flow: {
-                        steps: (current.data_flow?.steps ?? []).map((entry) =>
-                          entry.id === step.id ? { ...entry, description } : entry,
-                        ),
-                      },
-                    }))
-                  }
-                  placeholder="Describe one step."
-                />
-                <RemoveButton
-                  label={`Remove data flow step ${index + 1}`}
-                  onClick={() =>
-                    updateArtifacts((current) => ({
-                      ...current,
-                      data_flow: {
-                        steps: (current.data_flow?.steps ?? []).filter(
-                          (entry) => entry.id !== step.id,
-                        ),
-                      },
-                    }))
-                  }
-                />
-              </li>
-            ))}
-          </ol>
+          <ul className="flex flex-col gap-1.5">
+            {artifacts.data_flow.steps.map((step, index) =>
+              activeStepId === step.id ? (
+                <li
+                  key={step.id}
+                  className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-sm border border-outline-variant bg-surface-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-surface-variant">
+                      Step {index + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStepId(null)}
+                        className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                      >
+                        Done &gt;
+                      </button>
+                      <RemoveButton
+                        label={`Remove data flow step ${index + 1}`}
+                        onClick={() => removeStep(step.id)}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        Flow step
+                      </span>
+                      <span className="font-mono text-[10px] text-on-surface-variant">
+                        {index + 1} of {artifacts.data_flow?.steps.length ?? 0}
+                      </span>
+                    </div>
+                    <TextField
+                      id={`step-${step.id}`}
+                      label={`Data flow step ${index + 1}`}
+                      hideLabel
+                      value={step.description}
+                      onValueChange={(description) =>
+                        updateStep(step.id, description)
+                      }
+                      placeholder="Describe one step."
+                    />
+                  </div>
+                </li>
+              ) : (
+                <li
+                  key={step.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
+                      {index + 1}.
+                    </span>
+                    <span className="truncate font-body text-body-sm text-on-surface">
+                      {step.description.trim() || "Untitled step"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Edit data flow step ${index + 1}`}
+                    onClick={() => setActiveStepId(step.id)}
+                    className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                  >
+                    ▸
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+        <AddButton size="sm" className="self-start" onClick={addStep}>
+          Add data flow step
+        </AddButton>
+      </section>
+
+      <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+        <SectionHeader title="Next phase" />
+        <p className="font-body text-body-sm text-on-surface-variant">
+          Phase 3 · Architecture. Draw the high-level design on the canvas and
+          refine it with Deep Dives.
+        </p>
+        {phase3Unlocked ? null : (
+          <p className="font-body text-body-sm text-on-surface-variant">
+            {phase3Blocker}
+          </p>
         )}
         <Button
-          variant="secondary"
-          size="sm"
           className="self-start"
-          onClick={() => {
-            const stepId = newDataFlowStepId(artifacts);
-            updateArtifacts((current) => ({
-              ...current,
-              data_flow: {
-                steps: [
-                  ...(current.data_flow?.steps ?? []),
-                  { id: stepId, description: "" },
-                ],
-              },
-            }));
-            setFocusTarget(`step-${stepId}`);
-          }}
+          disabled={!phase3Unlocked || workbench.changingPhase}
+          onClick={() => void workbench.changePhase(3)}
         >
-          Add data flow step
+          {workbench.changingPhase
+            ? "Opening Phase 3…"
+            : "Continue to Phase 3 · Architecture"}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M5 12h14M14 7l5 5-5 5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </Button>
       </section>
     </div>

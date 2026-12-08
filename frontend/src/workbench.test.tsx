@@ -34,6 +34,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
 
     const schemaTab = screen.getByRole("tab", { name: "Schema & API" });
     expect(schemaTab).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByRole("button", { name: /Continue to Phase 2/ }),
+    ).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
     changeByLabel("Functional requirement 1", "Create short links");
@@ -55,6 +58,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       { timeout: 3000 },
     );
     expect(screen.getByLabelText("Requirements gate: passed")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Continue to Phase 2/ }),
+    ).not.toBeDisabled();
 
     const lastSave = api.saves[api.saves.length - 1];
     expect(lastSave?.functional_requirements).toHaveLength(2);
@@ -75,17 +81,15 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     );
   });
 
-  it("keeps structured NFR targets optional and collapsed", async () => {
+  it("shows the structured target grid for the active NFR", async () => {
     const api = installFakeApi();
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
     await screen.findByRole("button", { name: "Add requirement" });
 
     fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
-    expect(screen.queryByLabelText("Metric")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Structured target/ }));
     expect(screen.getByLabelText("Metric")).toBeInTheDocument();
+    expect(screen.getByLabelText("Threshold")).toBeInTheDocument();
     expect(api.createCalls).toBe(1);
   });
 
@@ -147,13 +151,14 @@ describe("clarification panel", () => {
     render(<App />);
 
     await screen.findByRole("button", { name: "Add requirement" });
+    fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
     const input = screen.getByLabelText("Clarifying question");
     fireEvent.change(input, { target: { value: "How long are the short codes?" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(await screen.findAllByText("Short codes are exactly 7 characters.")).toHaveLength(1);
-    expect(screen.getByText("1 / 5")).toBeInTheDocument();
-    expect(screen.getByText("F_CODE_FORMAT")).toBeInTheDocument();
+    expect(screen.getByText("1/5 asked")).toBeInTheDocument();
+    expect(screen.queryByText("F_CODE_FORMAT")).toBeNull();
     expect(api.clarifications).toHaveLength(1);
   });
 
@@ -165,6 +170,7 @@ describe("clarification panel", () => {
     render(<App />);
 
     await screen.findByRole("button", { name: "Add requirement" });
+    fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
     const input = screen.getByLabelText("Clarifying question");
     fireEvent.change(input, { target: { value: "Are custom aliases supported?" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -186,13 +192,9 @@ describe("keyboard and accessibility", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
     expect(screen.getByLabelText("Functional requirement 1")).toBeInTheDocument();
-    expect(screen.getByLabelText("Priority for requirement 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "P0" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
-    const disclosure = screen.getByRole("button", { name: /Structured target/ });
-    expect(disclosure).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(disclosure);
-    expect(disclosure).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByLabelText("Threshold")).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "?" });

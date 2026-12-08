@@ -55,7 +55,7 @@ export function ShellHeader({
     <header className="sticky top-0 z-40 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-4">
       <div className="flex min-w-0 items-center gap-3">
         <Wordmark problemTitle={problemTitle} />
-        <span className="hidden shrink-0 rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant xl:inline">
+        <span className="hidden shrink-0 rounded-full border border-primary-container bg-primary-container px-2 py-0.5 font-mono text-mono-sm text-on-primary-container xl:inline">
           {phaseName}
         </span>
       </div>
@@ -84,7 +84,7 @@ export function ShellHeader({
           />
         </svg>
         <span className="font-body text-body-sm">
-          Add requirement, entity, component, or operation…
+          Add role, component, or connection…
         </span>
         <span className="rounded-sm border border-outline-variant bg-surface-container-lowest px-1 font-mono text-mono-sm">
           ⌘K
@@ -185,6 +185,15 @@ export function ShellHeader({
           }
         >
           Review &amp; finish
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M5 12h14M14 7l5 5-5 5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </Button>
       </div>
     </header>

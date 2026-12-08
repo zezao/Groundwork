@@ -530,7 +530,7 @@ export function DeepDivePanel({
   return (
     <aside
       aria-label="Deep Dive interviewer"
-      className="flex w-[360px] shrink-0 flex-col border-r border-outline-variant bg-surface-container-lowest xl:w-[392px]"
+      className="flex min-h-0 w-[360px] shrink-0 flex-col overflow-hidden border-r border-outline-variant bg-surface-container-lowest xl:w-[392px]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">

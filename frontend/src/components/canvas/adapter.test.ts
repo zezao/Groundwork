@@ -81,6 +81,17 @@ describe("React Flow adapter", () => {
     expect(document.nodes[1]).toBe(database);
   });
 
+  it("marks every id in a multi-selection as selected", () => {
+    const nodes = toFlowNodes(document, layout, null, NO_HIGHLIGHT, [
+      "node_1",
+      "node_2",
+    ]);
+    expect(nodes.map((node) => node.selected)).toEqual([true, true]);
+
+    const edges = toFlowEdges(document, null, NO_HIGHLIGHT, ["edge_1"]);
+    expect(edges[0]?.selected).toBe(true);
+  });
+
   it("maps edges with the direction convention in the accessible label", () => {
     const edges = toFlowEdges(document, null, NO_HIGHLIGHT);
     expect(edges).toHaveLength(1);

@@ -41,27 +41,29 @@ const edge: GraphEdge = {
 
 function NodeHarness({
   onConnect = vi.fn(),
-  onDeleteNode = vi.fn(),
+  onDeleteNodes = vi.fn(),
 }: {
   onConnect?: (sourceId: string, targetId: string) => void;
-  onDeleteNode?: (nodeId: string) => void;
+  onDeleteNodes?: (nodeIds: string[]) => void;
 }) {
   const [node, setNode] = useState<GraphNode>(service);
   return (
     <SelectionInspector
       document={{ schema_version: 1, nodes: [node, database], edges: [] }}
-      selection={{ kind: "node", id: node.id }}
+      selectedNodeIds={[node.id]}
+      selectedEdgeIds={[]}
       onSetNode={(_, patch) => setNode((current) => ({ ...current, ...patch }))}
       onSetEdge={vi.fn()}
-      onDeleteNode={onDeleteNode}
-      onDeleteEdge={vi.fn()}
+      onDeleteNodes={onDeleteNodes}
+      onDeleteEdges={vi.fn()}
+      onDeleteSelected={vi.fn()}
       onConnect={onConnect}
       onClose={vi.fn()}
     />
   );
 }
 
-function EdgeHarness({ onDeleteEdge = vi.fn() }: { onDeleteEdge?: (edgeId: string) => void }) {
+function EdgeHarness({ onDeleteEdges = vi.fn() }: { onDeleteEdges?: (edgeIds: string[]) => void }) {
   const [current, setCurrent] = useState<GraphEdge>(edge);
   return (
     <SelectionInspector
@@ -70,13 +72,15 @@ function EdgeHarness({ onDeleteEdge = vi.fn() }: { onDeleteEdge?: (edgeId: strin
         nodes: [service, database],
         edges: [current],
       }}
-      selection={{ kind: "edge", id: current.id }}
+      selectedNodeIds={[]}
+      selectedEdgeIds={[current.id]}
       onSetNode={vi.fn()}
       onSetEdge={(_, patch) =>
         setCurrent((existing) => ({ ...existing, ...patch }))
       }
-      onDeleteNode={vi.fn()}
-      onDeleteEdge={onDeleteEdge}
+      onDeleteNodes={vi.fn()}
+      onDeleteEdges={onDeleteEdges}
+      onDeleteSelected={vi.fn()}
       onConnect={vi.fn()}
       onClose={vi.fn()}
     />
@@ -86,20 +90,22 @@ function EdgeHarness({ onDeleteEdge = vi.fn() }: { onDeleteEdge?: (edgeId: strin
 describe("Selection Inspector", () => {
   it("edits a node label and role and switches to the custom role field", () => {
     render(<NodeHarness />);
-    expect(screen.getByLabelText("Role")).toHaveValue("service");
+    const roleTrigger = screen.getByLabelText("Role");
+    expect(roleTrigger).toHaveTextContent("Service");
     const label = screen.getByLabelText("Label");
     fireEvent.change(label, { target: { value: "Shortener" } });
     expect(screen.getByLabelText("Label")).toHaveValue("Shortener");
 
-    fireEvent.change(screen.getByLabelText("Role"), {
-      target: { value: "custom" },
-    });
+    fireEvent.click(roleTrigger);
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     expect(screen.getByLabelText("Custom role")).toBeInTheDocument();
     expect(screen.getByLabelText("Custom role")).toHaveValue("Shortener");
   });
 
-  it("keeps optional node details behind a disclosure", () => {
+  it("shows optional node details in an expandable section", () => {
     render(<NodeHarness />);
+    expect(screen.getByLabelText(/^Technology/)).toHaveValue("Node");
+    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     expect(screen.queryByLabelText(/^Technology/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     expect(screen.getByLabelText(/^Technology/)).toHaveValue("Node");
@@ -118,46 +124,62 @@ describe("Selection Inspector", () => {
   it("connects the selected node to another node from the keyboard", () => {
     const onConnect = vi.fn();
     render(<NodeHarness onConnect={onConnect} />);
-    expect(screen.getByLabelText("Connect to")).toHaveValue("node_2");
+    expect(screen.getByLabelText("Connect to")).toHaveTextContent("Link store");
     fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     expect(onConnect).toHaveBeenCalledWith("node_1", "node_2");
   });
 
   it("deletes the selected node", () => {
     const onDelete = vi.fn();
-    render(<NodeHarness onDeleteNode={onDelete} />);
+    render(<NodeHarness onDeleteNodes={onDelete} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete component" }));
-    expect(onDelete).toHaveBeenCalledWith("node_1");
+    expect(onDelete).toHaveBeenCalledWith(["node_1"]);
+  });
+
+  it("offers bulk delete when several elements are selected", () => {
+    const onDeleteSelected = vi.fn();
+    render(
+      <SelectionInspector
+        document={{ schema_version: 1, nodes: [service, database], edges: [] }}
+        selectedNodeIds={["node_1", "node_2"]}
+        selectedEdgeIds={[]}
+        onSetNode={vi.fn()}
+        onSetEdge={vi.fn()}
+        onDeleteNodes={vi.fn()}
+        onDeleteEdges={vi.fn()}
+        onDeleteSelected={onDeleteSelected}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 selected" }));
+    expect(onDeleteSelected).toHaveBeenCalledOnce();
   });
 
   it("shows the edge direction and edits an edge's interaction pattern", () => {
     render(<EdgeHarness />);
     expect(
-      screen.getByText("Redirect service → Link store"),
+      screen.getByText(/Redirect service → Link store/),
     ).toBeInTheDocument();
-    const label = screen.getByLabelText(/^Label/);
+    const label = screen.getByLabelText(/^Edge label/);
     fireEvent.change(label, { target: { value: "Lookup" } });
-    expect(screen.getByLabelText(/^Label/)).toHaveValue("Lookup");
+    expect(screen.getByLabelText(/^Edge label/)).toHaveValue("Lookup");
 
-    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
-    fireEvent.change(screen.getByLabelText("Protocol"), {
-      target: { value: "kafka" },
-    });
-    fireEvent.change(screen.getByLabelText("Interaction pattern"), {
-      target: { value: "asynchronous" },
-    });
-    expect(screen.getByLabelText("Protocol")).toHaveValue("kafka");
-    expect(screen.getByLabelText("Interaction pattern")).toHaveValue(
-      "asynchronous",
+    fireEvent.click(screen.getByLabelText("Protocol / transport"));
+    fireEvent.click(screen.getByRole("option", { name: "Kafka" }));
+    fireEvent.click(screen.getByRole("button", { name: /Async/ }));
+    expect(screen.getByLabelText("Protocol / transport")).toHaveTextContent(
+      "Kafka",
     );
+    expect(
+      screen.getByRole("button", { name: /Async/ }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("preserves a custom protocol display value", () => {
     render(<EdgeHarness />);
-    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
-    fireEvent.change(screen.getByLabelText("Protocol"), {
-      target: { value: "custom" },
-    });
+    fireEvent.click(screen.getByLabelText("Protocol / transport"));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     const custom = screen.getByLabelText("Custom protocol");
     expect(custom).toHaveValue("Read link");
     fireEvent.change(custom, { target: { value: "Binary frame" } });
@@ -166,8 +188,8 @@ describe("Selection Inspector", () => {
 
   it("deletes the selected edge", () => {
     const onDelete = vi.fn();
-    render(<EdgeHarness onDeleteEdge={onDelete} />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete connection" }));
-    expect(onDelete).toHaveBeenCalledWith("edge_1");
+    render(<EdgeHarness onDeleteEdges={onDelete} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete edge" }));
+    expect(onDelete).toHaveBeenCalledWith(["edge_1"]);
   });
 });

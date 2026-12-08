@@ -1,7 +1,7 @@
 import type { CanvasHighlight } from "../lib/graph";
 import type { Workbench } from "../lib/useWorkbench";
 import { Button } from "./Button";
-import type { CanvasSelection } from "./canvas/adapter";
+import type { CanvasSelectionState } from "./canvas/adapter";
 import { ArchitectureEditor } from "./canvas/ArchitectureEditor";
 import { GroundworkMark } from "./Wordmark";
 
@@ -9,9 +9,9 @@ export interface CanvasPaneProps {
   drawerOpen: boolean;
   onOpenDrawer: () => void;
   workbench: Workbench;
-  selection: CanvasSelection | null;
+  selection: CanvasSelectionState;
   highlight: CanvasHighlight;
-  onSelectionChange: (selection: CanvasSelection | null) => void;
+  onSelectionChange: (selection: CanvasSelectionState) => void;
 }
 
 export function CanvasPane({
@@ -29,9 +29,9 @@ export function CanvasPane({
   return (
     <section
       aria-label="Architecture canvas"
-      className="relative flex min-w-0 flex-1 flex-col bg-surface-container-low"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-container-low"
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-2">
           {drawerOpen ? null : (
             <Button variant="ghost" size="sm" onClick={onOpenDrawer}>
@@ -61,8 +61,8 @@ export function CanvasPane({
           </span>
         </div>
         <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
-          {nodes.length} {nodes.length === 1 ? "node" : "nodes"} · {edges.length}{" "}
-          {edges.length === 1 ? "edge" : "edges"}
+          {nodes.length} {nodes.length === 1 ? "node" : "nodes"} ·{" "}
+          {edges.length} {edges.length === 1 ? "edge" : "edges"}
         </span>
       </div>
 

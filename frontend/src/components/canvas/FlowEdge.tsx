@@ -39,8 +39,26 @@ export function FlowEdge({
     targetPosition,
   });
 
+  const labelClasses =
+    selected === true
+      ? "rounded-full border border-primary bg-primary px-2 py-0.5 text-on-primary shadow-sm"
+      : highlighted
+        ? "text-info"
+        : "text-on-surface-variant";
+
   return (
     <>
+      {selected ? (
+        <path
+          d={path}
+          fill="none"
+          stroke="var(--gw-inverse-primary)"
+          strokeWidth={8}
+          strokeLinecap="round"
+          opacity={0.55}
+          aria-hidden="true"
+        />
+      ) : null}
       <BaseEdge
         id={id}
         path={path}
@@ -55,9 +73,12 @@ export function FlowEdge({
       {edge.label ? (
         <EdgeLabelRenderer>
           <div
-            className="pointer-events-none absolute rounded-full border border-outline-variant bg-surface-container-lowest px-1.5 py-0.5 font-mono text-mono-sm text-on-surface-variant"
+            className={`pointer-events-none absolute font-mono text-mono-sm ${labelClasses}`}
             style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${
+                labelY - 14
+              }px)`,
+              color: selected ? undefined : color,
             }}
           >
             {edge.label}

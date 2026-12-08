@@ -12,13 +12,20 @@ import {
   newRequirementId,
   nfrHasNumericTarget,
 } from "../../lib/artifacts";
-import type { FunctionalRequirement, NonFunctionalRequirement, SnapshotArtifacts } from "../../contracts";
+import type {
+  FunctionalRequirement,
+  NonFunctionalRequirement,
+  Priority,
+  SnapshotArtifacts,
+} from "../../contracts";
+import { cn } from "../../lib/cn";
+import { gateMessage } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
-import { Badge } from "../Badge";
-import { Button } from "../Button";
+import { Badge, CountPill } from "../Badge";
+import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { ClarificationPanel } from "./ClarificationPanel";
-import { Disclosure, SelectField, TextAreaField, TextField } from "./Fields";
+import { TextAreaField, TextField } from "./Fields";
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -41,6 +48,80 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
         />
       </svg>
     </Button>
+  );
+}
+
+const PRIORITY_ORDER: Priority[] = ["P0", "P1", "P2"];
+
+const PRIORITY_TONE: Record<Priority, string> = {
+  P0: "border border-transparent bg-primary text-on-primary",
+  P1: "border border-transparent bg-info-container text-on-info-container",
+  P2: "border border-transparent bg-surface-container text-on-surface-variant",
+};
+
+function PriorityButton({
+  priority,
+  onCycle,
+}: {
+  priority: Priority;
+  onCycle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title="Cycle priority"
+      onClick={onCycle}
+      className={cn(
+        "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+        PRIORITY_TONE[priority],
+      )}
+    >
+      {priority}
+    </button>
+  );
+}
+
+function TargetBox({
+  label,
+  value,
+  onValueChange,
+  placeholder,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  placeholder?: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-1 rounded-sm border p-1.5",
+        highlight
+          ? "border-primary bg-surface-container-low"
+          : "border-outline-variant bg-surface-container-low",
+      )}
+    >
+      <span
+        className={cn(
+          "px-0.5 font-mono text-[10px] uppercase tracking-wide",
+          highlight ? "text-primary" : "text-on-surface-variant",
+        )}
+      >
+        {label}
+      </span>
+      <input
+        aria-label={label}
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
+        placeholder={placeholder}
+        className={cn(
+          "w-full rounded-sm border bg-surface-container-lowest px-1.5 py-0.5 font-mono text-[11px] text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-1",
+          highlight ? "border-primary/60 focus-visible:outline-primary" : "border-outline-variant focus-visible:outline-primary",
+        )}
+      />
+    </div>
   );
 }
 
@@ -118,6 +199,55 @@ export interface ScopePanelProps {
 export function ScopePanel({ workbench }: ScopePanelProps) {
   const { artifacts, updateArtifacts } = workbench;
   const [, setFocusTarget] = useFocusTarget();
+  /*
+   * `undefined` means "auto-open the first row"; `null` means the candidate
+   * collapsed every row explicitly. A null never auto-reopens.
+   */
+  const [activeRequirementId, setActiveRequirementId] = useState<
+    string | null | undefined
+  >(artifacts.functional_requirements[0]?.id);
+  const [activeNfrId, setActiveNfrId] = useState<string | null | undefined>(
+    artifacts.non_functional_requirements[0]?.id,
+  );
+  const [activeAssumptionId, setActiveAssumptionId] = useState<
+    string | null | undefined
+  >(artifacts.assumptions[0]?.id);
+  const [activeEstimateId, setActiveEstimateId] = useState<
+    string | null | undefined
+  >(artifacts.estimates[0]?.id);
+  const [estimateTab, setEstimateTab] = useState<"estimate" | "math">(
+    "estimate",
+  );
+
+  useEffect(() => {
+    if (
+      activeNfrId === undefined &&
+      artifacts.non_functional_requirements.length > 0
+    ) {
+      setActiveNfrId(artifacts.non_functional_requirements[0]?.id);
+    }
+  }, [activeNfrId, artifacts.non_functional_requirements]);
+
+  useEffect(() => {
+    if (
+      activeRequirementId === undefined &&
+      artifacts.functional_requirements.length > 0
+    ) {
+      setActiveRequirementId(artifacts.functional_requirements[0]?.id);
+    }
+  }, [activeRequirementId, artifacts.functional_requirements]);
+
+  useEffect(() => {
+    if (activeAssumptionId === undefined && artifacts.assumptions.length > 0) {
+      setActiveAssumptionId(artifacts.assumptions[0]?.id);
+    }
+  }, [activeAssumptionId, artifacts.assumptions]);
+
+  useEffect(() => {
+    if (activeEstimateId === undefined && artifacts.estimates.length > 0) {
+      setActiveEstimateId(artifacts.estimates[0]?.id);
+    }
+  }, [activeEstimateId, artifacts.estimates]);
 
   const setRequirements = (list: FunctionalRequirement[]) =>
     updateArtifacts((current) => ({ ...current, functional_requirements: list }));
@@ -131,28 +261,45 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   const requirementWithTarget = artifacts.non_functional_requirements.some(
     (nfr) => nfrHasNumericTarget(nfr),
   );
+  const phase2Unlocked = (workbench.session?.unlocked_phase ?? 1) >= 2;
+  const phase1Gate = workbench.session?.gates.phase_1;
+  const phase2Blocker =
+    phase1Gate?.issues[0] !== undefined
+      ? gateMessage(phase1Gate.issues[0].code, phase1Gate.issues[0].message)
+      : "Complete the Phase 1 gate to continue.";
 
   function addRequirement(afterId: string | null = null): void {
     const id = newRequirementId(artifacts);
     setRequirements(insertAfter(artifacts.functional_requirements, afterId, blankRequirement(id)));
+    setActiveRequirementId(id);
     setFocusTarget(`fr-text-${id}`);
   }
 
   function addNfr(afterId: string | null = null): void {
     const id = newNfrId(artifacts);
     setNfrs(insertAfter(artifacts.non_functional_requirements, afterId, blankNfr(id)));
+    setActiveNfrId(id);
     setFocusTarget(`nfr-text-${id}`);
+  }
+
+  function cyclePriority(requirement: FunctionalRequirement): void {
+    const index = PRIORITY_ORDER.indexOf(requirement.priority);
+    const next = PRIORITY_ORDER[(index + 1) % PRIORITY_ORDER.length] ?? "P0";
+    updateRequirement(requirement.id, { priority: next });
   }
 
   function addAssumption(afterId: string | null = null): void {
     const id = newAssumptionId(artifacts);
     setAssumptions(insertAfter(artifacts.assumptions, afterId, blankAssumption(id)));
+    setActiveAssumptionId(id);
     setFocusTarget(`asm-text-${id}`);
   }
 
   function addEstimate(afterId: string | null = null): void {
     const id = newEstimateId(artifacts);
     setEstimates(insertAfter(artifacts.estimates, afterId, blankEstimate(id)));
+    setActiveEstimateId(id);
+    setEstimateTab("estimate");
     setFocusTarget(`est-text-${id}`);
   }
 
@@ -170,6 +317,52 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
         item.id === id ? { ...item, ...patch } : item,
       ),
     );
+  }
+
+  function removeRequirement(id: string): void {
+    const remaining = artifacts.functional_requirements.filter(
+      (item) => item.id !== id,
+    );
+    setRequirements(remaining);
+    if (activeRequirementId === id) {
+      setActiveRequirementId(remaining[0]?.id);
+    }
+  }
+
+  function removeNfr(id: string): void {
+    const remaining = artifacts.non_functional_requirements.filter(
+      (item) => item.id !== id,
+    );
+    setNfrs(remaining);
+    if (activeNfrId === id) {
+      setActiveNfrId(remaining[0]?.id);
+    }
+  }
+
+  function removeAssumption(id: string): void {
+    const remaining = artifacts.assumptions.filter((item) => item.id !== id);
+    setAssumptions(remaining);
+    if (activeAssumptionId === id) {
+      setActiveAssumptionId(remaining[0]?.id);
+    }
+  }
+
+  function removeEstimate(id: string): void {
+    const remaining = artifacts.estimates.filter((item) => item.id !== id);
+    setEstimates(remaining);
+    if (activeEstimateId === id) {
+      setActiveEstimateId(remaining[0]?.id);
+    }
+  }
+
+  function nfrSummary(nfr: NonFunctionalRequirement): string {
+    const parts = [nfr.metric, nfr.threshold, nfr.unit, nfr.scope]
+      .map((part) => part?.trim() ?? "")
+      .filter((part) => part.length > 0);
+    if (parts.length > 0) {
+      return parts.join(" · ");
+    }
+    return nfrHasNumericTarget(nfr) ? "Number in text" : "No numeric target";
   }
 
   function updateAssumption(id: string, text: string): void {
@@ -213,9 +406,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           <SectionHeader
             title="Functional requirements"
             badge={
-              <Badge tone="neutral">
+              <CountPill>
                 {artifacts.functional_requirements.length} recorded
-              </Badge>
+              </CountPill>
             }
           />
           {artifacts.functional_requirements.length === 0 ? (
@@ -223,66 +416,119 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
               No functional requirements captured yet. The gate needs at least two.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {artifacts.functional_requirements.map((requirement, index) => (
-                <li key={requirement.id} className="flex items-start gap-1.5">
-                  <SelectField
-                    label={`Priority for requirement ${index + 1}`}
-                    hideLabel
-                    value={requirement.priority}
-                    onValueChange={(value) =>
-                      updateRequirement(requirement.id, {
-                        priority: value as FunctionalRequirement["priority"],
-                      })
-                    }
-                    options={[
-                      { value: "P0", label: "P0" },
-                      { value: "P1", label: "P1" },
-                      { value: "P2", label: "P2" },
-                    ]}
-                    className="w-16 shrink-0"
-                  />
-                  <TextField
-                    id={`fr-text-${requirement.id}`}
-                    label={`Functional requirement ${index + 1}`}
-                    hideLabel
-                    value={requirement.text}
-                    onValueChange={(text) => updateRequirement(requirement.id, { text })}
-                    onKeyDown={(event) =>
-                      enterToAdd(event, (afterId) => addRequirement(afterId), requirement.id)
-                    }
-                    placeholder="What must a user or client be able to do?"
-                  />
-                  <RemoveButton
-                    label={`Remove functional requirement ${index + 1}`}
-                    onClick={() =>
-                      setRequirements(
-                        artifacts.functional_requirements.filter(
-                          (item) => item.id !== requirement.id,
-                        ),
-                      )
-                    }
-                  />
-                </li>
-              ))}
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.functional_requirements.map((requirement, index) =>
+                activeRequirementId === requirement.id ? (
+                  <li
+                    key={requirement.id}
+                    className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-[10px]">
+                        {PRIORITY_ORDER.map((priority) => (
+                          <button
+                            key={priority}
+                            type="button"
+                            aria-pressed={requirement.priority === priority}
+                            onClick={() =>
+                              updateRequirement(requirement.id, { priority })
+                            }
+                            className={cn(
+                              "rounded-sm px-2 py-0.5 font-bold motion-state",
+                              requirement.priority === priority
+                                ? "bg-primary text-on-primary shadow-sm"
+                                : "text-on-surface-variant hover:text-on-surface",
+                            )}
+                          >
+                            {priority}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveRequirementId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove functional requirement ${index + 1}`}
+                          onClick={() => removeRequirement(requirement.id)}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
+                      <div className="flex items-center justify-between px-0.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                          Requirement
+                        </span>
+                        <span className="font-mono text-[10px] text-on-surface-variant">
+                          FR{index + 1}
+                        </span>
+                      </div>
+                      <TextField
+                        id={`fr-text-${requirement.id}`}
+                        label={`Functional requirement ${index + 1}`}
+                        hideLabel
+                        value={requirement.text}
+                        onValueChange={(text) =>
+                          updateRequirement(requirement.id, { text })
+                        }
+                        onKeyDown={(event) =>
+                          enterToAdd(
+                            event,
+                            (afterId) => addRequirement(afterId),
+                            requirement.id,
+                          )
+                        }
+                        placeholder="What must a user or client be able to do?"
+                      />
+                    </div>
+                  </li>
+                ) : (
+                  <li
+                    key={requirement.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <PriorityButton
+                        priority={requirement.priority}
+                        onCycle={() => cyclePriority(requirement)}
+                      />
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {requirement.text.trim() || "Untitled requirement"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Edit functional requirement ${index + 1}`}
+                      onClick={() => setActiveRequirementId(requirement.id)}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addRequirement()}>
+          <AddButton size="sm" className="self-start" onClick={() => addRequirement()}>
             Add requirement
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
           <SectionHeader
             title="NFR targets & math"
             badge={
-              requirementWithTarget ? (
-                <Badge tone="success" dot>
-                  Numeric target
-                </Badge>
-              ) : (
-                <Badge tone="neutral">No numeric target</Badge>
-              )
+              <Badge
+                tone={requirementWithTarget ? "success" : "neutral"}
+                dot
+                mono
+              >
+                {requirementWithTarget ? "Numeric target" : "No numeric target"}
+              </Badge>
             }
           />
           <Text variant="body-sm" className="text-on-surface-variant">
@@ -294,13 +540,40 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
               No non-functional targets captured yet.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {artifacts.non_functional_requirements.map((nfr, index) => (
-                <li
-                  key={nfr.id}
-                  className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-2.5"
-                >
-                  <div className="flex items-start gap-1.5">
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.non_functional_requirements.map((nfr, index) =>
+                activeNfrId === nfr.id ? (
+                  <li
+                    key={nfr.id}
+                    className="flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-body text-body-sm font-medium text-on-surface">
+                        Non-functional target
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {nfrHasNumericTarget(nfr) ? (
+                          <Badge tone="success" dot mono>
+                            Recorded
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral" dot mono>
+                            No number
+                          </Badge>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setActiveNfrId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove non-functional requirement ${index + 1}`}
+                          onClick={() => removeNfr(nfr.id)}
+                        />
+                      </div>
+                    </div>
                     <TextField
                       id={`nfr-text-${nfr.id}`}
                       label={`Non-functional requirement ${index + 1}`}
@@ -312,168 +585,312 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       }
                       placeholder="p99 read latency < 200 ms"
                     />
-                    <RemoveButton
-                      label={`Remove non-functional requirement ${index + 1}`}
-                      onClick={() =>
-                        setNfrs(
-                          artifacts.non_functional_requirements.filter(
-                            (item) => item.id !== nfr.id,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {nfrHasNumericTarget(nfr) ? (
-                      <Badge tone="success" dot>
-                        Numeric target recorded
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">No number yet</Badge>
-                    )}
-                  </div>
-                  <Disclosure summary="Structured target" optional>
-                    <div className="grid grid-cols-2 gap-2">
-                      <TextField
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <TargetBox
                         label="Metric"
                         value={nfr.metric ?? ""}
-                        onValueChange={(value) => updateNfr(nfr.id, { metric: value || null })}
+                        onValueChange={(value) =>
+                          updateNfr(nfr.id, { metric: value || null })
+                        }
                         placeholder="p99 latency"
                       />
-                      <TextField
+                      <TargetBox
                         label="Threshold"
                         value={nfr.threshold ?? ""}
                         onValueChange={(value) =>
                           updateNfr(nfr.id, { threshold: value || null })
                         }
                         placeholder="200"
-                        inputMode="decimal"
+                        highlight
                       />
-                      <TextField
+                      <TargetBox
                         label="Unit"
                         value={nfr.unit ?? ""}
-                        onValueChange={(value) => updateNfr(nfr.id, { unit: value || null })}
+                        onValueChange={(value) =>
+                          updateNfr(nfr.id, { unit: value || null })
+                        }
                         placeholder="ms"
                       />
-                      <TextField
+                      <TargetBox
                         label="Scope"
                         value={nfr.scope ?? ""}
-                        onValueChange={(value) => updateNfr(nfr.id, { scope: value || null })}
+                        onValueChange={(value) =>
+                          updateNfr(nfr.id, { scope: value || null })
+                        }
                         placeholder="reads"
                       />
                     </div>
-                  </Disclosure>
-                </li>
-              ))}
+                  </li>
+                ) : (
+                  <li
+                    key={nfr.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {nfr.text.trim() || "Untitled NFR"}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                        {nfrSummary(nfr)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Edit non-functional requirement ${index + 1}`}
+                      onClick={() => setActiveNfrId(nfr.id)}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addNfr()}>
+          <AddButton size="sm" className="self-start" onClick={() => addNfr()}>
             Add NFR
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2 border-b border-outline-variant pb-4">
           <SectionHeader
             title="Assumptions"
-            badge={<Badge tone="neutral">{artifacts.assumptions.length} recorded</Badge>}
+            badge={<CountPill>{artifacts.assumptions.length} recorded</CountPill>}
           />
           {artifacts.assumptions.length === 0 ? (
             <Text variant="body-sm" className="text-on-surface-variant">
               No assumptions captured yet.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {artifacts.assumptions.map((assumption, index) => (
-                <li key={assumption.id} className="flex items-start gap-1.5">
-                  <TextField
-                    id={`asm-text-${assumption.id}`}
-                    label={`Assumption ${index + 1}`}
-                    hideLabel
-                    value={assumption.text}
-                    onValueChange={(text) => updateAssumption(assumption.id, text)}
-                    onKeyDown={(event) =>
-                      enterToAdd(event, (afterId) => addAssumption(afterId), assumption.id)
-                    }
-                    placeholder="State an assumption where the brief is silent."
-                  />
-                  <RemoveButton
-                    label={`Remove assumption ${index + 1}`}
-                    onClick={() =>
-                      setAssumptions(
-                        artifacts.assumptions.filter((item) => item.id !== assumption.id),
-                      )
-                    }
-                  />
-                </li>
-              ))}
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.assumptions.map((assumption, index) =>
+                activeAssumptionId === assumption.id ? (
+                  <li
+                    key={assumption.id}
+                    className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        Assumption
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveAssumptionId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove assumption ${index + 1}`}
+                          onClick={() => removeAssumption(assumption.id)}
+                        />
+                      </div>
+                    </div>
+                    <TextField
+                      id={`asm-text-${assumption.id}`}
+                      label={`Assumption ${index + 1}`}
+                      hideLabel
+                      value={assumption.text}
+                      onValueChange={(text) => updateAssumption(assumption.id, text)}
+                      onKeyDown={(event) =>
+                        enterToAdd(event, (afterId) => addAssumption(afterId), assumption.id)
+                      }
+                      placeholder="State an assumption where the brief is silent."
+                    />
+                  </li>
+                ) : (
+                  <li
+                    key={assumption.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <span className="truncate font-body text-body-sm text-on-surface">
+                      {assumption.text.trim() || "Untitled assumption"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Edit assumption ${index + 1}`}
+                      onClick={() => setActiveAssumptionId(assumption.id)}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addAssumption()}>
+          <AddButton size="sm" className="self-start" onClick={() => addAssumption()}>
             Add assumption
-          </Button>
+          </AddButton>
         </section>
 
         <section className="flex flex-col gap-2">
           <SectionHeader
             title="Capacity estimates"
-            badge={<Badge tone="neutral">{artifacts.estimates.length} recorded</Badge>}
+            badge={<CountPill>{artifacts.estimates.length} recorded</CountPill>}
           />
           {artifacts.estimates.length === 0 ? (
             <Text variant="body-sm" className="text-on-surface-variant">
               Estimates are optional. Record the math when it changes a design decision.
             </Text>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {artifacts.estimates.map((estimate, index) => (
-                <li
-                  key={estimate.id}
-                  className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-2.5"
-                >
-                  <div className="flex items-start gap-1.5">
-                    <TextField
-                      id={`est-text-${estimate.id}`}
-                      label={`Estimate ${index + 1}`}
-                      hideLabel
-                      value={estimate.text}
-                      onValueChange={(text) => updateEstimate(estimate.id, { text })}
-                      onKeyDown={(event) =>
-                        enterToAdd(event, (afterId) => addEstimate(afterId), estimate.id)
-                      }
-                      placeholder="QPS, storage, bandwidth…"
-                    />
-                    <RemoveButton
-                      label={`Remove estimate ${index + 1}`}
-                      onClick={() =>
-                        setEstimates(
-                          artifacts.estimates.filter((item) => item.id !== estimate.id),
-                        )
-                      }
-                    />
-                  </div>
-                  <Disclosure summary="Calculation and implication" optional>
-                    <TextAreaField
-                      label="Calculation"
-                      value={estimate.calculation ?? ""}
-                      onValueChange={(value) =>
-                        updateEstimate(estimate.id, { calculation: value || null })
-                      }
-                      rows={2}
-                    />
-                    <TextAreaField
-                      label="Implication"
-                      value={estimate.implication ?? ""}
-                      onValueChange={(value) =>
-                        updateEstimate(estimate.id, { implication: value || null })
-                      }
-                      rows={2}
-                    />
-                  </Disclosure>
-                </li>
-              ))}
+            <ul className="flex flex-col gap-1.5">
+              {artifacts.estimates.map((estimate, index) =>
+                activeEstimateId === estimate.id ? (
+                  <li
+                    key={estimate.id}
+                    className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
+                      <div
+                        role="group"
+                        aria-label="Capacity estimate tabs"
+                        className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                      >
+                        {(["estimate", "math"] as const).map((tab) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            aria-pressed={estimateTab === tab}
+                            onClick={() => setEstimateTab(tab)}
+                            className={cn(
+                              "rounded-sm px-2 py-0.5 font-bold motion-state",
+                              estimateTab === tab
+                                ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                                : "text-on-surface-variant hover:text-on-surface",
+                            )}
+                          >
+                            {tab === "estimate" ? "Estimate" : "Math"}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveEstimateId(null)}
+                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        >
+                          Done &gt;
+                        </button>
+                        <RemoveButton
+                          label={`Remove estimate ${index + 1}`}
+                          onClick={() => removeEstimate(estimate.id)}
+                        />
+                      </div>
+                    </div>
+                    {estimateTab === "estimate" ? (
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                          Estimate
+                        </span>
+                        <TextField
+                          id={`est-text-${estimate.id}`}
+                          label={`Estimate ${index + 1}`}
+                          hideLabel
+                          value={estimate.text}
+                          onValueChange={(text) =>
+                            updateEstimate(estimate.id, { text })
+                          }
+                          onKeyDown={(event) =>
+                            enterToAdd(
+                              event,
+                              (afterId) => addEstimate(afterId),
+                              estimate.id,
+                            )
+                          }
+                          placeholder="QPS, storage, bandwidth…"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <TextAreaField
+                          label="Calculation"
+                          value={estimate.calculation ?? ""}
+                          onValueChange={(value) =>
+                            updateEstimate(estimate.id, {
+                              calculation: value || null,
+                            })
+                          }
+                          rows={2}
+                        />
+                        <TextAreaField
+                          label="Implication"
+                          value={estimate.implication ?? ""}
+                          onValueChange={(value) =>
+                            updateEstimate(estimate.id, {
+                              implication: value || null,
+                            })
+                          }
+                          rows={2}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ) : (
+                  <li
+                    key={estimate.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {estimate.text.trim() || "Untitled estimate"}
+                      </span>
+                      {estimate.calculation ? (
+                        <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                          Math
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Edit estimate ${index + 1}`}
+                      onClick={() => {
+                        setActiveEstimateId(estimate.id);
+                        setEstimateTab("estimate");
+                      }}
+                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    >
+                      ▸
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           )}
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => addEstimate()}>
+          <AddButton size="sm" className="self-start" onClick={() => addEstimate()}>
             Add estimate
+          </AddButton>
+        </section>
+
+        <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+          <SectionHeader title="Next phase" />
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Phase 2 · Core Entities &amp; API. Define the system&rsquo;s nouns
+            and the contracts clients use.
+          </p>
+          {phase2Unlocked ? null : (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              {phase2Blocker}
+            </p>
+          )}
+          <Button
+            className="self-start"
+            disabled={!phase2Unlocked || workbench.changingPhase}
+            onClick={() => void workbench.changePhase(2)}
+          >
+            {workbench.changingPhase
+              ? "Opening Phase 2…"
+              : "Continue to Phase 2 · Entities & API"}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14M14 7l5 5-5 5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </Button>
         </section>
       </div>

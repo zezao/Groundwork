@@ -202,7 +202,12 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={open ? contentId : undefined}
         onClick={() => setOpen((current) => !current)}
-        className="flex items-center gap-1.5 self-start rounded-md py-0.5 font-label text-label-sm text-on-surface-variant motion-state hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className={cn(
+          "flex items-center gap-1.5 self-start rounded-full border px-3 py-1 font-label text-label-sm motion-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          open
+            ? "border-primary/40 bg-surface-container-low text-on-surface"
+            : "border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary hover:text-on-surface",
+        )}
       >
         <svg
           width="12"
@@ -210,10 +215,10 @@ export function Disclosure({
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
-          className={cn("motion-state", open ? "rotate-90" : undefined)}
+          className={cn("motion-state text-primary", open ? "rotate-180" : undefined)}
         >
           <path
-            d="m9 6 6 6-6 6"
+            d="m6 9 6 6 6-6"
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
@@ -222,13 +227,16 @@ export function Disclosure({
         </svg>
         {summary}
         {optional ? (
-          <span className="font-body text-body-sm normal-case text-on-surface-variant">
+          <span className="font-normal text-on-surface-variant">
             (optional)
           </span>
         ) : null}
       </button>
       {open ? (
-        <div id={contentId} className="flex flex-col gap-2 pl-4">
+        <div
+          id={contentId}
+          className="ml-2 flex flex-col gap-2 border-l border-outline-variant/60 pl-3"
+        >
           {children}
         </div>
       ) : null}

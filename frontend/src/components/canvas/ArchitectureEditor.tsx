@@ -1,15 +1,11 @@
-import type {
-  GraphEdge,
-  GraphNode,
-  NodePosition,
-  NodeRole,
-} from "../../contracts";
+import type { GraphEdge, GraphNode, NodeRole } from "../../contracts";
 import {
   createEdge,
   createNode,
+  type ComponentOptions,
   insertEdge,
   insertNode,
-  moveNode,
+  moveNodes,
   nextPosition,
   removeEdges,
   removeNodes,
@@ -19,7 +15,7 @@ import {
 } from "../../lib/graph";
 import type { Workbench } from "../../lib/useWorkbench";
 import { ArchitectureCanvas } from "./ArchitectureCanvas";
-import type { CanvasSelection } from "./adapter";
+import type { CanvasSelectionState } from "./adapter";
 import { CanvasGate } from "./CanvasGate";
 import { EdgeLegend } from "./EdgeLegend";
 import { RolePalette } from "./RolePalette";
@@ -27,9 +23,9 @@ import { SelectionInspector } from "./SelectionInspector";
 
 export interface ArchitectureEditorProps {
   workbench: Workbench;
-  selection: CanvasSelection | null;
+  selection: CanvasSelectionState;
   highlight: CanvasHighlight;
-  onSelectionChange: (selection: CanvasSelection | null) => void;
+  onSelectionChange: (selection: CanvasSelectionState) => void;
 }
 
 export function ArchitectureEditor({
@@ -39,87 +35,114 @@ export function ArchitectureEditor({
   onSelectionChange,
 }: ArchitectureEditorProps) {
   const { graph, updateGraph } = workbench;
+  const nodes = graph.document.nodes;
 
-  function addNode(
-    role: NodeRole,
-    custom?: { customRoleName: string; label: string },
-  ): void {
-    const node = createNode(graph.document, role, {
-      customRoleName: custom?.customRoleName,
-      label: custom?.label,
-    });
+  function addNode(role: NodeRole, options?: ComponentOptions): void {
+    const node = createNode(graph.document, role, options);
     updateGraph((state) => insertNode(state, node, nextPosition(state)));
-    onSelectionChange({ kind: "node", id: node.id });
+    onSelectionChange({ nodes: [node.id], edges: [] });
   }
 
   function connect(sourceId: string, targetId: string): void {
     const edge = createEdge(graph.document, sourceId, targetId);
     updateGraph((state) => insertEdge(state, edge));
-    onSelectionChange({ kind: "edge", id: edge.id });
+    onSelectionChange({ nodes: [], edges: [edge.id] });
   }
 
   function deleteNodes(nodeIds: string[]): void {
+    const removed = new Set(nodeIds);
     updateGraph((state) => removeNodes(state, nodeIds));
-    if (selection?.kind === "node" && nodeIds.includes(selection.id)) {
-      onSelectionChange(null);
-    }
+    onSelectionChange({
+      nodes: selection.nodes.filter((id) => !removed.has(id)),
+      edges: selection.edges.filter((edgeId) => {
+        const edge = graph.document.edges.find(
+          (entry) => entry.id === edgeId,
+        );
+        return (
+          edge !== undefined &&
+          !removed.has(edge.source_node_id) &&
+          !removed.has(edge.target_node_id)
+        );
+      }),
+    });
   }
 
   function deleteEdges(edgeIds: string[]): void {
     updateGraph((state) => removeEdges(state, edgeIds));
-    if (selection?.kind === "edge" && edgeIds.includes(selection.id)) {
-      onSelectionChange(null);
-    }
+    onSelectionChange({
+      nodes: selection.nodes,
+      edges: selection.edges.filter((id) => !edgeIds.includes(id)),
+    });
+  }
+
+  function deleteSelected(): void {
+    updateGraph((state) =>
+      removeEdges(
+        removeNodes(state, selection.nodes),
+        selection.edges,
+      ),
+    );
+    onSelectionChange({ nodes: [], edges: [] });
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="relative min-w-0 flex-1">
-        <ArchitectureCanvas
-          document={graph.document}
-          layout={graph.layout}
-          selection={selection}
-          highlight={highlight}
-          onSelect={onSelectionChange}
-          onMoveNode={(nodeId: string, position: NodePosition) =>
-            updateGraph((state) => moveNode(state, nodeId, position))
-          }
-          onConnect={connect}
-          onDeleteNodes={deleteNodes}
-          onDeleteEdges={deleteEdges}
-        />
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="@container flex shrink-0 justify-center px-3 pb-1 pt-2">
+          <RolePalette onAdd={addNode} />
+        </div>
 
-        {graph.document.nodes.length === 0 ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-8">
-            <p className="max-w-xs rounded-lg border border-dashed border-outline bg-surface-container-lowest/90 px-4 py-3 text-center font-body text-body-sm text-on-surface-variant">
-              Add a component from the palette, then connect two components to
-              satisfy the architecture gate.
-            </p>
-          </div>
-        ) : null}
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <ArchitectureCanvas
+            document={graph.document}
+            layout={graph.layout}
+            selection={selection}
+            highlight={highlight}
+            onSelectionChange={onSelectionChange}
+            onMoveNodes={(moves) =>
+              updateGraph((state) => moveNodes(state, moves))
+            }
+            onConnect={connect}
+            onDeleteNodes={deleteNodes}
+            onDeleteEdges={deleteEdges}
+          />
 
-        <RolePalette className="absolute left-3 top-3 z-10" onAdd={addNode} />
-        <CanvasGate
-          gate={workbench.session?.gates.phase_3}
-          className="absolute bottom-3 left-3 z-10"
-        />
-        <EdgeLegend className="absolute bottom-3 right-3 z-10" />
+          {nodes.length === 0 ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-8">
+              <p className="max-w-xs rounded-lg border border-dashed border-outline bg-surface-container-lowest/90 px-4 py-3 text-center font-body text-body-sm text-on-surface-variant">
+                Add a component from the palette, then connect two components to
+                satisfy the architecture gate.
+              </p>
+            </div>
+          ) : null}
+
+          <CanvasGate
+            gate={workbench.session?.gates.phase_3}
+            className="absolute bottom-3 left-3 z-10"
+          />
+        </div>
+
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-1">
+          <EdgeLegend />
+        </div>
       </div>
 
-      {selection ? (
+      {selection.nodes.length + selection.edges.length > 0 ? (
         <SelectionInspector
           document={graph.document}
-          selection={selection}
+          selectedNodeIds={selection.nodes}
+          selectedEdgeIds={selection.edges}
           onSetNode={(nodeId: string, patch: Partial<GraphNode>) =>
             updateGraph((state) => setNode(state, nodeId, patch))
           }
           onSetEdge={(edgeId: string, patch: Partial<GraphEdge>) =>
             updateGraph((state) => setEdge(state, edgeId, patch))
           }
-          onDeleteNode={(nodeId: string) => deleteNodes([nodeId])}
-          onDeleteEdge={(edgeId: string) => deleteEdges([edgeId])}
+          onDeleteNodes={deleteNodes}
+          onDeleteEdges={deleteEdges}
+          onDeleteSelected={deleteSelected}
           onConnect={connect}
-          onClose={() => onSelectionChange(null)}
+          onClose={() => onSelectionChange({ nodes: [], edges: [] })}
         />
       ) : null}
     </div>
