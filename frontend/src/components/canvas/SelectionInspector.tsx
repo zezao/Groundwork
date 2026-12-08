@@ -10,12 +10,11 @@ import type {
   ProtocolKind,
 } from "../../contracts";
 import {
+  displayRole,
   ICON_OPTIONS,
-  INTERACTION_OPTIONS,
   PROTOCOL_OPTIONS,
   ROLE_OPTIONS,
 } from "../../lib/graph";
-import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { Text } from "../Text";
 import { Disclosure, SelectField, TextField } from "../editor/Fields";
@@ -43,20 +42,6 @@ function TuneIcon() {
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function ArrowIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 12h14M14 7l5 5-5 5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );
@@ -188,13 +173,16 @@ function ProtocolFields({
   );
 }
 
-const INTERACTION_HINT: Record<InteractionPattern, string> = {
-  synchronous: "──",
-  asynchronous: "- -",
-  streaming: "···",
-  custom: "custom",
-  unspecified: "—",
-};
+const PATTERN_OPTIONS: Array<{
+  value: InteractionPattern;
+  label: string;
+  hint: string;
+}> = [
+  { value: "synchronous", label: "Sync", hint: "──" },
+  { value: "asynchronous", label: "Async", hint: "- -" },
+  { value: "streaming", label: "Stream", hint: "··" },
+  { value: "unspecified", label: "Auto", hint: "—" },
+];
 
 function InteractionFields({
   edge,
@@ -220,15 +208,24 @@ function InteractionFields({
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
-        Interaction pattern
-      </span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+          Interaction pattern
+        </span>
+        <button
+          type="button"
+          onClick={() => change("custom")}
+          className="font-mono text-mono-sm text-primary motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+        >
+          {edge.interaction_pattern === "custom" ? "Custom" : "Custom…"}
+        </button>
+      </div>
       <div
         role="group"
         aria-label="Interaction pattern"
-        className="grid grid-cols-2 gap-1.5"
+        className="grid grid-cols-4 rounded-lg border border-outline-variant bg-surface-container p-0.5 text-center font-mono text-mono-sm"
       >
-        {INTERACTION_OPTIONS.map((option) => {
+        {PATTERN_OPTIONS.map((option) => {
           const selected = edge.interaction_pattern === option.value;
           return (
             <button
@@ -238,14 +235,11 @@ function InteractionFields({
               onClick={() => change(option.value)}
               className={
                 selected
-                  ? "flex items-center justify-between gap-2 rounded-md border border-primary bg-primary px-2 py-1.5 text-left font-label text-label-sm text-on-primary"
-                  : "flex items-center justify-between gap-2 rounded-md border border-outline-variant bg-surface-container-low px-2 py-1.5 text-left font-label text-label-sm text-on-surface motion-state hover:border-primary"
+                  ? "rounded-md bg-surface-container-lowest py-1 font-bold text-primary shadow-sm"
+                  : "py-1 text-on-surface-variant motion-state hover:text-on-surface"
               }
             >
-              <span>{option.label}</span>
-              <span className="font-mono text-mono-sm" aria-hidden="true">
-                {INTERACTION_HINT[option.value]}
-              </span>
+              {option.label} {option.hint}
             </button>
           );
         })}
@@ -342,7 +336,7 @@ function NodeInspector({
   return (
     <>
       <SelectField
-        label="Architectural role"
+        label="Role"
         value={node.role}
         onValueChange={changeRole}
         options={ROLE_OPTIONS}
@@ -355,12 +349,12 @@ function NodeInspector({
         />
       ) : null}
       <TextField
-        label="Display name"
+        label="Label"
         value={node.label}
         onValueChange={(value) => onSetNode({ label: value })}
       />
 
-      <Disclosure summary="More details" optional>
+      <Disclosure summary="More details" optional defaultOpen>
         <TextField
           label="Technology"
           value={node.technology ?? ""}
@@ -383,29 +377,38 @@ function NodeInspector({
         />
       </Disclosure>
 
-      <Disclosure summary="Connections">
-        <div className="flex flex-col gap-1.5">
-          <SelectField
-            label="Connect to"
-            value={selectedTarget}
-            onValueChange={setTarget}
-            options={otherNodes.map((entry) => ({
-              value: entry.id,
-              label: entry.label,
-            }))}
-            disabled={otherNodes.length === 0}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            className="self-start"
-            disabled={selectedTarget === "" || otherNodes.length === 0}
-            onClick={() => onConnect(selectedTarget)}
-          >
-            Add connection
-          </Button>
-        </div>
-      </Disclosure>
+      <div className="mt-1 flex flex-col gap-2 border-t border-outline-variant pt-3">
+        <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+          Connections
+        </span>
+        <SelectField
+          label="Connect to"
+          value={selectedTarget}
+          onValueChange={setTarget}
+          options={otherNodes.map((entry) => ({
+            value: entry.id,
+            label: entry.label,
+          }))}
+          disabled={otherNodes.length === 0}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          disabled={selectedTarget === "" || otherNodes.length === 0}
+          onClick={() => onConnect(selectedTarget)}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 5v14M5 12h14"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+          Add connection
+        </Button>
+      </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
         <Button
@@ -414,7 +417,7 @@ function NodeInspector({
           className="text-error"
           onClick={onDeleteNode}
         >
-          Delete node
+          Delete component
         </Button>
         <span className="truncate font-mono text-mono-sm text-on-surface-variant">
           id: {node.id}
@@ -426,35 +429,15 @@ function NodeInspector({
 
 function EdgeInspector({
   edge,
-  document,
   onSetEdge,
   onDeleteEdge,
 }: {
   edge: GraphEdge;
-  document: GraphDocument;
   onSetEdge: (patch: Partial<GraphEdge>) => void;
   onDeleteEdge: () => void;
 }) {
-  const source = document.nodes.find(
-    (node) => node.id === edge.source_node_id,
-  );
-  const target = document.nodes.find(
-    (node) => node.id === edge.target_node_id,
-  );
-
   return (
     <>
-      <div className="flex items-center gap-1.5 rounded-md border border-outline-variant bg-surface-container px-2.5 py-1.5 font-mono text-mono-sm text-on-surface">
-        <span className="truncate">{source?.label ?? edge.source_node_id}</span>
-        <span className="shrink-0 text-primary" aria-hidden="true">
-          <ArrowIcon />
-        </span>
-        <span className="truncate">{target?.label ?? edge.target_node_id}</span>
-      </div>
-      <p className="-mt-1.5 font-body text-body-sm text-on-surface-variant">
-        Initiator or publisher to receiver.
-      </p>
-
       <TextField
         label="Edge label"
         value={edge.label ?? ""}
@@ -463,9 +446,10 @@ function EdgeInspector({
         placeholder="e.g. Publish message"
       />
 
-      <Disclosure summary="More details" optional>
+      <InteractionFields edge={edge} onSetEdge={onSetEdge} />
+
+      <Disclosure summary="More details" optional defaultOpen>
         <ProtocolFields edge={edge} onSetEdge={onSetEdge} />
-        <InteractionFields edge={edge} onSetEdge={onSetEdge} />
         <TextField
           label="Purpose"
           value={edge.purpose ?? ""}
@@ -586,28 +570,38 @@ export function SelectionInspector({
       : singleEdge !== undefined
         ? "EDGE"
         : `${total} SELECTED`;
+  const edgeSource =
+    singleEdge !== undefined
+      ? document.nodes.find((entry) => entry.id === singleEdge.source_node_id)
+      : undefined;
+  const edgeTarget =
+    singleEdge !== undefined
+      ? document.nodes.find((entry) => entry.id === singleEdge.target_node_id)
+      : undefined;
+  const summary =
+    singleNode !== undefined
+      ? `${displayRole(singleNode)} · ${singleNode.label}`
+      : singleEdge !== undefined
+        ? `${edgeSource?.label ?? singleEdge.source_node_id} → ${
+            edgeTarget?.label ?? singleEdge.target_node_id
+          }`
+        : `${total} selected`;
 
   return (
     <aside
       aria-label="Selection inspector"
       className="flex w-80 shrink-0 flex-col overflow-hidden border-l border-outline-variant bg-surface-container-lowest"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-4 py-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="text-primary" aria-hidden="true">
-            <TuneIcon />
-          </span>
-          <Text as="h2" variant="label-md" className="truncate text-on-surface">
-            Selection Inspector
-          </Text>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Badge
-            tone={singleEdge !== undefined ? "info" : "primary"}
-            className="font-mono"
-          >
-            {kindLabel}
-          </Badge>
+      <div className="flex shrink-0 flex-col gap-1.5 border-b border-outline-variant bg-surface-container-low px-4 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="text-primary" aria-hidden="true">
+              <TuneIcon />
+            </span>
+            <Text as="h2" variant="label-md" className="truncate text-on-surface">
+              Selection inspector
+            </Text>
+          </div>
           <Button
             variant="ghost"
             size="sm"
@@ -618,6 +612,34 @@ export function SelectionInspector({
           >
             <CloseIcon />
           </Button>
+        </div>
+        <div className="flex items-center justify-between gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1">
+          <div className="flex min-w-0 items-center gap-1.5 font-mono text-mono-sm text-on-surface">
+            <span
+              className={
+                singleEdge !== undefined
+                  ? "shrink-0 rounded-sm bg-info-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-info-container"
+                  : "shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary"
+              }
+            >
+              {kindLabel}
+            </span>
+            <span className="truncate">{summary}</span>
+          </div>
+          {singleEdge !== undefined ? (
+            <button
+              type="button"
+              onClick={() =>
+                onSetEdge(singleEdge.id, {
+                  source_node_id: singleEdge.target_node_id,
+                  target_node_id: singleEdge.source_node_id,
+                })
+              }
+              className="shrink-0 rounded border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-primary motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            >
+              ⇄ Flip
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -635,7 +657,6 @@ export function SelectionInspector({
         {singleEdge !== undefined ? (
           <EdgeInspector
             edge={singleEdge}
-            document={document}
             onSetEdge={(patch) => onSetEdge(singleEdge.id, patch)}
             onDeleteEdge={() => onDeleteEdges([singleEdge.id])}
           />

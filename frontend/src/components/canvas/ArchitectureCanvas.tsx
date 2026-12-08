@@ -3,8 +3,11 @@ import {
   BackgroundVariant,
   Controls,
   ReactFlow,
+  ReactFlowProvider,
+  SelectionMode,
   applyEdgeChanges,
   applyNodeChanges,
+  useStoreApi,
   type Connection,
   type EdgeTypes,
   type NodeTypes,
@@ -43,7 +46,15 @@ export interface ArchitectureCanvasProps {
   onDeleteEdges: (edgeIds: string[]) => void;
 }
 
-export function ArchitectureCanvas({
+export function ArchitectureCanvas(props: ArchitectureCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function CanvasInner({
   document,
   layout,
   selection,
@@ -54,6 +65,7 @@ export function ArchitectureCanvas({
   onDeleteNodes,
   onDeleteEdges,
 }: ArchitectureCanvasProps) {
+  const store = useStoreApi();
   const derivedNodes = useMemo(
     () => toFlowNodes(document, layout, null, highlight, selection.nodes),
     [document, layout, selection.nodes, highlight],
@@ -128,11 +140,27 @@ export function ArchitectureCanvas({
   );
 
   const handleSelectionEnd = useCallback(() => {
+    const state = store.getState();
     onSelectionChange({
-      nodes: flowNodes.filter((node) => node.selected).map((node) => node.id),
-      edges: flowEdges.filter((edge) => edge.selected).map((edge) => edge.id),
+      nodes: state.nodes.filter((node) => node.selected).map((node) => node.id),
+      edges: state.edges.filter((edge) => edge.selected).map((edge) => edge.id),
     });
-  }, [flowEdges, flowNodes, onSelectionChange]);
+    store.setState({ userSelectionRect: null, userSelectionActive: false });
+  }, [store, onSelectionChange]);
+
+  useEffect(() => {
+    const clearStaleSelectionRect = () => {
+      if (store.getState().userSelectionRect) {
+        store.setState({ userSelectionRect: null, userSelectionActive: false });
+      }
+    };
+    window.addEventListener("pointerup", clearStaleSelectionRect);
+    window.addEventListener("pointercancel", clearStaleSelectionRect);
+    return () => {
+      window.removeEventListener("pointerup", clearStaleSelectionRect);
+      window.removeEventListener("pointercancel", clearStaleSelectionRect);
+    };
+  }, [store]);
 
   const handleNodeDragStart = useCallback(
     (_: unknown, node: CanvasNode) => {
@@ -145,14 +173,14 @@ export function ArchitectureCanvas({
 
   const handleNodeDragStop = useCallback(
     (_: unknown, node: CanvasNode) => {
-      const moved = flowNodes.filter(
-        (entry) => entry.selected || entry.id === node.id,
-      );
+      const moved = store
+        .getState()
+        .nodes.filter((entry) => entry.selected || entry.id === node.id);
       onMoveNodes(
         moved.map((entry) => ({ id: entry.id, position: entry.position })),
       );
     },
-    [flowNodes, onMoveNodes],
+    [store, onMoveNodes],
   );
 
   const handleConnect = useCallback(
@@ -201,6 +229,7 @@ export function ArchitectureCanvas({
        * button pans the viewport. */
       panOnDrag={[1]}
       selectionOnDrag
+      selectionMode={SelectionMode.Partial}
       selectionKeyCode={null}
       multiSelectionKeyCode={["Control", "Meta"]}
       nodesDraggable

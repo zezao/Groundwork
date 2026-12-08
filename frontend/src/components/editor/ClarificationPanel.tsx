@@ -2,7 +2,6 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 
 import type { ClarificationAnswer } from "../../lib/api";
 import type { ClarificationBudget } from "../../lib/useWorkbench";
-import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { Text } from "../Text";
 import { TextAreaField } from "./Fields";
@@ -18,45 +17,16 @@ export interface ClarificationPanelProps {
   onRetry: () => Promise<boolean>;
 }
 
-function Exchange({ exchange }: { exchange: ClarificationAnswer }) {
+function PlusIcon() {
   return (
-    <li className="flex flex-col gap-1.5">
-      <div className="flex flex-col gap-0.5">
-        <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
-          You asked
-        </span>
-        <Text variant="body-sm" className="text-on-surface">
-          {exchange.question}
-        </Text>
-      </div>
-      <div className="flex flex-col gap-1 border-l-2 border-primary-container pl-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
-            Interviewer
-          </span>
-          {exchange.grounded ? (
-            <Badge tone="neutral">Grounded</Badge>
-          ) : (
-            <Badge tone="neutral">Not specified</Badge>
-          )}
-        </div>
-        <Text variant="body-sm" className="text-on-surface">
-          {exchange.answer}
-        </Text>
-        {exchange.supporting_fact_ids.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {exchange.supporting_fact_ids.map((factId) => (
-              <span
-                key={factId}
-                className="rounded-sm border border-outline-variant bg-surface-container-low px-1 font-mono text-mono-sm text-on-surface-variant"
-              >
-                {factId}
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </li>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 5v14M5 12h14"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
@@ -73,10 +43,12 @@ export function ClarificationPanel({
   onRetry,
 }: ClarificationPanelProps) {
   const [draft, setDraft] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
   const used = budget ? budget.max - budget.remaining : clarifications.length;
   const max = budget?.max ?? 5;
   const remaining = budget?.remaining ?? Math.max(0, max - clarifications.length);
   const exhausted = remaining <= 0;
+  const showComposer = composerOpen || clarifications.length === 0;
 
   async function submit(): Promise<void> {
     const question = draft.trim();
@@ -86,6 +58,7 @@ export function ClarificationPanel({
     const ok = await onAsk(question);
     if (ok) {
       setDraft("");
+      setComposerOpen(false);
     }
   }
 
@@ -110,9 +83,9 @@ export function ClarificationPanel({
         <Text as="h2" variant="label-md" className="uppercase tracking-wide text-on-surface-variant">
           Clarifications
         </Text>
-        <Badge tone={exhausted ? "warning" : "neutral"}>
-          {used} / {max}
-        </Badge>
+        <span className="rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant">
+          {used}/{max} asked
+        </span>
       </div>
 
       {clarifications.length === 0 ? (
@@ -120,9 +93,29 @@ export function ClarificationPanel({
           No clarifying questions yet. Answers are grounded in the problem facts.
         </Text>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-1.5">
           {clarifications.map((exchange) => (
-            <Exchange key={exchange.id} exchange={exchange} />
+            <li
+              key={exchange.id}
+              className="flex flex-col gap-0.5 border-l-2 border-outline-variant pl-2.5"
+            >
+              <div className="flex items-baseline gap-1">
+                <span className="font-mono text-mono-sm text-on-surface-variant" aria-hidden="true">
+                  Q
+                </span>
+                <p className="font-body text-body-sm text-on-surface">
+                  {exchange.question}
+                </p>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="font-mono text-mono-sm text-on-surface-variant" aria-hidden="true">
+                  A
+                </span>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  {exchange.answer}
+                </p>
+              </div>
+            </li>
           ))}
         </ul>
       )}
@@ -139,35 +132,60 @@ export function ClarificationPanel({
         </div>
       ) : null}
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-1.5">
-        <TextAreaField
-          label="Clarifying question"
-          hideLabel
-          value={draft}
-          onValueChange={setDraft}
-          onKeyDown={onKeyDown}
-          rows={2}
-          maxLength={MAX_QUESTION_LENGTH}
-          placeholder={
-            exhausted
-              ? "The five-question budget is exhausted."
-              : "Ask the interviewer about the problem…"
-          }
-          disabled={exhausted || asking}
-        />
-        <div className="flex items-center justify-between gap-2">
-          <Text variant="body-sm" className="text-on-surface-variant">
-            Enter to ask · Shift+Enter for a new line
-          </Text>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={exhausted || asking || draft.trim().length === 0}
+      {showComposer ? (
+        <form onSubmit={onSubmit} className="flex flex-col gap-1.5">
+          <TextAreaField
+            label="Clarifying question"
+            hideLabel
+            value={draft}
+            onValueChange={setDraft}
+            onKeyDown={onKeyDown}
+            rows={2}
+            maxLength={MAX_QUESTION_LENGTH}
+            placeholder={
+              exhausted
+                ? "The five-question budget is exhausted."
+                : "Ask the interviewer about the problem…"
+            }
+            disabled={exhausted || asking}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <Text variant="body-sm" className="text-on-surface-variant">
+              Enter to ask · Shift+Enter for a new line
+            </Text>
+            <div className="flex items-center gap-1.5">
+              {clarifications.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setComposerOpen(false)}
+                >
+                  Cancel
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                size="sm"
+                disabled={exhausted || asking || draft.trim().length === 0}
+              >
+                {asking ? "Asking…" : "Ask interviewer"}
+              </Button>
+            </div>
+          </div>
+        </form>
+      ) : (
+        <div>
+          <button
+            type="button"
+            disabled={exhausted}
+            onClick={() => setComposerOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container-low px-2 py-1 font-label text-label-sm text-primary motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {asking ? "Asking…" : "Ask interviewer"}
-          </Button>
+            <PlusIcon />
+            Ask question
+          </button>
         </div>
-      </form>
+      )}
     </section>
   );
 }

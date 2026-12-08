@@ -21,23 +21,21 @@ describe("architecture canvas", () => {
     });
     fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
     expect(screen.getByLabelText("Selection inspector")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Display name"), {
+    fireEvent.change(screen.getByLabelText("Label"), {
       target: { value: "Redirect service" },
     });
 
     fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
-    fireEvent.change(screen.getByLabelText("Display name"), {
+    fireEvent.change(screen.getByLabelText("Label"), {
       target: { value: "Link store" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     expect(
       await screen.findByRole("button", { name: "Delete edge" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Asynchronous/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Async/ }));
 
     await waitFor(
       () => {
@@ -60,6 +58,30 @@ describe("architecture canvas", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens the role-first component picker and adds the selected role", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    await screen.findByRole("region", { name: "Component palette" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "All roles / custom" }),
+    );
+    const picker = await screen.findByRole("dialog", {
+      name: "Role-first component picker",
+    });
+    fireEvent.click(
+      within(picker).getByRole("button", { name: /Search index/ }),
+    );
+    fireEvent.change(within(picker).getByLabelText("Display name"), {
+      target: { value: "Message index" },
+    });
+    fireEvent.click(within(picker).getByRole("button", { name: "Add to canvas" }));
+
+    expect(await screen.findByTestId("gw-node-node_1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Label")).toHaveValue("Message index");
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);
@@ -75,7 +97,9 @@ describe("architecture canvas", () => {
     const database = await screen.findByTestId("gw-node-node_2");
 
     fireEvent.click(service);
-    expect(screen.getByRole("button", { name: "Delete node" })).toBeInTheDocument();
+    expect(service.className).toContain("w-44");
+    expect(service.className).not.toContain("w-48");
+    expect(screen.getByRole("button", { name: "Delete component" })).toBeInTheDocument();
 
     fireEvent.click(database, { ctrlKey: true });
     expect(

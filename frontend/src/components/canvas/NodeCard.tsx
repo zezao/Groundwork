@@ -1,7 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 
 import { cn } from "../../lib/cn";
-import { displayRole } from "../../lib/graph";
+import { displayRole, rolePaletteTone } from "../../lib/graph";
 import type { CanvasNode } from "./adapter";
 import { RoleGlyph } from "./RoleGlyph";
 
@@ -12,12 +12,12 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       data-testid={`gw-node-${id}`}
       data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "rounded-md bg-surface-container-lowest px-3 py-2 motion-state",
+        "w-44 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
         selected
-          ? "w-48 border-2 border-primary shadow-md ring-4 ring-primary/20"
+          ? "border-2 border-primary shadow-md ring-4 ring-primary/15"
           : highlighted
-            ? "w-44 border border-info ring-2 ring-info/30"
-            : "w-44 border border-outline-variant",
+            ? "border border-info ring-2 ring-info/30"
+            : "border border-outline-variant",
       )}
     >
       <Handle
@@ -27,7 +27,12 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
         aria-label={`${node.label} input`}
       />
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+        <span
+          className={cn(
+            "truncate font-mono text-mono-sm uppercase tracking-wide",
+            selected ? "font-bold text-primary" : "text-on-surface-variant",
+          )}
+        >
           {displayRole(node)}
         </span>
         {node.technology ? (
@@ -36,22 +41,24 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
           </span>
         ) : null}
       </div>
-      <div className="mt-0.5 flex items-center gap-1.5">
+      <div className="mt-1 flex items-start gap-1.5">
         <RoleGlyph
           role={node.role}
           iconKey={node.icon_key}
           size={16}
-          className="shrink-0 text-primary"
+          className={cn("mt-0.5 shrink-0", rolePaletteTone(node.role))}
         />
-        <span className="truncate font-title text-title-sm text-on-surface">
-          {node.label}
-        </span>
-      </div>
-      {node.subtitle ? (
-        <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
-          {node.subtitle}
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-title text-title-sm text-on-surface">
+            {node.label}
+          </div>
+          {node.subtitle ? (
+            <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
+              {node.subtitle}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
       <Handle
         type="source"
         position={Position.Right}

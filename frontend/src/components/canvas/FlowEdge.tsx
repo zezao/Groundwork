@@ -41,10 +41,10 @@ export function FlowEdge({
 
   const labelClasses =
     selected === true
-      ? "border-primary bg-primary text-on-primary"
+      ? "rounded-full border border-primary bg-primary px-2 py-0.5 text-on-primary shadow-sm"
       : highlighted
-        ? "border-info bg-info-container text-on-info-container"
-        : "border-outline-variant bg-surface-container-lowest text-on-surface-variant";
+        ? "text-info"
+        : "text-on-surface-variant";
 
   return (
     <>
@@ -73,9 +73,10 @@ export function FlowEdge({
       {edge.label ? (
         <EdgeLabelRenderer>
           <div
-            className={`pointer-events-none absolute rounded-full border px-2 py-0.5 font-mono text-mono-sm shadow-sm ${labelClasses}`}
+            className={`pointer-events-none absolute font-mono text-mono-sm ${labelClasses}`}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              color: selected ? undefined : color,
             }}
           >
             {edge.label}

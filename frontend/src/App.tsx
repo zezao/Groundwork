@@ -35,6 +35,7 @@ import {
   nextPosition,
   PALETTE_ROLES,
   ROLE_META,
+  type ComponentOptions,
 } from "./lib/graph";
 import {
   applyTheme,
@@ -121,12 +122,9 @@ export default function App() {
 
   function addComponent(
     role: NodeRole,
-    custom?: { customRoleName?: string; label?: string },
+    options?: ComponentOptions,
   ): void {
-    const node = createNode(workbench.graph.document, role, {
-      customRoleName: custom?.customRoleName,
-      label: custom?.label,
-    });
+    const node = createNode(workbench.graph.document, role, options);
     workbench.updateGraph((state) =>
       insertNode(state, node, nextPosition(state)),
     );

@@ -41,6 +41,44 @@ export const ROLE_META: Record<NodeRole, RoleMeta> = {
   custom: { label: "Custom" },
 };
 
+export type RoleCategory = "compute" | "storage" | "messaging" | "custom";
+
+export interface RoleLibraryEntry {
+  role: NodeRole;
+  category: RoleCategory;
+  subtitle: string;
+  defaultLabel: string;
+  iconKey: string | null;
+}
+
+export const ROLE_LIBRARY: RoleLibraryEntry[] = [
+  { role: "client", category: "compute", subtitle: "Browser / iOS / Android", defaultLabel: "Web & Mobile Client", iconKey: "user" },
+  { role: "service", category: "compute", subtitle: "Stateless · Auto-scaled", defaultLabel: "Service", iconKey: "server" },
+  { role: "api_gateway", category: "compute", subtitle: "Auth · Routing · TLS", defaultLabel: "API Gateway", iconKey: "network" },
+  { role: "load_balancer", category: "compute", subtitle: "L7 · Health checks", defaultLabel: "Load Balancer", iconKey: "network" },
+  { role: "database", category: "storage", subtitle: "Primary + read replica", defaultLabel: "Database", iconKey: "database" },
+  { role: "cache", category: "storage", subtitle: "In-memory · Sub-ms", defaultLabel: "Cache", iconKey: "cache" },
+  { role: "event_broker", category: "messaging", subtitle: "Fan-out · Replication", defaultLabel: "Event Broker", iconKey: "workflow" },
+  { role: "message_queue", category: "messaging", subtitle: "Work queue · DLQ", defaultLabel: "Message Queue", iconKey: "queue" },
+  { role: "object_storage", category: "storage", subtitle: "Blobs · Media assets", defaultLabel: "Object Storage", iconKey: "storage" },
+  { role: "worker", category: "compute", subtitle: "Background consumer", defaultLabel: "Worker", iconKey: "workflow" },
+  { role: "cdn", category: "compute", subtitle: "Edge cache · Global POP", defaultLabel: "CDN", iconKey: "globe" },
+  { role: "search_index", category: "storage", subtitle: "Full-text · Inverted", defaultLabel: "Search Index", iconKey: "search" },
+  { role: "rate_limiter", category: "compute", subtitle: "Token bucket · Edge", defaultLabel: "Rate Limiter", iconKey: "shield" },
+  { role: "external_system", category: "custom", subtitle: "Third-party API / Push", defaultLabel: "External System", iconKey: "cloud" },
+  { role: "custom", category: "custom", subtitle: "Define custom role", defaultLabel: "Custom Component", iconKey: null },
+];
+
+/** The compact palette in the canvas keeps only the most common roles. */
+export const QUICK_ROLES: NodeRole[] = [
+  "client",
+  "api_gateway",
+  "service",
+  "event_broker",
+  "database",
+  "cache",
+];
+
 export const PALETTE_ROLES: NodeRole[] = [
   "client",
   "service",
@@ -167,14 +205,19 @@ export function nextEdgeId(document: GraphDocument): string {
   return `edge_${index}`;
 }
 
+export interface ComponentOptions {
+  customRoleName?: string;
+  label?: string;
+  technology?: string | null;
+  subtitle?: string | null;
+  iconKey?: string | null;
+  annotations?: string[];
+}
+
 export function createNode(
   document: GraphDocument,
   role: NodeRole,
-  options: {
-    customRoleName?: string;
-    label?: string;
-    technology?: string | null;
-  } = {},
+  options: ComponentOptions = {},
 ): GraphNode {
   const customRoleName =
     role === "custom"
@@ -191,9 +234,11 @@ export function createNode(
     custom_role_name: customRoleName,
     label,
     technology: options.technology ?? null,
-    subtitle: null,
-    icon_key: null,
-    annotations: [],
+    subtitle: options.subtitle ?? null,
+    icon_key: options.iconKey ?? null,
+    annotations: (options.annotations ?? [])
+      .map((annotation) => annotation.trim())
+      .filter((annotation) => annotation.length > 0),
   };
 }
 

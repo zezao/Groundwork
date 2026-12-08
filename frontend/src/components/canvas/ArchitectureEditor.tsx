@@ -2,6 +2,7 @@ import type { GraphEdge, GraphNode, NodeRole } from "../../contracts";
 import {
   createEdge,
   createNode,
+  type ComponentOptions,
   insertEdge,
   insertNode,
   moveNodes,
@@ -37,14 +38,8 @@ export function ArchitectureEditor({
   const nodes = graph.document.nodes;
   const edges = graph.document.edges;
 
-  function addNode(
-    role: NodeRole,
-    custom?: { customRoleName: string; label: string },
-  ): void {
-    const node = createNode(graph.document, role, {
-      customRoleName: custom?.customRoleName,
-      label: custom?.label,
-    });
+  function addNode(role: NodeRole, options?: ComponentOptions): void {
+    const node = createNode(graph.document, role, options);
     updateGraph((state) => insertNode(state, node, nextPosition(state)));
     onSelectionChange({ nodes: [node.id], edges: [] });
   }

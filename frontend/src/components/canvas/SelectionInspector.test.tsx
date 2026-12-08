@@ -90,20 +90,22 @@ function EdgeHarness({ onDeleteEdges = vi.fn() }: { onDeleteEdges?: (edgeIds: st
 describe("Selection Inspector", () => {
   it("edits a node label and role and switches to the custom role field", () => {
     render(<NodeHarness />);
-    expect(screen.getByLabelText("Architectural role")).toHaveValue("service");
-    const label = screen.getByLabelText("Display name");
+    expect(screen.getByLabelText("Role")).toHaveValue("service");
+    const label = screen.getByLabelText("Label");
     fireEvent.change(label, { target: { value: "Shortener" } });
-    expect(screen.getByLabelText("Display name")).toHaveValue("Shortener");
+    expect(screen.getByLabelText("Label")).toHaveValue("Shortener");
 
-    fireEvent.change(screen.getByLabelText("Architectural role"), {
+    fireEvent.change(screen.getByLabelText("Role"), {
       target: { value: "custom" },
     });
     expect(screen.getByLabelText("Custom role")).toBeInTheDocument();
     expect(screen.getByLabelText("Custom role")).toHaveValue("Shortener");
   });
 
-  it("keeps optional node details behind a disclosure", () => {
+  it("shows optional node details in an expandable section", () => {
     render(<NodeHarness />);
+    expect(screen.getByLabelText(/^Technology/)).toHaveValue("Node");
+    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     expect(screen.queryByLabelText(/^Technology/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     expect(screen.getByLabelText(/^Technology/)).toHaveValue("Node");
@@ -122,7 +124,6 @@ describe("Selection Inspector", () => {
   it("connects the selected node to another node from the keyboard", () => {
     const onConnect = vi.fn();
     render(<NodeHarness onConnect={onConnect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(screen.getByLabelText("Connect to")).toHaveValue("node_2");
     fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     expect(onConnect).toHaveBeenCalledWith("node_1", "node_2");
@@ -131,7 +132,7 @@ describe("Selection Inspector", () => {
   it("deletes the selected node", () => {
     const onDelete = vi.fn();
     render(<NodeHarness onDeleteNodes={onDelete} />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete node" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete component" }));
     expect(onDelete).toHaveBeenCalledWith(["node_1"]);
   });
 
@@ -157,26 +158,25 @@ describe("Selection Inspector", () => {
 
   it("shows the edge direction and edits an edge's interaction pattern", () => {
     render(<EdgeHarness />);
-    expect(screen.getByText("Redirect service")).toBeInTheDocument();
-    expect(screen.getByText("Link store")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Redirect service → Link store/),
+    ).toBeInTheDocument();
     const label = screen.getByLabelText(/^Edge label/);
     fireEvent.change(label, { target: { value: "Lookup" } });
     expect(screen.getByLabelText(/^Edge label/)).toHaveValue("Lookup");
 
-    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     fireEvent.change(screen.getByLabelText("Protocol / transport"), {
       target: { value: "kafka" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Asynchronous/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Async/ }));
     expect(screen.getByLabelText("Protocol / transport")).toHaveValue("kafka");
     expect(
-      screen.getByRole("button", { name: /Asynchronous/ }),
+      screen.getByRole("button", { name: /Async/ }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("preserves a custom protocol display value", () => {
     render(<EdgeHarness />);
-    fireEvent.click(screen.getByRole("button", { name: /More details/ }));
     fireEvent.change(screen.getByLabelText("Protocol / transport"), {
       target: { value: "custom" },
     });
