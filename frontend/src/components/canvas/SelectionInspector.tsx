@@ -14,9 +14,11 @@ import {
   ICON_OPTIONS,
   PROTOCOL_OPTIONS,
   ROLE_OPTIONS,
+  rolePaletteTone,
 } from "../../lib/graph";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
+import { Combobox } from "../editor/Combobox";
 import { Disclosure, SelectField, TextField } from "../editor/Fields";
 import type { CanvasSelectionState } from "./adapter";
 import { RoleGlyph } from "./RoleGlyph";
@@ -342,11 +344,25 @@ function NodeInspector({
 
   return (
     <>
-      <SelectField
+      <Combobox
         label="Role"
         value={node.role}
         onValueChange={changeRole}
-        options={ROLE_OPTIONS}
+        searchable
+        options={ROLE_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+          content: (
+            <>
+              <RoleGlyph
+                role={option.value}
+                size={14}
+                className={rolePaletteTone(option.value)}
+              />
+              <span>{option.label}</span>
+            </>
+          ),
+        }))}
       />
       {node.role === "custom" ? (
         <TextField
@@ -388,7 +404,7 @@ function NodeInspector({
         <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
           Connections
         </span>
-        <SelectField
+        <Combobox
           label="Connect to"
           value={selectedTarget}
           onValueChange={setTarget}
@@ -409,14 +425,13 @@ function NodeInspector({
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-error"
+        <button
+          type="button"
           onClick={onDeleteNode}
+          className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         >
           Delete component
-        </Button>
+        </button>
         <span className="truncate font-mono text-mono-sm text-on-surface-variant">
           id: {node.id}
         </span>
@@ -462,14 +477,13 @@ function EdgeInspector({
       </Disclosure>
 
       <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-error"
+        <button
+          type="button"
           onClick={onDeleteEdge}
+          className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         >
           Delete edge
-        </Button>
+        </button>
         <span className="truncate font-mono text-mono-sm text-on-surface-variant">
           id: {edge.id}
         </span>

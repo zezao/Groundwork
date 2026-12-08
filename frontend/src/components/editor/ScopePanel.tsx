@@ -522,13 +522,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           <SectionHeader
             title="NFR targets & math"
             badge={
-              requirementWithTarget ? (
-                <Badge tone="success" dot>
-                  Numeric target
-                </Badge>
-              ) : (
-                <Badge tone="neutral">No numeric target</Badge>
-              )
+              <Badge tone={requirementWithTarget ? "success" : "neutral"} dot>
+                {requirementWithTarget ? "Numeric target" : "No numeric target"}
+              </Badge>
             }
           />
           <Text variant="body-sm" className="text-on-surface-variant">

@@ -14,6 +14,7 @@ import type { Workbench } from "../../lib/useWorkbench";
 import { CountPill } from "../Badge";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
+import { Combobox } from "./Combobox";
 import { SelectField, TextAreaField, TextField } from "./Fields";
 
 const INTERFACE_OPTIONS: Array<{ value: ApiInterfaceType; label: string }> = [
@@ -36,6 +37,14 @@ const METHOD_TONE: Record<string, string> = {
   PUT: "bg-warning-container text-on-warning-container",
   PATCH: "bg-warning-container text-on-warning-container",
   DELETE: "bg-error-container text-on-error-container",
+};
+
+const METHOD_DESCRIPTION: Record<string, string> = {
+  GET: "Read",
+  POST: "Create",
+  PUT: "Replace",
+  PATCH: "Update",
+  DELETE: "Delete",
 };
 
 function methodTone(method: string | null): string {
@@ -742,15 +751,36 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       <FieldBox label="Endpoint" highlight required>
                         <div className="flex items-center gap-1.5">
                           {operation.interface_type === "rest" ? (
-                            <SelectField
+                            <Combobox
                               label={`HTTP method for operation ${index + 1}`}
                               hideLabel
+                              variant="badge"
                               value={operation.method ?? "GET"}
                               onValueChange={(method) =>
                                 updateOperation(operation.id, { method })
                               }
-                              options={METHOD_OPTIONS}
-                              className="w-24 shrink-0"
+                              options={METHOD_OPTIONS.map((option) => ({
+                                value: option.value,
+                                label: option.value,
+                                toneClass: methodTone(option.value),
+                                triggerContent: option.value,
+                                content: (
+                                  <span
+                                    className={cn(
+                                      "rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                                      methodTone(option.value),
+                                    )}
+                                  >
+                                    {option.value}
+                                  </span>
+                                ),
+                                meta: (
+                                  <span className="font-mono text-[10px] text-on-surface-variant">
+                                    {METHOD_DESCRIPTION[option.value]}
+                                  </span>
+                                ),
+                              }))}
+                              className="shrink-0"
                             />
                           ) : null}
                           <TextField

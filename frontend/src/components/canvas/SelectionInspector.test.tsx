@@ -90,14 +90,14 @@ function EdgeHarness({ onDeleteEdges = vi.fn() }: { onDeleteEdges?: (edgeIds: st
 describe("Selection Inspector", () => {
   it("edits a node label and role and switches to the custom role field", () => {
     render(<NodeHarness />);
-    expect(screen.getByLabelText("Role")).toHaveValue("service");
+    const roleTrigger = screen.getByLabelText("Role");
+    expect(roleTrigger).toHaveTextContent("Service");
     const label = screen.getByLabelText("Label");
     fireEvent.change(label, { target: { value: "Shortener" } });
     expect(screen.getByLabelText("Label")).toHaveValue("Shortener");
 
-    fireEvent.change(screen.getByLabelText("Role"), {
-      target: { value: "custom" },
-    });
+    fireEvent.click(roleTrigger);
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     expect(screen.getByLabelText("Custom role")).toBeInTheDocument();
     expect(screen.getByLabelText("Custom role")).toHaveValue("Shortener");
   });
@@ -124,7 +124,7 @@ describe("Selection Inspector", () => {
   it("connects the selected node to another node from the keyboard", () => {
     const onConnect = vi.fn();
     render(<NodeHarness onConnect={onConnect} />);
-    expect(screen.getByLabelText("Connect to")).toHaveValue("node_2");
+    expect(screen.getByLabelText("Connect to")).toHaveTextContent("Link store");
     fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     expect(onConnect).toHaveBeenCalledWith("node_1", "node_2");
   });
