@@ -464,13 +464,14 @@ function deepDiveStateOf(
   status: DeepDiveState["status"],
   probes: ProbeView[],
   turns: DeepDiveTurnView[],
+  revision = 0,
 ): DeepDiveState {
   const active =
     probes.find((probe) => probe.status === "active") ?? null;
   return {
     session_id: sessionId,
     status,
-    revision: 0,
+    revision,
     interviewer_profile_id: "standard",
     interviewer_profile_version: "1",
     max_primary_probes: 3,
@@ -491,10 +492,13 @@ export interface FakeApi {
   clarifications: ClarificationAnswer[];
   saves: SnapshotArtifacts[];
   graphSaves: Array<{ document: GraphDocument; layout: GraphLayout }>;
+  saveExpectedRevisions: Array<number | null>;
   failNextSaveWith: number | null;
   failNextClarificationWith: number | null;
   failNextDeepDiveTurnWith: number | null;
+  failNextDeepDiveTurnValidation: boolean;
   failNextDeepDiveGenerateWith: number | null;
+  failNextDeepDiveGenerateValidation: boolean;
   failNextSubmissionReviewWith: number | null;
   failNextRevisionWith: number | null;
   createCalls: number;
@@ -502,6 +506,8 @@ export interface FakeApi {
   revisionCalls: number;
   scorecards: ScorecardResponse[];
   lastScorecard: ScorecardResponse | null;
+  /** Simulate another writer advancing the session revision. */
+  advanceRevision: () => number;
 }
 
 export interface FakeApiOptions {
@@ -527,8 +533,18 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     "not_started",
     [],
     [],
+    session?.revision ?? 0,
   );
   const seenTurns = new Set<string>();
+
+  function bumpRevision(): number {
+    if (session === null) {
+      throw new Error("fake session not configured");
+    }
+    session = { ...session, revision: session.revision + 1 };
+    deepDive.revision = session.revision;
+    return session.revision;
+  }
 
   const api: FakeApi = {
     fetch: vi.fn(),
@@ -545,10 +561,13 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     clarifications,
     saves: [],
     graphSaves: [],
+    saveExpectedRevisions: [],
     failNextSaveWith: null,
     failNextClarificationWith: null,
     failNextDeepDiveTurnWith: null,
+    failNextDeepDiveTurnValidation: false,
     failNextDeepDiveGenerateWith: null,
+    failNextDeepDiveGenerateValidation: false,
     failNextSubmissionReviewWith: null,
     failNextRevisionWith: null,
     createCalls: 0,
@@ -556,6 +575,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     revisionCalls: 0,
     scorecards: [],
     lastScorecard: null,
+    advanceRevision: () => bumpRevision(),
   };
 
   async function handler(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -605,6 +625,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         artifacts: SnapshotArtifacts;
         expected_revision: number | null;
       };
+      api.saveExpectedRevisions.push(body.expected_revision);
       if (
         body.expected_revision !== null &&
         body.expected_revision !== session.revision
@@ -653,6 +674,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         layout: GraphLayout;
         expected_revision: number | null;
       };
+      api.saveExpectedRevisions.push(body.expected_revision);
       if (
         body.expected_revision !== null &&
         body.expected_revision !== session.revision
@@ -751,7 +773,13 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
       if (method === "GET" && tail === "/deep-dive") {
         return jsonResponse(
           200,
-          deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+          deepDiveStateOf(
+            session.id,
+            deepDive.status,
+            deepDive.probes,
+            deepDive.turns,
+            session.revision,
+          ),
         );
       }
 
@@ -787,6 +815,19 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
             },
           });
         }
+        if (api.failNextDeepDiveGenerateValidation) {
+          api.failNextDeepDiveGenerateValidation = false;
+          return jsonResponse(502, {
+            detail: {
+              code: "deep_dive.validation_failed",
+              message: JSON.stringify({
+                violations: [{ rule_id: "tier2.quantity_source" }],
+              }),
+              rule_ids: ["tier2.quantity_source"],
+              operation: "generate_deep_dive_probe",
+            },
+          });
+        }
         if (
           deepDive.status === "completed" ||
           deepDive.status === "finished_early"
@@ -805,7 +846,13 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           deepDive.status = "completed";
           return jsonResponse(
             200,
-            deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+            deepDiveStateOf(
+              session.id,
+              deepDive.status,
+              deepDive.probes,
+              deepDive.turns,
+              session.revision,
+            ),
           );
         }
         const concern = DEEP_DIVE_CONCERNS[index]!;
@@ -849,9 +896,16 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           created_at: now(),
         });
         deepDive.status = "active";
+        bumpRevision();
         return jsonResponse(
           201,
-          deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+          deepDiveStateOf(
+            session.id,
+            deepDive.status,
+            deepDive.probes,
+            deepDive.turns,
+            session.revision,
+          ),
         );
       }
 
@@ -887,6 +941,10 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
             created_at: now(),
           });
           seenTurns.add(key);
+          // The backend commits the candidate turn and advances the session
+          // revision before it calls the interviewer, so a failed provider or
+          // validation response still leaves a newer revision behind.
+          bumpRevision();
         }
         if (api.failNextDeepDiveTurnWith !== null) {
           const status = api.failNextDeepDiveTurnWith;
@@ -896,6 +954,19 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
               code: "deep_dive.provider_failed",
               message: "The interviewer could not respond.",
               category: "timeout",
+            },
+          });
+        }
+        if (api.failNextDeepDiveTurnValidation) {
+          api.failNextDeepDiveTurnValidation = false;
+          return jsonResponse(502, {
+            detail: {
+              code: "deep_dive.validation_failed",
+              message: JSON.stringify({
+                violations: [{ rule_id: "tier2.quantity_source" }],
+              }),
+              rule_ids: ["tier2.quantity_source"],
+              operation: "continue_deep_dive",
             },
           });
         }
@@ -928,7 +999,13 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         }
         return jsonResponse(
           201,
-          deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+          deepDiveStateOf(
+            session.id,
+            deepDive.status,
+            deepDive.probes,
+            deepDive.turns,
+            session.revision,
+          ),
         );
       }
 
@@ -947,17 +1024,31 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         if (deepDive.probes.length >= 3) {
           deepDive.status = "completed";
         }
+        bumpRevision();
         return jsonResponse(
           200,
-          deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+          deepDiveStateOf(
+            session.id,
+            deepDive.status,
+            deepDive.probes,
+            deepDive.turns,
+            session.revision,
+          ),
         );
       }
 
       if (method === "POST" && tail === "/deep-dive/finish") {
         deepDive.status = "finished_early";
+        bumpRevision();
         return jsonResponse(
           200,
-          deepDiveStateOf(session.id, deepDive.status, deepDive.probes, deepDive.turns),
+          deepDiveStateOf(
+            session.id,
+            deepDive.status,
+            deepDive.probes,
+            deepDive.turns,
+            session.revision,
+          ),
         );
       }
     }

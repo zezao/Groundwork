@@ -197,6 +197,43 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       { timeout: 3000 },
     );
   });
+
+  it("recovers from a stale revision conflict on save instead of blocking edits", async () => {
+    const session = makeSession({
+      artifacts: {
+        ...emptyArtifacts(),
+        functional_requirements: [
+          { id: "fr_1", priority: "P0", text: "Create links" },
+        ],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    // Another writer advances the session after this client loaded it (for
+    // example a committed Deep Dive turn). The client's expected revision is
+    // now stale.
+    api.advanceRevision();
+    api.advanceRevision();
+
+    changeByLabel("Functional requirement 1", "Create and redirect links");
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    expect(api.saves.length).toBeGreaterThan(0);
+    expect(
+      api.saves[api.saves.length - 1]?.functional_requirements[0]?.text,
+    ).toBe("Create and redirect links");
+    // The first attempt conflicted, then the client retried against the server's
+    // current revision instead of leaving the draft unsaved.
+    expect(api.saveExpectedRevisions[0]).toBe(0);
+    expect(api.saveExpectedRevisions).toContain(null);
+  });
 });
 
 describe("clarification panel", () => {

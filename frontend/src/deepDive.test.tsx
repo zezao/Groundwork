@@ -133,6 +133,88 @@ describe("Deep Dive panel", () => {
     );
   });
 
+  it("renders a deterministic validation failure as a recoverable state with a saved answer", async () => {
+    const session = readySession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await startDive();
+    api.failNextDeepDiveTurnValidation = true;
+
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "Replicate the hot key across cache shards." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit response" }));
+
+    // Human-readable message, never the raw error JSON or internal rule ids.
+    await screen.findByText(/didn't pass validation/i);
+    expect(screen.getByText("Your response")).toBeInTheDocument();
+    expect(screen.queryByText(/tier2\.quantity_source/)).toBeNull();
+    expect(screen.queryByText(/\{"violations"/)).toBeNull();
+
+    // Explicit recovery actions are all available.
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Skip this probe" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Finish Deep Dives" }),
+    ).toBeInTheDocument();
+
+    // Retry succeeds and the interviewer resumes without losing the answer.
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText(/trade-offs would you accept/i);
+    await waitFor(() =>
+      expect(screen.queryByText(/didn't pass validation/i)).toBeNull(),
+    );
+    expect(screen.getByText("Your response")).toBeInTheDocument();
+  });
+
+  it("refreshes the client revision after a failed turn so edits are not blocked", async () => {
+    const session = readySession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await startDive();
+    const revisionAfterStart = api.session.revision;
+    api.failNextDeepDiveTurnValidation = true;
+
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "Replicate the hot key across cache shards." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit response" }));
+    await screen.findByText(/didn't pass validation/i);
+
+    // The backend committed the candidate turn and advanced the revision
+    // before the interviewer call failed.
+    const revisionAfterFailure = api.session.revision;
+    expect(revisionAfterFailure).toBe(revisionAfterStart + 1);
+
+    // Closing the panel exposes the artifact editor, and the next save must use
+    // the refreshed revision instead of the stale pre-failure token.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse Deep Dive panel" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add entity" }),
+    );
+    fireEvent.change(screen.getByLabelText("Entity 1 name"), {
+      target: { value: "Link" },
+    });
+
+    await waitFor(
+      () => expect(api.saveExpectedRevisions.length).toBeGreaterThan(0),
+      { timeout: 3000 },
+    );
+    expect(api.saveExpectedRevisions[0]).toBe(revisionAfterFailure);
+    await waitFor(
+      () => expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+  });
+
   it("skips the active probe and offers the next probe", async () => {
     const session = readySession();
     window.localStorage.setItem(SESSION_KEY, session.id);

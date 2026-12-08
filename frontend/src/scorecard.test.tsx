@@ -177,6 +177,36 @@ describe("submission review and scorecard", () => {
     ).toBeInTheDocument();
   });
 
+  it("refreshes the review and retries when the submission revision conflicts", async () => {
+    const session = populatedSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review & finish" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Submission review",
+    });
+
+    // Another operation advances the session after the review was opened, so
+    // the review's expected revision is stale.
+    api.advanceRevision();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm & evaluate" }),
+    );
+
+    await screen.findByRole("heading", {
+      name: "Mocked evaluator (not a real model)",
+    });
+    // The first submission conflicted and was retried against the refreshed
+    // revision, not surfaced as a blocking error.
+    expect(api.revisionCalls).toBe(2);
+    expect(screen.queryByText(/revision conflict/i)).toBeNull();
+  });
+
   it("marks a completed scorecard stale after the draft changes", async () => {
     const session = populatedSession();
     window.localStorage.setItem(SESSION_KEY, session.id);

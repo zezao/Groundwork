@@ -187,13 +187,18 @@ function RecoveryAlert({ deepDive }: { deepDive: DeepDive }) {
     return null;
   }
   const isTurnError = error.operation === "turn";
-  const title = isTurnError
-    ? "The interviewer didn't respond. Your answer is saved."
-    : error.operation === "generate"
-      ? "Couldn't generate the next probe."
-      : error.operation === "revisit"
-        ? "Couldn't load that conversation."
-        : "That action didn't complete.";
+  const isValidation = error.code === "deep_dive.validation_failed";
+  const title = isValidation
+    ? isTurnError
+      ? "The interviewer's response didn't pass validation."
+      : "Couldn't generate a valid probe."
+    : isTurnError
+      ? "The interviewer didn't respond. Your answer is saved."
+      : error.operation === "generate"
+        ? "Couldn't generate the next probe."
+        : error.operation === "revisit"
+          ? "Couldn't load that conversation."
+          : "That action didn't complete.";
   return (
     <div
       role="alert"
