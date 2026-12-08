@@ -7,7 +7,7 @@ import {
   makeProblem,
   makeSession,
 } from "./test/fakeApi";
-import { emptyArtifacts } from "./lib/artifacts";
+import { emptyArtifacts, blankEntity } from "./lib/artifacts";
 
 const SESSION_KEY = "groundwork-session-id";
 
@@ -102,6 +102,39 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     expect(
       remove.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("uses the shared combobox for the relationship target selector", async () => {
+    const session = makeSession({
+      current_phase: 2,
+      unlocked_phase: 2,
+      artifacts: {
+        ...emptyArtifacts(),
+        entities: [
+          { ...blankEntity("entity_1"), name: "Link" },
+          { ...blankEntity("entity_2"), name: "User" },
+        ],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Add relationship/ }),
+    );
+    const target = await screen.findByRole("button", {
+      name: "Relationship 1 target",
+    });
+    expect(target).toHaveAttribute("aria-haspopup", "listbox");
+
+    fireEvent.click(target);
+    expect(
+      await screen.findByRole("listbox", {
+        name: "Relationship 1 target options",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "User" })).toBeInTheDocument();
   });
 
   it("shows the structured target grid for the active NFR", async () => {

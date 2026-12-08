@@ -15,7 +15,7 @@ import { CountPill } from "../Badge";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { Combobox } from "./Combobox";
-import { SelectField, TextAreaField, TextField } from "./Fields";
+import { TextAreaField, TextField } from "./Fields";
 
 const INTERFACE_OPTIONS: Array<{ value: ApiInterfaceType; label: string }> = [
   { value: "rest", label: "REST/HTTP" },
@@ -526,7 +526,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                 key={relationshipIndex}
                                 className="flex items-start gap-1"
                               >
-                                <SelectField
+                                <Combobox
                                   label={`Relationship ${relationshipIndex + 1} target`}
                                   hideLabel
                                   value={relationship.target_entity_id}
@@ -540,6 +540,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                       ),
                                     })
                                   }
+                                  placeholder="Target entity"
                                   options={[
                                     { value: "", label: "Target entity" },
                                     ...entityTargets
