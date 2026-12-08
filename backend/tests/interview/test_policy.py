@@ -16,6 +16,7 @@ from groundwork.deep_dives.validation import (
 from groundwork.interview.policy import NOT_SPECIFIED_TEXT, build_profile_view
 from groundwork.interview.validation import (
     RULE_EMPTY_ANSWER,
+    RULE_FACT_ID_ONLY_ANSWER,
     RULE_MISSING_SUPPORTING_FACT,
     RULE_TECHNOLOGY_NAME,
     RULE_UNKNOWN_SUPPORTING_FACT,
@@ -44,6 +45,61 @@ def test_grounded_answer_from_a_fact_is_accepted(view) -> None:
     assert decision.grounded is True
     assert decision.supporting_fact_ids == ("F_CODE_FORMAT",)
     assert decision.violations == ()
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "According to F_CODE_FORMAT, short codes are exactly 7 characters "
+            "drawn from [a-zA-Z0-9].",
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+        (
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9] "
+            "(F_CODE_FORMAT).",
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+        (
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9]; "
+            "per F_CODE_FORMAT.",
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+        (
+            "F_CODE_FORMAT: short codes are exactly 7 characters drawn from "
+            "[a-zA-Z0-9].",
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+        (
+            "The short codes are exactly 7 characters drawn from [a-zA-Z0-9], "
+            "according to F_CODE_FORMAT.",
+            "The short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+        (
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9], as "
+            "defined by F_CODE_FORMAT.",
+            "Short codes are exactly 7 characters drawn from [a-zA-Z0-9].",
+        ),
+    ],
+)
+def test_internal_fact_ids_are_removed_from_answer_text(
+    view, raw: str, expected: str
+) -> None:
+    decision = _decide(view, raw, ["F_CODE_FORMAT"])
+
+    assert decision.grounded is True
+    assert decision.answer == expected
+    assert decision.supporting_fact_ids == ("F_CODE_FORMAT",)
+
+
+def test_answer_that_is_only_an_internal_fact_id_falls_back(view) -> None:
+    decision = _decide(view, "F_CODE_FORMAT", ["F_CODE_FORMAT"])
+
+    assert decision.grounded is False
+    assert decision.answer == NOT_SPECIFIED_TEXT
+    assert {violation.rule_id for violation in decision.violations} == {
+        RULE_FACT_ID_ONLY_ANSWER
+    }
 
 
 def test_numeric_fact_text_is_accepted(view) -> None:

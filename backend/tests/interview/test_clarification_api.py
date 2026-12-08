@@ -7,6 +7,7 @@ and persistence are exercised end to end; only the provider transport is canned.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -183,6 +184,36 @@ async def test_grounded_answer_is_persisted_and_returns_history(
     assert payload_json["max_questions"] == 5
     assert payload_json["remaining_questions"] == 4
     assert payload_json["clarifications"][0]["id"] == body["id"]
+
+
+async def test_user_facing_clarification_answer_hides_internal_fact_ids(
+    client_and_transport: tuple[AsyncClient, FakeTransport],
+) -> None:
+    client, transport = client_and_transport
+    session_id = await _create_session(client)
+    transport.responses.append(
+        payload(
+            "According to F_CODE_FORMAT, short codes are exactly 7 characters "
+            "drawn from [a-zA-Z0-9].",
+            ["F_CODE_FORMAT"],
+        )
+    )
+
+    response = await _ask(client, session_id)
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["grounded"] is True
+    assert body["answer"] == (
+        "Short codes are exactly 7 characters drawn from [a-zA-Z0-9]."
+    )
+    assert re.search(r"\bF_[A-Z0-9_]+\b", body["answer"]) is None
+    assert body["supporting_fact_ids"] == ["F_CODE_FORMAT"]
+
+    history = await client.get(f"/api/sessions/{session_id}/clarifications")
+    persisted = history.json()["clarifications"][0]
+    assert persisted["answer"] == body["answer"]
+    assert re.search(r"\bF_[A-Z0-9_]+\b", persisted["answer"]) is None
 
 
 async def test_prompt_contains_only_public_prompt_and_answerable_facts(

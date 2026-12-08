@@ -25,6 +25,7 @@ from .technology_terms import TECHNOLOGY_AND_PATTERN_TERMS
 RULE_MISSING_SUPPORTING_FACT = "tier1.missing_supporting_fact"
 RULE_UNKNOWN_SUPPORTING_FACT = "tier1.unknown_supporting_fact"
 RULE_EMPTY_ANSWER = "tier1.empty_answer"
+RULE_FACT_ID_ONLY_ANSWER = "tier1.fact_id_only_answer"
 
 #: Tier-2 clarification rule id (spec §10.2).
 RULE_TECHNOLOGY_NAME = "tier2.technology_name"
@@ -92,8 +93,18 @@ def decide_clarification(
 
     if violations:
         return _fallback(tuple(violations))
+    sanitized = strip_internal_fact_ids(answer, view)
+    if not sanitized:
+        return _fallback(
+            (
+                RuleViolation(
+                    RULE_FACT_ID_ONLY_ANSWER,
+                    "the answer contained only an internal fact identifier",
+                ),
+            )
+        )
     return ClarificationDecision(
-        answer=answer,
+        answer=sanitized,
         supporting_fact_ids=citations,
         grounded=True,
         violations=(),
@@ -112,6 +123,84 @@ def _fallback(violations: tuple[RuleViolation, ...]) -> ClarificationDecision:
 def _is_not_specified(answer: str) -> bool:
     normalized = " ".join(answer.split()).casefold()
     return normalized == " ".join(NOT_SPECIFIED_TEXT.split()).casefold()
+
+
+#: Internal fact identifiers use a stable ``F_`` prefix. The generic token also
+#: catches an identifier the model invents, so it cannot leak either.
+_FACT_ID_TOKEN = r"F_[A-Z0-9_]+"
+
+_ATTRIBUTION = (
+    r"(?:(?:according to|based on|per|from)|(?:as\s+)?"
+    r"(?:stated|specified|defined|noted|described|listed|given)\s+(?:in|by))"
+)
+
+
+def strip_internal_fact_ids(answer: str, view: ClarificationProfileView) -> str:
+    """Remove internal fact identifiers from a candidate-facing answer.
+
+    The answer keeps its meaning: only identifiers the candidate cannot
+    interpret are dropped, along with the attribution phrases that introduced
+    them. The supporting fact IDs remain in the structured response and the
+    stored record (spec §4, §10.2).
+    """
+
+    token = _fact_id_token(view)
+    cleaned = answer
+    cleaned = re.sub(
+        rf"\s*[\(\[]\s*(?:(?:see|source|reference|ref|per|from)\s*:?\s*)?"
+        rf"(?:{token})\s*[\)\]]",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        rf"\s*,\s*{_ATTRIBUTION}\s+(?:the\s+)?(?:{token})\s*,",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        rf"{_ATTRIBUTION}\s+(?:the\s+)?(?:{token})\b\s*[,:;]?\s*",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        rf"\b(?:{token})\b\s+"
+        r"(?:states|says|specifies|notes|indicates|defines)\s+(?:that\s+)?",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        rf"\b(?:{token})\b\s*[:;]\s*", "", cleaned, flags=re.IGNORECASE
+    )
+    cleaned = re.sub(rf"\b(?:{token})\b", "", cleaned, flags=re.IGNORECASE)
+    return _tidy_answer(cleaned)
+
+
+def _fact_id_token(view: ClarificationProfileView) -> str:
+    """Match every internal identifier in the pinned fact set, plus the pattern."""
+
+    ids = sorted((fact.id for fact in view.facts), key=len, reverse=True)
+    alternatives = [re.escape(item) for item in ids]
+    alternatives.append(_FACT_ID_TOKEN)
+    return "(?:" + "|".join(alternatives) + ")"
+
+
+def _tidy_answer(text: str) -> str:
+    cleaned = re.sub(r"\s+", " ", text)
+    cleaned = cleaned.replace("``", "")
+    cleaned = re.sub(r"\s+([,.;:!?])", r"\1", cleaned)
+    cleaned = re.sub(r"[,;:]\s*([.!?])", r"\1", cleaned)
+    cleaned = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", cleaned)
+    cleaned = re.sub(r"\(\s*\)|\[\s*\]", "", cleaned)
+    cleaned = cleaned.strip().strip(" ,;:-")
+    if cleaned and cleaned[0].islower():
+        cleaned = cleaned[0].upper() + cleaned[1:]
+    if cleaned and cleaned[-1].isalnum():
+        cleaned += "."
+    return cleaned
 
 
 def _technology_name_violation(
