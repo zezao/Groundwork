@@ -44,6 +44,7 @@ import {
   setStoredTheme,
   type Theme,
 } from "./lib/theme";
+import { artifactReferenceLabel } from "./lib/referenceLabels";
 import { useCanvasHighlight } from "./lib/useCanvasHighlight";
 import { useDeepDive } from "./lib/useDeepDive";
 import { useEvaluation } from "./lib/useEvaluation";
@@ -193,29 +194,11 @@ export default function App() {
   }
 
   function referenceLabel(ref: ArtifactRef): string {
-    const nodes = workbench.graph.document.nodes;
-    if (ref.artifact_type === "graph_node") {
-      return (
-        nodes.find((node) => node.id === ref.artifact_id)?.label ??
-        ref.artifact_id
-      );
-    }
-    if (ref.artifact_type === "graph_edge") {
-      const edge = workbench.graph.document.edges.find(
-        (candidate) => candidate.id === ref.artifact_id,
-      );
-      if (edge === undefined) {
-        return ref.artifact_id;
-      }
-      const source =
-        nodes.find((node) => node.id === edge.source_node_id)?.label ??
-        edge.source_node_id;
-      const target =
-        nodes.find((node) => node.id === edge.target_node_id)?.label ??
-        edge.target_node_id;
-      return `${source} → ${target}`;
-    }
-    return ref.artifact_id;
+    return artifactReferenceLabel(ref, {
+      graph: workbench.graph.document,
+      artifacts,
+      clarifications: workbench.clarifications,
+    });
   }
 
   const commands: Command[] = [];

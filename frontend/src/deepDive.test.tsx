@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
-import type { GraphDocument } from "./contracts";
+import type { ArtifactRef, GraphDocument, SnapshotArtifacts } from "./contracts";
+import { emptyArtifacts } from "./lib/artifacts";
 import { installFakeApi, makeSession } from "./test/fakeApi";
 
 const SESSION_KEY = "groundwork-session-id";
@@ -101,6 +102,73 @@ describe("Deep Dive panel", () => {
       api.deepDive.turns.some((turn) => turn.role === "candidate"),
     ).toBe(true);
     expect(api.deepDive.probes[0]?.follow_up_count).toBe(1);
+  });
+
+  it("renders human-readable highlight labels and never leaks internal reference tokens", async () => {
+    const artifacts: SnapshotArtifacts = {
+      ...emptyArtifacts(),
+      functional_requirements: [
+        { id: "fr_1", priority: "P0", text: "Users create short links" },
+      ],
+      non_functional_requirements: [
+        {
+          id: "nfr_1",
+          text: "Redirect latency stays under 100 ms",
+          metric: "latency",
+          threshold: "100",
+          unit: "ms",
+          scope: null,
+        },
+      ],
+      data_flow: {
+        steps: [
+          {
+            id: "step_2",
+            description: "Resolve the short code from the cache",
+          },
+        ],
+      },
+    };
+    const session = makeSession({
+      current_phase: 3,
+      unlocked_phase: 3,
+      graph_document: graph,
+      artifacts,
+    });
+    const probeReferences: ArtifactRef[] = [
+      { artifact_type: "graph_node", artifact_id: "node-a", field: null },
+      { artifact_type: "graph_edge", artifact_id: "edge-1", field: null },
+      { artifact_type: "requirement", artifact_id: "fr_1", field: "text" },
+      { artifact_type: "nfr", artifact_id: "nfr_1", field: "text" },
+      {
+        artifact_type: "data_flow_step",
+        artifact_id: "step_2",
+        field: "description",
+      },
+      { artifact_type: "nfr", artifact_id: "nfr_99", field: null },
+    ];
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session, probeReferences });
+    render(<App />);
+
+    await startDive();
+
+    const summary = screen.getByText(/Highlighted on canvas:/).parentElement;
+    expect(summary).toHaveTextContent("Browser Client");
+    expect(summary).toHaveTextContent("Browser Client → Link Service");
+    expect(summary).toHaveTextContent("Users create short links");
+    expect(summary).toHaveTextContent("Redirect latency stays under 100 ms");
+    expect(summary).toHaveTextContent("Resolve the short code from the cache");
+    for (const token of [
+      "node-a",
+      "edge-1",
+      "fr_1",
+      "nfr_1",
+      "nfr_99",
+      "step_2",
+    ]) {
+      expect(summary?.textContent ?? "").not.toContain(token);
+    }
   });
 
   it("keeps a saved answer after a provider failure and retries with the same key", async () => {

@@ -515,6 +515,7 @@ export interface FakeApiOptions {
   session?: SessionResponse | null;
   clarifications?: ClarificationAnswer[];
   maxQuestions?: number;
+  probeReferences?: ArtifactRef[];
 }
 
 /**
@@ -858,7 +859,8 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         const concern = DEEP_DIVE_CONCERNS[index]!;
         const firstNode = session.graph_document.nodes[0];
         const references =
-          firstNode === undefined
+          options.probeReferences ??
+          (firstNode === undefined
             ? []
             : [
                 {
@@ -866,7 +868,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
                   artifact_id: firstNode.id,
                   field: null,
                 },
-              ];
+              ]);
         const probe: ProbeView = {
           probe_id: `probe-${index + 1}`,
           order: index + 1,
