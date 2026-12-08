@@ -1,5 +1,7 @@
 # Groundwork
 
+[![CI](https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg)](https://github.com/zezao/Groundwork/actions/workflows/ci.yml)
+
 Practice system design interviews against an interviewer that reads your actual design.
 
 Groundwork is a local-first, bring-your-own-key web app. You work through a problem in four phases (scoping, entities and API, high-level design, evaluation). Along the way an adaptive interviewer asks follow-up questions grounded in the architecture you drew, and at the end you get a scorecard where every judgment links back to evidence in your own work.
@@ -22,6 +24,10 @@ The portfolio deliverable is **Milestones 0–2** of the specification: a comple
 ## How this repository is built
 
 Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team. That experiment is itself part of the portfolio: coordination cost is a measured variable, and the team is kept as small as the work allows.
+
+## Continuous integration
+
+Every pull request, and every push to `main`, runs the GitHub Actions workflow in `.github/workflows/ci.yml`. It installs from the lockfiles and runs the same Make targets as local development: `make lint`, `make typecheck`, `make test`, `make build`, and `make calibration-check`. The test suite includes the OpenAPI snapshot drift check and the golden-file projection check, and no real provider calls run in CI (spec §15, §10.11).
 
 ## Repository layout
 
