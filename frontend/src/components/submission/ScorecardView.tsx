@@ -13,7 +13,6 @@ import { Text } from "../Text";
 export interface ScorecardViewProps {
   scorecard: ScorecardResponse;
   problemTitle: string;
-  currentSemanticHash: string | null;
   onBack: () => void;
   onResubmit: () => void;
   resubmitDisabled?: boolean;
@@ -190,17 +189,13 @@ function CriterionCard({
 export function ScorecardView({
   scorecard,
   problemTitle,
-  currentSemanticHash,
   onBack,
   onResubmit,
   resubmitDisabled = false,
 }: ScorecardViewProps) {
   const [filter, setFilter] = useState<string>("all");
   const evaluator = scorecard.evaluator;
-  const stale =
-    scorecard.stale ||
-    (currentSemanticHash !== null &&
-      currentSemanticHash !== scorecard.evaluated_semantic_content_hash);
+  const stale = scorecard.stale;
   const totals = outcomeTotals(scorecard.dimensions);
 
   const dimensionOrder = scorecard.dimensions.map((item) => item.dimension);

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from evaluation_support import artifacts_payload, create_session, seed_design
+from evaluation_support import (
+    artifacts_payload,
+    create_session,
+    seed_design,
+    submit,
+)
 from httpx import AsyncClient
 
 MOCK_LABEL = "Mocked evaluator (not a real model)"
@@ -19,6 +24,7 @@ async def test_review_summarizes_the_draft_without_creating_a_revision(
 
     assert body["session_id"] == session_id
     assert body["current_revision"] == 0
+    assert body["next_revision"] == 1
     assert body["can_submit"] is True
     assert body["confirmation_required"] is True
     assert body["deep_dive_status"] == "not_started"
@@ -69,3 +75,45 @@ async def test_review_reflects_recorded_artifacts(
     # The review still never wrote anything.
     assert (await api_client.get(f"/api/sessions/{session_id}/revisions")).json() == []
     assert artifacts_payload()["functional_requirements"][0]["id"] == "fr_create"
+
+
+async def test_review_reports_the_next_immutable_revision_number(
+    api_client: AsyncClient,
+) -> None:
+    """The review label is the submitted revision, not the draft save counter.
+
+    The draft save counter advances on every autosave, so it diverges from the
+    monotonic immutable revision number. Showing it as "rev N" made the review
+    claim a revision that was never submitted (spec §8.3, §9).
+    """
+
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+    for _ in range(3):
+        await seed_design(api_client, session_id)
+
+    first_review = (
+        await api_client.get(f"/api/sessions/{session_id}/submission")
+    ).json()
+    assert first_review["current_revision"] > 1
+    assert first_review["next_revision"] == 1
+
+    first = (await submit(api_client, session_id)).json()
+    assert first["revision_number"] == first_review["next_revision"] == 1
+
+    changed = artifacts_payload()
+    changed["functional_requirements"][0]["text"] = (
+        "Users can create a short link from a long URL with a custom alias."
+    )
+    saved = await api_client.put(
+        f"/api/sessions/{session_id}/artifacts", json={"artifacts": changed}
+    )
+    assert saved.status_code == 200, saved.text
+
+    second_review = (
+        await api_client.get(f"/api/sessions/{session_id}/submission")
+    ).json()
+    assert second_review["next_revision"] == 2
+
+    second = (await submit(api_client, session_id)).json()
+    assert second["revision_number"] == second_review["next_revision"] == 2

@@ -135,6 +135,7 @@ async def review_submission(
         problem_id=session.problem_id,
         title=profile.title,
         current_revision=session.revision,
+        next_revision=await _next_revision_number(db, session.id),
         current_semantic_content_hash=semantic_content_hash(snapshot),
         artifact_sections=sections,
         deep_dive_status=deep_dive_status,
@@ -344,12 +345,16 @@ def _new_revision(
 async def _assign_revision_number(
     db: AsyncSession, revision: InterviewRevision
 ) -> None:
+    revision.revision_number = await _next_revision_number(db, revision.session_id)
+
+
+async def _next_revision_number(db: AsyncSession, session_id: str) -> int:
     current = await db.scalar(
         select(func.max(InterviewRevision.revision_number)).where(
-            InterviewRevision.session_id == revision.session_id
+            InterviewRevision.session_id == session_id
         )
     )
-    revision.revision_number = int(current or 0) + 1
+    return int(current or 0) + 1
 
 
 def _new_evaluation(

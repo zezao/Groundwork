@@ -174,7 +174,6 @@ export default function App() {
       <ScorecardView
         scorecard={evaluation.scorecard}
         problemTitle={workbench.problem?.title ?? "Groundwork"}
-        currentSemanticHash={session?.semantic_content_hash ?? null}
         onBack={evaluation.backToWorkbench}
         onResubmit={openSubmission}
         resubmitDisabled={!ready}

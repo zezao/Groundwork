@@ -432,6 +432,7 @@ export interface SubmissionReviewResponse {
   problem_id: string;
   title: string;
   current_revision: number;
+  next_revision: number;
   current_semantic_content_hash: string;
   artifact_sections: SubmissionArtifactSection[];
   deep_dive_status: string;

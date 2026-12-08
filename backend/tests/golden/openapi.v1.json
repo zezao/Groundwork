@@ -3473,6 +3473,11 @@
             "title": "Missing Or Partial",
             "type": "array"
           },
+          "next_revision": {
+            "minimum": 1.0,
+            "title": "Next Revision",
+            "type": "integer"
+          },
           "problem_id": {
             "title": "Problem Id",
             "type": "string"
@@ -3491,6 +3496,7 @@
           "problem_id",
           "title",
           "current_revision",
+          "next_revision",
           "current_semantic_content_hash",
           "artifact_sections",
           "deep_dive_status",

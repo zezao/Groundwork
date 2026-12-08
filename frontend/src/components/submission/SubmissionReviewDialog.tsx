@@ -58,7 +58,6 @@ export function SubmissionReviewDialog({
   const deepDiveTone = DEEP_DIVE_TONE[review.deep_dive_status] ?? "neutral";
   const deepDiveLabel =
     DEEP_DIVE_LABEL[review.deep_dive_status] ?? review.deep_dive_status;
-  const nextRevision = review.current_revision + 1;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-6">
@@ -76,7 +75,7 @@ export function SubmissionReviewDialog({
             <Text variant="body-sm" className="max-w-prose text-on-surface-variant">
               Confirming creates an immutable revision snapshot (
               <span className="font-mono text-mono-sm text-on-surface">
-                rev {nextRevision}
+                rev {review.next_revision}
               </span>
               ) for evaluation. Leaving the workbench or finishing a Deep Dive
               never submits automatically.

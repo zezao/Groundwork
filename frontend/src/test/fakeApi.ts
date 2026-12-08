@@ -225,6 +225,7 @@ export function makeSubmissionReview(
     problem_id: session.problem_id,
     title: "URL Shortener",
     current_revision: session.revision,
+    next_revision: 1,
     current_semantic_content_hash: session.semantic_content_hash,
     artifact_sections: sections,
     deep_dive_status: "partial",
@@ -508,6 +509,7 @@ export interface FakeApi {
   lastScorecard: ScorecardResponse | null;
   /** Simulate another writer advancing the session revision. */
   advanceRevision: () => number;
+  submittedSemanticHash: string | null;
 }
 
 export interface FakeApiOptions {
@@ -577,6 +579,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     scorecards: [],
     lastScorecard: null,
     advanceRevision: () => bumpRevision(),
+    submittedSemanticHash: null,
   };
 
   async function handler(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -640,6 +643,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         });
       }
       api.saves.push(body.artifacts);
+      api.submittedSemanticHash = null;
       session = {
         ...session,
         artifacts: body.artifacts,
@@ -689,6 +693,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         });
       }
       api.graphSaves.push({ document: body.document, layout: body.layout });
+      api.submittedSemanticHash = null;
       session = {
         ...session,
         graph_document: body.document,
@@ -1066,7 +1071,15 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           },
         });
       }
-      return jsonResponse(200, makeSubmissionReview(session));
+      const submittedHash =
+        api.submittedSemanticHash ?? session.semantic_content_hash;
+      return jsonResponse(
+        200,
+        makeSubmissionReview(session, {
+          next_revision: api.revisionCalls + 1,
+          current_semantic_content_hash: submittedHash,
+        }),
+      );
     }
 
     if (method === "POST" && tail === "/revisions") {
@@ -1106,12 +1119,14 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           },
         });
       }
+      const submittedHash =
+        api.submittedSemanticHash ?? session.semantic_content_hash;
       const card = makeScorecard(session, {
         evaluation_id: `eval-${api.revisionCalls}`,
         revision_id: `rev-${api.revisionCalls}`,
         revision_number: api.revisionCalls,
-        evaluated_semantic_content_hash: session.semantic_content_hash,
-        current_semantic_content_hash: session.semantic_content_hash,
+        evaluated_semantic_content_hash: submittedHash,
+        current_semantic_content_hash: submittedHash,
         current_revision: session.revision,
         stale: false,
       });
@@ -1129,13 +1144,14 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           },
         });
       }
+      const currentHash =
+        api.submittedSemanticHash ?? session.semantic_content_hash;
       const updated: ScorecardResponse = {
         ...api.lastScorecard,
         current_revision: session.revision,
-        current_semantic_content_hash: session.semantic_content_hash,
+        current_semantic_content_hash: currentHash,
         stale:
-          api.lastScorecard.evaluated_semantic_content_hash !==
-          session.semantic_content_hash,
+          api.lastScorecard.evaluated_semantic_content_hash !== currentHash,
       };
       api.lastScorecard = updated;
       return jsonResponse(200, updated);
@@ -1153,13 +1169,14 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
           },
         });
       }
+      const currentHash =
+        api.submittedSemanticHash ?? session.semantic_content_hash;
       return jsonResponse(200, {
         ...api.lastScorecard,
         current_revision: session.revision,
-        current_semantic_content_hash: session.semantic_content_hash,
+        current_semantic_content_hash: currentHash,
         stale:
-          api.lastScorecard.evaluated_semantic_content_hash !==
-          session.semantic_content_hash,
+          api.lastScorecard.evaluated_semantic_content_hash !== currentHash,
       });
     }
 

@@ -67,6 +67,7 @@ class SubmissionReviewResponse(BaseModel):
     problem_id: str
     title: str
     current_revision: int = Field(ge=0)
+    next_revision: int = Field(ge=1)
     current_semantic_content_hash: str
     artifact_sections: list[SubmissionArtifactSection]
     deep_dive_status: str
