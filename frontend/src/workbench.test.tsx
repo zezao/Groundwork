@@ -7,7 +7,7 @@ import {
   makeProblem,
   makeSession,
 } from "./test/fakeApi";
-import { emptyArtifacts } from "./lib/artifacts";
+import { emptyArtifacts, blankEntity } from "./lib/artifacts";
 
 const SESSION_KEY = "groundwork-session-id";
 
@@ -79,6 +79,62 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       () => expect(screen.getByLabelText("Schema & API gate: passed")).toBeInTheDocument(),
       { timeout: 3000 },
     );
+  });
+
+  it("places the remove control left of the Done control when an entry is expanded", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    changeByLabel("Functional requirement 1", "Create short links");
+
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit functional requirement 1" }),
+    );
+
+    const remove = screen.getByRole("button", {
+      name: "Remove functional requirement 1",
+    });
+    const done = screen.getByRole("button", { name: "Done >" });
+    expect(
+      remove.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("uses the shared combobox for the relationship target selector", async () => {
+    const session = makeSession({
+      current_phase: 2,
+      unlocked_phase: 2,
+      artifacts: {
+        ...emptyArtifacts(),
+        entities: [
+          { ...blankEntity("entity_1"), name: "Link" },
+          { ...blankEntity("entity_2"), name: "User" },
+        ],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Add relationship/ }),
+    );
+    const target = await screen.findByRole("button", {
+      name: "Relationship 1 target",
+    });
+    expect(target).toHaveAttribute("aria-haspopup", "listbox");
+
+    fireEvent.click(target);
+    expect(
+      await screen.findByRole("listbox", {
+        name: "Relationship 1 target options",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "User" })).toBeInTheDocument();
   });
 
   it("shows the structured target grid for the active NFR", async () => {

@@ -445,6 +445,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         ))}
                       </div>
                       <div className="flex items-center gap-2">
+                        <RemoveButton
+                          label={`Remove functional requirement ${index + 1}`}
+                          onClick={() => removeRequirement(requirement.id)}
+                        />
                         <button
                           type="button"
                           onClick={() => setActiveRequirementId(null)}
@@ -452,10 +456,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         >
                           Done &gt;
                         </button>
-                        <RemoveButton
-                          label={`Remove functional requirement ${index + 1}`}
-                          onClick={() => removeRequirement(requirement.id)}
-                        />
                       </div>
                     </div>
                     <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
@@ -561,6 +561,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                             No number
                           </Badge>
                         )}
+                        <RemoveButton
+                          label={`Remove non-functional requirement ${index + 1}`}
+                          onClick={() => removeNfr(nfr.id)}
+                        />
                         <button
                           type="button"
                           onClick={() => setActiveNfrId(null)}
@@ -568,10 +572,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         >
                           Done &gt;
                         </button>
-                        <RemoveButton
-                          label={`Remove non-functional requirement ${index + 1}`}
-                          onClick={() => removeNfr(nfr.id)}
-                        />
                       </div>
                     </div>
                     <TextField
@@ -674,6 +674,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         Assumption
                       </span>
                       <div className="flex items-center gap-2">
+                        <RemoveButton
+                          label={`Remove assumption ${index + 1}`}
+                          onClick={() => removeAssumption(assumption.id)}
+                        />
                         <button
                           type="button"
                           onClick={() => setActiveAssumptionId(null)}
@@ -681,10 +685,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         >
                           Done &gt;
                         </button>
-                        <RemoveButton
-                          label={`Remove assumption ${index + 1}`}
-                          onClick={() => removeAssumption(assumption.id)}
-                        />
                       </div>
                     </div>
                     <TextField
@@ -766,6 +766,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         ))}
                       </div>
                       <div className="flex items-center gap-2">
+                        <RemoveButton
+                          label={`Remove estimate ${index + 1}`}
+                          onClick={() => removeEstimate(estimate.id)}
+                        />
                         <button
                           type="button"
                           onClick={() => setActiveEstimateId(null)}
@@ -773,10 +777,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         >
                           Done &gt;
                         </button>
-                        <RemoveButton
-                          label={`Remove estimate ${index + 1}`}
-                          onClick={() => removeEstimate(estimate.id)}
-                        />
                       </div>
                     </div>
                     {estimateTab === "estimate" ? (
