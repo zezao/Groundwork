@@ -239,3 +239,46 @@ describe("submission review and scorecard", () => {
     expect(screen.queryByText("Verified")).toBeNull();
   });
 });
+
+describe("scorecard staleness after submission", () => {
+  it("uses the submitted revision number in the review, not the draft counter", async () => {
+    const session = populatedSession();
+    // The draft has been autosaved many times, so the draft counter is far
+    // ahead of the immutable revision number.
+    session.revision = 276;
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    const dialogButton = await screen.findByRole("button", {
+      name: "Review & finish",
+    });
+    fireEvent.click(dialogButton);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Submission review",
+    });
+    // The immutable revision a confirmed submission creates is 1, even though
+    // the draft save counter is 276.
+    expect(within(dialog).getByText("rev 1")).toBeInTheDocument();
+    expect(within(dialog).queryByText("rev 277")).toBeNull();
+  });
+
+  it("does not mark a scorecard stale when only unmirrored semantic content differs from the cached session snapshot", async () => {
+    const session = populatedSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    // Deep Dive and clarification content is part of the submitted snapshot but
+    // the workbench session snapshot returned earlier does not carry it. The
+    // backend evaluates and reports staleness against its own current hash.
+    api.submittedSemanticHash = "c".repeat(64);
+    render(<App />);
+
+    await openReviewAndSubmit();
+
+    expect(screen.queryByText("Stale")).toBeNull();
+    expect(
+      screen.queryByText(/You edited this design after this evaluation/),
+    ).toBeNull();
+  });
+});

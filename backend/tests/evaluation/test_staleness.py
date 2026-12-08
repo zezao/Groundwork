@@ -6,11 +6,13 @@ from evaluation_support import (
     artifacts_payload,
     create_session,
     graph_payload,
+    insert_unanswered_probe,
     moved_layout_payload,
     seed_design,
     submit,
 )
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
 async def _scorecard(api_client: AsyncClient, session_id: str) -> dict:
@@ -130,3 +132,36 @@ async def test_new_submission_creates_a_second_revision_and_clears_staleness(
     assert first["revision_number"] == 1
     assert first["stale"] is True
     assert graph_payload()["document"]["schema_version"] == 1
+
+
+async def test_deep_dive_history_with_an_unchanged_draft_is_not_stale(
+    api_client: AsyncClient,
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Content that was present at submission is not an edit after submission.
+
+    A session that carries Deep Dive history (here a persisted probe) must not be
+    marked stale when the submitted revision stores the same semantic hash
+    (spec §5.4, §8.3). This exercises the same-hash comparison with
+    non-artifact semantic content present.
+    """
+
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+    await insert_unanswered_probe(db_factory, session_id)
+
+    submitted = (await submit(api_client, session_id)).json()
+    assert submitted["revision_number"] == 1
+    assert submitted["stale"] is False
+    assert (
+        submitted["evaluated_semantic_content_hash"]
+        == submitted["current_semantic_content_hash"]
+    )
+
+    scorecard = await _scorecard(api_client, session_id)
+    assert scorecard["revision_number"] == 1
+    assert scorecard["stale"] is False
+    assert (
+        scorecard["evaluated_semantic_content_hash"]
+        == scorecard["current_semantic_content_hash"]
+    )

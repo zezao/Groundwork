@@ -66,7 +66,10 @@ class SubmissionReviewResponse(BaseModel):
     session_id: str
     problem_id: str
     title: str
+    #: The draft save counter, used for optimistic concurrency.
     current_revision: int = Field(ge=0)
+    #: The monotonic immutable revision number a confirmed submission creates.
+    next_revision: int = Field(ge=1)
     current_semantic_content_hash: str
     artifact_sections: list[SubmissionArtifactSection]
     deep_dive_status: str
