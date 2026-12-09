@@ -38,9 +38,10 @@ from groundwork.calibration.registry import (
     load_registry,
     resolve_calibration_status,
 )
+from groundwork.catalog import get_problem
 from groundwork.config import AppSettings
 from groundwork.contracts import Evidence, check_evidence, resolve_field
-from groundwork.evaluation.judge import build_projection
+from groundwork.evaluation.judge import JudgeCallStructure, build_projection
 from groundwork.llm_gateway import (
     CapabilityTier,
     ModelTarget,
@@ -148,10 +149,13 @@ def _payload(
     fixture_class: FixtureClass,
     *,
     status_overrides: Mapping[str, str] | None = None,
+    only: set[str] | None = None,
 ) -> str:
     overrides = status_overrides or {}
     criteria = []
     for expectation in expectations.criteria:  # type: ignore[attr-defined]
+        if only is not None and expectation.criterion_id not in only:
+            continue
         accepted = {status.value for status in expectation.acceptable_statuses}
         status = overrides.get(
             expectation.criterion_id,
@@ -210,6 +214,45 @@ def _responses(
     return responses
 
 
+def _per_dimension_responses(runs: int) -> list[str]:
+    """Canned outputs in the runner's per-dimension call order.
+
+    The judge groups rubric criteria by their top-level dimension in profile
+    order, so each run emits one payload per dimension containing only that
+    dimension's criteria.
+    """
+
+    manifest = load_manifest(FIXTURE_ROOT / "manifest.md")
+    profile = get_problem(manifest.problem_id)
+    dimension_order: list[str] = []
+    criteria_by_dimension: dict[str, set[str]] = {}
+    for criterion in profile.rubric_criteria:
+        if criterion.dimension not in criteria_by_dimension:
+            dimension_order.append(criterion.dimension)
+            criteria_by_dimension[criterion.dimension] = set()
+        criteria_by_dimension[criterion.dimension].add(criterion.id)
+
+    responses: list[str] = []
+    for entry in manifest.authorable:
+        document = load_fixture_document(FIXTURE_ROOT / entry.fixture_id / "fixture.md")
+        expectations = load_expectations(
+            FIXTURE_ROOT / entry.fixture_id / "expectations.md"
+        )
+        snapshot = build_snapshot(document, manifest, entry)
+        projection = build_projection(snapshot)
+        for _run_index in range(runs):
+            for dimension in dimension_order:
+                responses.append(
+                    _payload(
+                        projection,
+                        expectations,
+                        entry.fixture_class,
+                        only=criteria_by_dimension[dimension],
+                    )
+                )
+    return responses
+
+
 async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> None:
     report = await run_judge_calibration(
         target=_target(),
@@ -248,6 +291,35 @@ async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> Non
     assert any("not independently reviewed" in item for item in report.verification.reasons)
 
     assert len(report.fixtures) == 4
+
+
+async def test_mocked_per_dimension_run_merges_and_counts_each_call() -> None:
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_per_dimension_responses(2)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+        call_structure=JudgeCallStructure.PER_DIMENSION,
+    )
+
+    assert report.call_structure is JudgeCallStructure.PER_DIMENSION
+    # Three top-level URL Shortener dimensions, four fixtures, two runs.
+    assert report.call_counts.judge_calls == 4 * 2 * 3
+    assert report.call_counts.transport_attempts == 4 * 2 * 3
+    assert report.call_counts.evaluation_runs_completed == 8
+    assert report.call_counts.evaluation_runs_failed == 0
+
+    # Merging preserved every criterion, and the metric computation is unchanged.
+    for run in report.runs:
+        assert run.status == "completed"
+        assert len(run.statuses) == 11
+    assert report.gates.ordering.passed is True
+    assert report.gates.agreement.passed is True
+    assert report.gates.stability.passed is True
+    assert report.gates.evidence_integrity.passed is True
+    assert "Judge call structure under test: per_dimension." in report.notes
 
 
 async def test_report_writes_versioned_json_and_sanitized_markdown(

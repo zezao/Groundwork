@@ -34,6 +34,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from groundwork.cli._common import build_settings_service
 from groundwork.config import get_settings
+from groundwork.evaluation.judge import JudgeCallStructure
 from groundwork.llm_gateway import LiteLLMTransport, get_registry
 from groundwork.secrets import SecretStoreError
 from groundwork.settings import SettingsError
@@ -197,6 +198,15 @@ def _parser() -> argparse.ArgumentParser:
         help=f"runs per fixture (default: {DEFAULT_RUNS})",
     )
     judge.add_argument(
+        "--call-structure",
+        choices=[structure.value for structure in JudgeCallStructure],
+        default=JudgeCallStructure.ONE_CALL.value,
+        help=(
+            "judge call structure to measure: one call for the whole rubric or "
+            "one call per top-level dimension (default: one_call)"
+        ),
+    )
+    judge.add_argument(
         "--held-out-dir",
         type=Path,
         default=None,
@@ -330,6 +340,7 @@ async def _run_judge(
             set_dir=args.set,
             runs=args.runs,
             mode="live",
+            call_structure=JudgeCallStructure(args.call_structure),
             held_out_dir=args.held_out_dir,
             evidence_support=evidence_support,
             progress=lambda line: print(line, file=sys.stderr),

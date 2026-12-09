@@ -554,6 +554,8 @@ async def _run_evaluation(
         "static_findings": [item.model_dump(mode="json") for item in findings],
         "check_kind_set_version": CHECK_KIND_SET_VERSION,
         "evaluator": _evaluator_payload(evaluation),
+        "judge_call_structure": run.call_structure.value,
+        "judge_calls": run.calls,
         "evidence": {
             "total": stats.total,
             "retained": stats.retained,

@@ -52,6 +52,7 @@ from groundwork.evaluation.errors import (
 from groundwork.evaluation.judge import (
     EVALUATION_SCHEMA_VERSION,
     EvidenceStats,
+    JudgeCallStructure,
     JudgeRunner,
     build_projection,
 )
@@ -64,6 +65,7 @@ from groundwork.llm_gateway import (
     LLMGateway,
     ModelTarget,
     ModelTransport,
+    OperationName,
     ProviderRegistry,
     TransportRequest,
     TransportResponse,
@@ -295,6 +297,8 @@ class CalibrationReport(BaseModel):
     provider: str
     model: str
     capability_tier: str
+    #: Defaults for reports written before ADR 0006 added the field.
+    call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL
     runs_per_fixture: int
     versions: CalibrationVersions
     call_counts: CalibrationCallCounts
@@ -337,6 +341,7 @@ async def run_judge_calibration(
     set_dir: Path | None = None,
     runs: int = DEFAULT_RUNS,
     mode: RunMode = "live",
+    call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL,
     held_out_dir: Path | None = None,
     evidence_support: EvidenceSupportInput | None = None,
     progress: Callable[[str], None] | None = None,
@@ -379,7 +384,9 @@ async def run_judge_calibration(
         retry_backoff_seconds=0.0,
         sleep=_no_sleep,
     )
-    runner = JudgeRunner(gateway, _fixed_target(target))
+    runner = JudgeRunner(
+        gateway, _fixed_target(target), call_structure=call_structure
+    )
 
     run_results: list[FixtureRun] = []
     for fixture in prepared:
@@ -475,12 +482,13 @@ async def run_judge_calibration(
         provider=target.provider_id,
         model=target.model,
         capability_tier=tier.value,
+        call_structure=call_structure,
         runs_per_fixture=runs,
         versions=_versions(profile, manifest),
         call_counts=CalibrationCallCounts(
             fixtures=len(prepared),
             runs_per_fixture=runs,
-            judge_calls=len(run_results),
+            judge_calls=gateway.invocation_counts[OperationName.EVALUATE_REVISION],
             transport_attempts=counting.attempts,
             repair_attempts=sum(1 for run in run_results if run.repair_attempted),
             evaluation_runs_completed=completed,
@@ -505,7 +513,9 @@ async def run_judge_calibration(
             overall_passed=gates_passed,
         ),
         verification=verification,
-        notes=_notes(mode, runs, completed, failed, held_out_used),
+        notes=_notes(
+            mode, runs, completed, failed, held_out_used, call_structure
+        ),
     )
     return report
 
@@ -536,6 +546,7 @@ def render_markdown(report: CalibrationReport) -> str:
         f"- Provider: `{report.provider}`",
         f"- Model: `{report.model}`",
         f"- Capability tier: `{report.capability_tier}`",
+        f"- Judge call structure: `{report.call_structure}`",
         f"- Fixtures: {len(report.fixtures)}",
         f"- Runs per fixture: {report.runs_per_fixture}",
         f"- Verification: **{report.verification.status}**",
@@ -1226,10 +1237,12 @@ def _notes(
     completed: int,
     failed: int,
     held_out_used: bool,
+    call_structure: JudgeCallStructure,
 ) -> list[str]:
     notes = [
         "Counts, versions, and criterion statuses only: the report never "
         "contains prompts, candidate text, provider payloads, or credentials.",
+        f"Judge call structure under test: {call_structure.value}.",
         "Ordering uses a calibration-only aggregate of pass=1.0, partial=0.5, "
         "fail=0.0 per run; it is not a product score.",
         "Evidence integrity counts only retained items as anchored; removed "
