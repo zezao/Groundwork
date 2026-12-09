@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
 import type { GraphDocument } from "./contracts";
-import { installFakeApi, makeSession } from "./test/fakeApi";
+import { installFakeApi, makeModelEvaluator, makeSession } from "./test/fakeApi";
 
 const SESSION_KEY = "groundwork-session-id";
 
@@ -272,6 +272,86 @@ describe("scorecard staleness after submission", () => {
     expect(screen.queryByText("Stale")).toBeNull();
     expect(
       screen.queryByText(/You edited this design after this evaluation/),
+    ).toBeNull();
+  });
+});
+
+describe("real model evaluator in the scorecard", () => {
+  it("shows the provider, model, and unverified label from the registry, not the mock", async () => {
+    const session = populatedSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session, evaluator: makeModelEvaluator() });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review & finish" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Submission review",
+    });
+    expect(within(dialog).getByText("deepseek · deepseek-chat")).toBeInTheDocument();
+    expect(within(dialog).getByText("Unverified")).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText("Mocked evaluator (not a real model)"),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm & evaluate" }),
+    );
+
+    await screen.findByRole("heading", { name: "Evaluation completed" });
+    expect(screen.getByText("deepseek · deepseek-chat")).toBeInTheDocument();
+    expect(screen.getByText("Unverified")).toBeInTheDocument();
+    expect(screen.queryByText("Verified")).toBeNull();
+    expect(screen.getByText(/has not been checked/)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Mocked evaluator (not a real model)"),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/produced by a deterministic mock evaluator/),
+    ).toBeNull();
+  });
+
+  it("shows the verified label and notice for a registry-verified model", async () => {
+    const session = populatedSession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({
+      session,
+      evaluator: makeModelEvaluator({
+        calibration_status: "verified",
+        verified: true,
+        notice:
+          "This evaluator combination met Groundwork's calibration gates on a small fixture set. That is not a claim of general accuracy.",
+      }),
+    });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review & finish" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Submission review",
+    });
+    expect(within(dialog).getByText("deepseek · deepseek-chat")).toBeInTheDocument();
+    expect(within(dialog).getByText("Verified")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Unverified")).toBeNull();
+    expect(
+      within(dialog).queryByText("Mocked evaluator (not a real model)"),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm & evaluate" }),
+    );
+
+    await screen.findByRole("heading", { name: "Evaluation completed" });
+    expect(screen.getByText("deepseek · deepseek-chat")).toBeInTheDocument();
+    expect(screen.getByText("Verified")).toBeInTheDocument();
+    expect(screen.queryByText("Unverified")).toBeNull();
+    expect(
+      screen.getByText(/met Groundwork's calibration gates/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Mocked evaluator (not a real model)"),
     ).toBeNull();
   });
 });
