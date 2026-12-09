@@ -18,18 +18,26 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from groundwork.api.deps import get_db
+from groundwork.api.deps import (
+    get_db,
+    get_evaluator_preview,
+    get_judge_runner,
+)
 
 from .errors import (
     ConfirmationRequiredError,
     EvaluationIdempotencyConflictError,
     EvaluationNotCompletedError,
+    EvaluationNotConfiguredError,
     EvaluationNotFoundError,
     EvaluationProfileMismatchError,
+    EvaluationProviderError,
     EvaluationRevisionConflictError,
     EvaluationSessionNotFoundError,
+    EvaluationValidationError,
     RevisionNotFoundError,
 )
+from .judge import JudgeRunner
 from .schemas import (
     CreateRevisionRequest,
     RevisionDetail,
@@ -38,6 +46,7 @@ from .schemas import (
     SubmissionReviewResponse,
 )
 from .service import (
+    EvaluatorPreview,
     create_revision,
     evaluate_revision,
     get_latest_scorecard,
@@ -146,6 +155,40 @@ def _profile_mismatch(error: EvaluationProfileMismatchError) -> HTTPException:
     )
 
 
+def _not_configured(error: EvaluationNotConfiguredError) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail=_detail(
+            "evaluation.not_configured",
+            "No evaluation provider is configured. Store a key and select a "
+            "provider and model with the settings CLI.",
+        ),
+    )
+
+
+def _provider_failed(error: EvaluationProviderError) -> HTTPException:
+    return HTTPException(
+        status_code=502,
+        detail=_detail(
+            "evaluation.provider_failed",
+            error.public_message,
+            category=error.category.value,
+        ),
+    )
+
+
+def _validation_failed(error: EvaluationValidationError) -> HTTPException:
+    return HTTPException(
+        status_code=502,
+        detail=_detail(
+            "evaluation.validation_failed",
+            "The judge returned output that failed deterministic validation. "
+            "Retry the evaluation.",
+            rule_ids=list(error.rule_ids),
+        ),
+    )
+
+
 _MAPPERS = (
     (EvaluationSessionNotFoundError, _session_not_found),
     (RevisionNotFoundError, _revision_not_found),
@@ -155,6 +198,9 @@ _MAPPERS = (
     (EvaluationRevisionConflictError, _revision_conflict),
     (EvaluationIdempotencyConflictError, _idempotency_conflict),
     (EvaluationProfileMismatchError, _profile_mismatch),
+    (EvaluationNotConfiguredError, _not_configured),
+    (EvaluationProviderError, _provider_failed),
+    (EvaluationValidationError, _validation_failed),
 )
 
 
@@ -172,9 +218,10 @@ def _http_exception(error: Exception) -> HTTPException:
 async def submission_review(
     session_id: str,
     db: Annotated[AsyncSession, Depends(get_db)],
+    preview: Annotated[EvaluatorPreview, Depends(get_evaluator_preview)],
 ) -> SubmissionReviewResponse:
     try:
-        return await review_submission(db, session_id)
+        return await review_submission(db, session_id, preview)
     except Exception as error:  # noqa: BLE001 - mapped below
         raise _http_exception(error) from error
 
@@ -189,11 +236,12 @@ async def submit_revision(
     request: CreateRevisionRequest,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
+    runner: Annotated[JudgeRunner, Depends(get_judge_runner)],
     idempotency_key: IdempotencyKey = None,
 ) -> ScorecardResponse:
     try:
         scorecard, status = await create_revision(
-            db, session_id, request, idempotency_key or None
+            db, session_id, request, idempotency_key or None, runner=runner
         )
     except Exception as error:  # noqa: BLE001 - mapped below
         raise _http_exception(error) from error
@@ -239,9 +287,10 @@ async def reevaluate_revision(
     session_id: str,
     revision_id: str,
     db: Annotated[AsyncSession, Depends(get_db)],
+    runner: Annotated[JudgeRunner, Depends(get_judge_runner)],
 ) -> ScorecardResponse:
     try:
-        return await evaluate_revision(db, session_id, revision_id)
+        return await evaluate_revision(db, session_id, revision_id, runner=runner)
     except Exception as error:  # noqa: BLE001 - mapped below
         raise _http_exception(error) from error
 

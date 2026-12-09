@@ -184,6 +184,7 @@ class LLMGateway:
         *,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        allow_repair: bool = True,
     ) -> OperationResult[JudgeOutput]:
         return await self._invoke(
             OperationName.EVALUATE_REVISION,
@@ -192,6 +193,7 @@ class LLMGateway:
             JudgeOutput,
             temperature=temperature,
             max_tokens=max_tokens,
+            allow_repair=allow_repair,
         )
 
     async def _invoke(

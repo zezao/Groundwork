@@ -21,7 +21,7 @@ from .config import AppSettings, get_settings
 from .db import create_engine, create_sessionmaker
 from .deep_dives.api import router as deep_dives_router
 from .evaluation.api import router as evaluation_router
-from .evaluation.service import recover_interrupted_evaluations
+from .evaluation.service import EvaluatorPreview, recover_interrupted_evaluations
 from .interview.api import router as interview_router
 from .llm_gateway import LLMGateway
 from .sessions.api import router as sessions_router
@@ -40,6 +40,8 @@ def create_app(
     llm_gateway: LLMGateway | None = None,
     clarification_target_resolver: TargetResolver | None = None,
     deep_dive_target_resolver: TargetResolver | None = None,
+    evaluation_target_resolver: TargetResolver | None = None,
+    evaluator_preview: EvaluatorPreview | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -78,6 +80,8 @@ def create_app(
     app.state.llm_gateway = llm_gateway
     app.state.clarification_target_resolver = clarification_target_resolver
     app.state.deep_dive_target_resolver = deep_dive_target_resolver
+    app.state.evaluation_target_resolver = evaluation_target_resolver
+    app.state.evaluator_preview = evaluator_preview
     app.include_router(health_router)
     app.include_router(catalog_router)
     app.include_router(sessions_router)

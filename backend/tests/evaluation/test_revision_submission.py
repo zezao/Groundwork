@@ -7,8 +7,6 @@ from typing import Any
 from evaluation_support import create_session, seed_design, submit
 from httpx import AsyncClient
 
-MOCK_LABEL = "Mocked evaluator (not a real model)"
-
 
 def _walk_keys(value: Any) -> set[str]:
     keys: set[str] = set()
@@ -49,8 +47,10 @@ async def test_confirmed_submission_creates_an_immutable_revision(
     assert scorecard["revision_number"] == 1
     assert scorecard["evaluation_status"] == "completed"
     assert scorecard["stale"] is False
-    assert scorecard["evaluator"]["label"] == MOCK_LABEL
-    assert scorecard["evaluator"]["is_mock"] is True
+    assert scorecard["evaluator"]["kind"] == "model"
+    assert scorecard["evaluator"]["provider"] == "test"
+    assert scorecard["evaluator"]["model"] == "m"
+    assert scorecard["evaluator"]["is_mock"] is False
     assert scorecard["evaluator"]["verified"] is False
     assert scorecard["static_findings"] == []
     assert scorecard["criteria"]

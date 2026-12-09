@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -32,12 +34,8 @@ from groundwork.catalog import (
 from groundwork.catalog.interviewer import InterviewerProfile
 from groundwork.catalog.profile import ProblemProfile
 from groundwork.contracts import (
-    JudgeInput,
-    JudgeProblemContext,
     ProbeStatus,
     RevisionSnapshot,
-    Rubric,
-    RubricCriterion,
     StaticFinding,
     TurnRole,
     check_evidence,
@@ -55,24 +53,21 @@ from groundwork.evaluation.errors import (
     ConfirmationRequiredError,
     EvaluationIdempotencyConflictError,
     EvaluationNotCompletedError,
+    EvaluationNotConfiguredError,
     EvaluationNotFoundError,
     EvaluationProfileMismatchError,
+    EvaluationProviderError,
     EvaluationRevisionConflictError,
     EvaluationSessionNotFoundError,
+    EvaluationValidationError,
     RevisionNotFoundError,
 )
-from groundwork.evaluation.mock_evaluator import (
-    DIMENSIONS,
+from groundwork.evaluation.judge import (
     EVALUATION_SCHEMA_VERSION,
-    MOCK_CAPABILITY_TIER,
-    MOCK_EVALUATOR_KIND,
-    MOCK_EVALUATOR_LABEL,
-    MOCK_JUDGE_PROMPT_VERSION,
-    MOCK_MODEL,
-    MOCK_PROVIDER,
+    JudgeRunner,
     build_projection,
-    evaluate_mock,
 )
+from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION
 from groundwork.evaluation.schemas import (
     CreateRevisionRequest,
     DimensionSummary,
@@ -102,10 +97,12 @@ from groundwork.sessions.service import build_current_snapshot
 CREATE_REVISION_OPERATION = "evaluation.create_revision"
 PENDING_STATUS = 0
 
-_MOCK_NOTICE = (
-    "This scorecard was produced by a deterministic mock evaluator, not a "
-    "language model. It is not verified and does not reflect real model judgment."
+DIMENSIONS = (
+    "Scoping & NFRs",
+    "Data Model & APIs",
+    "Architecture, Deep Dives & Trade-offs",
 )
+
 _UNVERIFIED_NOTICE = (
     "This model has not been checked against Groundwork's calibration set. Treat "
     "the scorecard as indicative."
@@ -114,13 +111,77 @@ _VERIFIED_NOTICE = (
     "This evaluator combination met Groundwork's calibration gates on a small "
     "fixture set. That is not a claim of general accuracy."
 )
+_NOT_CONFIGURED_NOTICE = (
+    "No evaluation provider and model are configured yet. Store a provider key "
+    "and select a model before submitting for evaluation."
+)
+
+
+@dataclass(frozen=True)
+class EvaluatorPreview:
+    """What the submission review shows before an evaluation is run.
+
+    It is built from non-secret settings only, so reviewing a submission never
+    loads a credential. The actual provider, model, and capability tier are
+    recorded from the operation metadata when the evaluation runs.
+    """
+
+    evaluator: EvaluatorInfo
+    disclosure: SubmissionDisclosure
+
+
+def build_evaluator_preview(
+    *,
+    provider_id: str | None,
+    model: str | None,
+    capability_tier: str | None,
+    base_url: str | None,
+) -> EvaluatorPreview:
+    if not provider_id or not model:
+        return _unconfigured_preview()
+    host = urlparse(base_url).hostname if base_url else None
+    return EvaluatorPreview(
+        evaluator=EvaluatorInfo(
+            kind="model",
+            label=f"{provider_id}/{model}",
+            provider=provider_id,
+            model=model,
+            capability_tier=capability_tier or "unknown",
+            calibration_status="unverified",
+            verified=False,
+            is_mock=False,
+            notice=_UNVERIFIED_NOTICE,
+        ),
+        disclosure=SubmissionDisclosure(
+            external_request=True, provider_host=host
+        ),
+    )
+
+
+def _unconfigured_preview() -> EvaluatorPreview:
+    return EvaluatorPreview(
+        evaluator=EvaluatorInfo(
+            kind="model",
+            label="Model evaluator (not configured)",
+            provider="",
+            model="",
+            capability_tier="unknown",
+            calibration_status="unverified",
+            verified=False,
+            is_mock=False,
+            notice=_NOT_CONFIGURED_NOTICE,
+        ),
+        disclosure=SubmissionDisclosure(external_request=False, provider_host=None),
+    )
 
 
 # -- submission review ---------------------------------------------------
 
 
 async def review_submission(
-    db: AsyncSession, session_id: str
+    db: AsyncSession,
+    session_id: str,
+    preview: EvaluatorPreview | None = None,
 ) -> SubmissionReviewResponse:
     session = await _load_session(db, session_id)
     profile = _profile_for(session)
@@ -130,6 +191,7 @@ async def review_submission(
     deep_dive_status, deep_dive_detail = _deep_dive_coverage(snapshot, interviewer)
     if deep_dive_status != "complete":
         missing.append(f"Deep Dives: {deep_dive_detail}.")
+    resolved = preview or _unconfigured_preview()
     return SubmissionReviewResponse(
         session_id=session.id,
         problem_id=session.problem_id,
@@ -143,8 +205,8 @@ async def review_submission(
         missing_or_partial=missing,
         can_submit=True,
         confirmation_required=True,
-        evaluator=_mock_evaluator_info(),
-        disclosure=SubmissionDisclosure(external_request=False, provider_host=None),
+        evaluator=resolved.evaluator,
+        disclosure=resolved.disclosure,
     )
 
 
@@ -221,6 +283,8 @@ async def create_revision(
     session_id: str,
     request: CreateRevisionRequest,
     idempotency_key: str | None = None,
+    *,
+    runner: JudgeRunner,
 ) -> tuple[ScorecardResponse, int]:
     request_hash = _request_hash(
         {"session_id": session_id, **request.model_dump(mode="json")}
@@ -235,7 +299,7 @@ async def create_revision(
         evaluation_id = _pending_evaluation_id(body)
         if evaluation_id is None:
             raise EvaluationIdempotencyConflictError(idempotency_key or "")
-        await _run_evaluation(db, evaluation_id)
+        await _run_evaluation(db, evaluation_id, runner)
         return await _scorecard_for_evaluation(db, session_id, evaluation_id), 201
 
     if not request.confirmed:
@@ -290,7 +354,7 @@ async def create_revision(
             raise
         return _replay_scorecard(replay[1]), replay[0]
 
-    await _run_evaluation(db, evaluation.evaluation_id)
+    await _run_evaluation(db, evaluation.evaluation_id, runner)
     scorecard = await _scorecard_for_evaluation(
         db, session_id, evaluation.evaluation_id
     )
@@ -304,7 +368,11 @@ async def create_revision(
 
 
 async def evaluate_revision(
-    db: AsyncSession, session_id: str, revision_id: str
+    db: AsyncSession,
+    session_id: str,
+    revision_id: str,
+    *,
+    runner: JudgeRunner,
 ) -> ScorecardResponse:
     """Run a new evaluation against an existing immutable revision."""
 
@@ -314,7 +382,7 @@ async def evaluate_revision(
     evaluation = _new_evaluation(session, revision, profile=profile)
     db.add(evaluation)
     await db.commit()
-    await _run_evaluation(db, evaluation.evaluation_id)
+    await _run_evaluation(db, evaluation.evaluation_id, runner)
     return await _scorecard_for_evaluation(db, session_id, evaluation.evaluation_id)
 
 
@@ -369,17 +437,19 @@ def _new_evaluation(
         evaluation_id=uuid.uuid4().hex,
         revision_id=revision.revision_id,
         session_id=session.id,
-        provider=MOCK_PROVIDER,
-        model=MOCK_MODEL,
-        capability_tier=MOCK_CAPABILITY_TIER,
+        # Resolved from the operation metadata when the judge call succeeds. The
+        # placeholders keep the row valid if the call fails before resolution.
+        provider="",
+        model="",
+        capability_tier="unknown",
         calibration_status="unverified",
-        evaluator_kind=MOCK_EVALUATOR_KIND,
-        evaluator_label=MOCK_EVALUATOR_LABEL,
-        is_mock=True,
+        evaluator_kind="model",
+        evaluator_label="Model evaluator",
+        is_mock=False,
         semantic_content_hash=revision.semantic_content_hash,
         rubric_id=resolved.rubric_id,
         rubric_version=resolved.rubric_version,
-        judge_prompt_version=MOCK_JUDGE_PROMPT_VERSION,
+        judge_prompt_version=JUDGE_PROMPT_VERSION,
         evaluation_schema_version=EVALUATION_SCHEMA_VERSION,
         graph_schema_version=revision_graph_schema_version(revision),
         graph_context_projection_schema_version=(
@@ -401,7 +471,9 @@ def revision_graph_schema_version(revision: InterviewRevision) -> int:
     return snapshot.graph_document.schema_version
 
 
-async def _run_evaluation(db: AsyncSession, evaluation_id: str) -> EvaluationRecord:
+async def _run_evaluation(
+    db: AsyncSession, evaluation_id: str, runner: JudgeRunner
+) -> EvaluationRecord:
     evaluation = await db.get(EvaluationRecord, evaluation_id)
     if evaluation is None:
         raise EvaluationNotFoundError(evaluation_id)
@@ -416,22 +488,73 @@ async def _run_evaluation(db: AsyncSession, evaluation_id: str) -> EvaluationRec
     projection = build_projection(snapshot)
     findings = compute_static_findings(snapshot)
 
-    # Build the same judge input the real judge will consume. The mock ignores
-    # most of it, but the pipeline is exercised end to end.
-    _judge_input(snapshot, projection, profile, findings)
+    # End the read transaction before the provider call (spec §8.4). The values
+    # the judge needs are immutable copies, so a rollback cannot corrupt them.
+    await db.rollback()
+    try:
+        run = await runner.evaluate(
+            snapshot=snapshot,
+            projection=projection,
+            profile=profile,
+            findings=findings,
+            check_kind_set_version=CHECK_KIND_SET_VERSION,
+        )
+    except EvaluationNotConfiguredError as exc:
+        await _fail_evaluation(
+            db, evaluation_id, "evaluation.not_configured", str(exc)
+        )
+        raise
+    except EvaluationProviderError as exc:
+        await _fail_evaluation(
+            db,
+            evaluation_id,
+            "evaluation.provider_failed",
+            exc.public_message,
+            category=exc.category.value,
+        )
+        raise
+    except EvaluationValidationError as exc:
+        await _fail_evaluation(
+            db,
+            evaluation_id,
+            "evaluation.validation_failed",
+            "The judge returned output that failed tier-1 validation.",
+            rule_ids=list(exc.rule_ids),
+        )
+        raise
 
-    output = evaluate_mock(
-        snapshot=snapshot,
-        projection=projection,
-        profile=profile,
-        static_findings=findings,
-    )
-    criteria = [_stored_criterion(item, projection) for item in output.criteria]
+    evaluation = await db.get(EvaluationRecord, evaluation_id)
+    if evaluation is None:
+        raise EvaluationNotFoundError(evaluation_id)
+    evaluation.provider = run.metadata.provider_id
+    evaluation.model = run.metadata.model
+    evaluation.capability_tier = run.metadata.capability_tier.value
+    evaluation.evaluator_label = f"{run.metadata.provider_id}/{run.metadata.model}"
+    evaluation.is_mock = False
+    evaluation.evaluator_kind = "model"
+    # The verified-model registry lands with the calibration runner (spec §10.11);
+    # until then every combination is honestly unverified.
+    evaluation.calibration_status = "unverified"
+    evaluation.judge_prompt_version = JUDGE_PROMPT_VERSION
+    evaluation.evaluation_schema_version = EVALUATION_SCHEMA_VERSION
+    evaluation.check_kind_set_version = CHECK_KIND_SET_VERSION
+
+    criteria = [_stored_criterion(item, projection) for item in run.output.criteria]
+    stats = run.evidence_stats
     result = {
+        "schema_version": EVALUATION_SCHEMA_VERSION,
         "criteria": criteria,
         "static_findings": [item.model_dump(mode="json") for item in findings],
         "check_kind_set_version": CHECK_KIND_SET_VERSION,
         "evaluator": _evaluator_payload(evaluation),
+        "evidence": {
+            "total": stats.total,
+            "retained": stats.retained,
+            "removed": stats.removed,
+            "normalization_rescued": stats.normalization_rescued,
+            "repair_attempted": stats.repair_attempted,
+            "transport_repair_attempted": run.metadata.repair_attempted,
+        },
     }
     evaluation.status = "completed"
     evaluation.result_json = _dump(result)
@@ -440,37 +563,25 @@ async def _run_evaluation(db: AsyncSession, evaluation_id: str) -> EvaluationRec
     return evaluation
 
 
-def _judge_input(
-    snapshot: RevisionSnapshot,
-    projection: Any,
-    profile: ProblemProfile,
-    findings: list[StaticFinding],
-) -> JudgeInput:
-    rubric = Rubric(
-        rubric_id=profile.rubric_id,
-        version=profile.rubric_version,
-        criteria=[
-            RubricCriterion(
-                criterion_id=criterion.id,
-                dimension=criterion.dimension,
-                title=criterion.id,
-                guidance=criterion.description,
-            )
-            for criterion in profile.rubric_criteria
-        ],
+async def _fail_evaluation(
+    db: AsyncSession,
+    evaluation_id: str,
+    code: str,
+    message: str,
+    **extra: object,
+) -> None:
+    """Record a sanitized failure on the durable evaluation row (spec §9)."""
+
+    evaluation = await db.get(EvaluationRecord, evaluation_id)
+    if evaluation is None:
+        return
+    evaluation.status = "failed"
+    evaluation.error_json = json.dumps(
+        {"code": code, "message": message, **extra},
+        sort_keys=True,
+        separators=(",", ":"),
     )
-    return JudgeInput(
-        problem=JudgeProblemContext(
-            problem_id=profile.problem_id,
-            problem_version=profile.problem_version,
-            public_prompt=profile.public_prompt,
-            difficulty=profile.difficulty.value,
-        ),
-        design_context=projection,
-        rubric=rubric,
-        static_findings=findings,
-        check_kind_set_version=CHECK_KIND_SET_VERSION,
-    )
+    await db.commit()
 
 
 def _stored_criterion(criterion: Any, projection: Any) -> dict[str, Any]:
@@ -767,33 +878,7 @@ def _interviewer_for(session: InterviewSession) -> InterviewerProfile:
         ) from None
 
 
-def _mock_evaluator_info() -> EvaluatorInfo:
-    return EvaluatorInfo(
-        kind="mock",
-        label=MOCK_EVALUATOR_LABEL,
-        provider=MOCK_PROVIDER,
-        model=MOCK_MODEL,
-        capability_tier=MOCK_CAPABILITY_TIER,
-        calibration_status="unverified",
-        verified=False,
-        is_mock=True,
-        notice=_MOCK_NOTICE,
-    )
-
-
 def _evaluator_info(evaluation: EvaluationRecord) -> EvaluatorInfo:
-    if evaluation.is_mock:
-        return EvaluatorInfo(
-            kind="mock",
-            label=evaluation.evaluator_label,
-            provider=evaluation.provider,
-            model=evaluation.model,
-            capability_tier=evaluation.capability_tier,
-            calibration_status="unverified",
-            verified=False,
-            is_mock=True,
-            notice=_MOCK_NOTICE,
-        )
     verified = evaluation.calibration_status == "verified"
     return EvaluatorInfo(
         kind="model",
@@ -801,9 +886,7 @@ def _evaluator_info(evaluation: EvaluationRecord) -> EvaluatorInfo:
         provider=evaluation.provider,
         model=evaluation.model,
         capability_tier=evaluation.capability_tier,
-        calibration_status=(
-            "verified" if verified else "unverified"
-        ),
+        calibration_status="verified" if verified else "unverified",
         verified=verified,
         is_mock=False,
         notice=_VERIFIED_NOTICE if verified else _UNVERIFIED_NOTICE,

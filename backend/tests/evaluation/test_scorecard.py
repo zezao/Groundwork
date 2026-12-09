@@ -17,15 +17,13 @@ from groundwork.contracts import (
     RevisionSnapshot,
     check_evidence,
 )
-from groundwork.evaluation.mock_evaluator import build_projection
+from groundwork.evaluation.judge import build_projection
 from groundwork.evaluation.static_findings import (
     KIND_NFR_WITHOUT_NUMERIC_TARGET,
     KIND_ORPHAN_NODE,
     KIND_UNANSWERED_PROBE,
     KIND_UNLINKED_API,
 )
-
-MOCK_LABEL = "Mocked evaluator (not a real model)"
 
 
 async def test_static_findings_are_separate_deterministic_facts(
@@ -82,7 +80,7 @@ async def test_static_findings_are_separate_deterministic_facts(
     assert not criterion_ids & kinds
 
 
-async def test_mock_scorecard_is_labeled_and_never_verified(
+async def test_scorecard_names_the_real_evaluator_and_is_unverified(
     api_client: AsyncClient,
 ) -> None:
     session_id = await create_session(api_client)
@@ -90,12 +88,15 @@ async def test_mock_scorecard_is_labeled_and_never_verified(
 
     scorecard = (await submit(api_client, session_id)).json()
     evaluator = scorecard["evaluator"]
-    assert evaluator["kind"] == "mock"
-    assert evaluator["label"] == MOCK_LABEL
-    assert evaluator["is_mock"] is True
+    assert evaluator["kind"] == "model"
+    assert evaluator["label"] == "test/m"
+    assert evaluator["provider"] == "test"
+    assert evaluator["model"] == "m"
+    assert evaluator["capability_tier"] == "B"
+    assert evaluator["is_mock"] is False
     assert evaluator["verified"] is False
     assert evaluator["calibration_status"] == "unverified"
-    assert "not a language model" in evaluator["notice"]
+    assert "has not been checked" in evaluator["notice"]
 
     assert len(scorecard["criteria"]) == 11
     assert {item["status"] for item in scorecard["criteria"]} <= {
