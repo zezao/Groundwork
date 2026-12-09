@@ -156,26 +156,14 @@ export interface SchemaPanelProps {
 export function SchemaPanel({ workbench }: SchemaPanelProps) {
   const { artifacts, updateArtifacts } = workbench;
   const setFocusTarget = useFocusTarget();
-  const [activeEntityId, setActiveEntityId] = useState<string | null>(
-    artifacts.entities[0]?.id ?? null,
-  );
-  const [activeOperationId, setActiveOperationId] = useState<string | null>(
-    artifacts.api_operations[0]?.id ?? null,
-  );
+  // Rows start collapsed on load; a row opens only on an explicit click or
+  // when the candidate adds a new one. Auto-opening the first row would
+  // reopen entries the candidate had deliberately closed before a reload.
+  const [activeEntityId, setActiveEntityId] = useState<string | null>(null);
+  const [activeOperationId, setActiveOperationId] = useState<string | null>(null);
   const [entityTab, setEntityTab] = useState<"schema" | "details">("schema");
   const [apiTab, setApiTab] = useState<"contract" | "guarantees">("contract");
-  const [activeStepId, setActiveStepId] = useState<string | null | undefined>(
-    artifacts.data_flow?.steps[0]?.id,
-  );
-
-  useEffect(() => {
-    if (
-      activeStepId === undefined &&
-      (artifacts.data_flow?.steps.length ?? 0) > 0
-    ) {
-      setActiveStepId(artifacts.data_flow?.steps[0]?.id);
-    }
-  }, [activeStepId, artifacts.data_flow]);
+  const [activeStepId, setActiveStepId] = useState<string | null>(null);
 
   const setEntities = (list: Entity[]) =>
     updateArtifacts((current) => ({ ...current, entities: list }));
@@ -616,6 +604,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                 <li key={entity.id}>
                   <button
                     type="button"
+                    aria-label={`Edit entity ${index + 1}`}
                     onClick={() => {
                       setActiveEntityId(entity.id);
                       setEntityTab("schema");
@@ -927,6 +916,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                 <li key={operation.id}>
                   <button
                     type="button"
+                    aria-label={`Edit operation ${index + 1}`}
                     onClick={() => {
                       setActiveOperationId(operation.id);
                       setApiTab("contract");

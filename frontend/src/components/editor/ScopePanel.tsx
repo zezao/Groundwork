@@ -25,7 +25,7 @@ import { Badge, CountPill } from "../Badge";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { ClarificationPanel } from "./ClarificationPanel";
-import { TextAreaField, TextField } from "./Fields";
+import { TextAreaField } from "./Fields";
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -200,54 +200,21 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   const { artifacts, updateArtifacts } = workbench;
   const [, setFocusTarget] = useFocusTarget();
   /*
-   * `undefined` means "auto-open the first row"; `null` means the candidate
-   * collapsed every row explicitly. A null never auto-reopens.
+   * Rows start collapsed, including after a reload: expanding the first row
+   * automatically would reopen entries the candidate had deliberately closed.
+   * A row opens only on an explicit click or when the candidate adds a new one.
    */
-  const [activeRequirementId, setActiveRequirementId] = useState<
-    string | null | undefined
-  >(artifacts.functional_requirements[0]?.id);
-  const [activeNfrId, setActiveNfrId] = useState<string | null | undefined>(
-    artifacts.non_functional_requirements[0]?.id,
+  const [activeRequirementId, setActiveRequirementId] = useState<string | null>(
+    null,
   );
-  const [activeAssumptionId, setActiveAssumptionId] = useState<
-    string | null | undefined
-  >(artifacts.assumptions[0]?.id);
-  const [activeEstimateId, setActiveEstimateId] = useState<
-    string | null | undefined
-  >(artifacts.estimates[0]?.id);
+  const [activeNfrId, setActiveNfrId] = useState<string | null>(null);
+  const [activeAssumptionId, setActiveAssumptionId] = useState<string | null>(
+    null,
+  );
+  const [activeEstimateId, setActiveEstimateId] = useState<string | null>(null);
   const [estimateTab, setEstimateTab] = useState<"estimate" | "math">(
     "estimate",
   );
-
-  useEffect(() => {
-    if (
-      activeNfrId === undefined &&
-      artifacts.non_functional_requirements.length > 0
-    ) {
-      setActiveNfrId(artifacts.non_functional_requirements[0]?.id);
-    }
-  }, [activeNfrId, artifacts.non_functional_requirements]);
-
-  useEffect(() => {
-    if (
-      activeRequirementId === undefined &&
-      artifacts.functional_requirements.length > 0
-    ) {
-      setActiveRequirementId(artifacts.functional_requirements[0]?.id);
-    }
-  }, [activeRequirementId, artifacts.functional_requirements]);
-
-  useEffect(() => {
-    if (activeAssumptionId === undefined && artifacts.assumptions.length > 0) {
-      setActiveAssumptionId(artifacts.assumptions[0]?.id);
-    }
-  }, [activeAssumptionId, artifacts.assumptions]);
-
-  useEffect(() => {
-    if (activeEstimateId === undefined && artifacts.estimates.length > 0) {
-      setActiveEstimateId(artifacts.estimates[0]?.id);
-    }
-  }, [activeEstimateId, artifacts.estimates]);
 
   const setRequirements = (list: FunctionalRequirement[]) =>
     updateArtifacts((current) => ({ ...current, functional_requirements: list }));
@@ -378,7 +345,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   }
 
   function enterToAdd(
-    event: KeyboardEvent<HTMLInputElement>,
+    event: KeyboardEvent<HTMLTextAreaElement>,
     add: (afterId: string) => void,
     id: string,
   ): void {
@@ -467,10 +434,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           FR{index + 1}
                         </span>
                       </div>
-                      <TextField
+                      <TextAreaField
                         id={`fr-text-${requirement.id}`}
                         label={`Functional requirement ${index + 1}`}
                         hideLabel
+                        rows={1}
                         value={requirement.text}
                         onValueChange={(text) =>
                           updateRequirement(requirement.id, { text })
@@ -489,24 +457,29 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                 ) : (
                   <li
                     key={requirement.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
+                    className="flex items-stretch gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low/60 pl-2 motion-state hover:border-primary"
                   >
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="flex items-center">
                       <PriorityButton
                         priority={requirement.priority}
                         onCycle={() => cyclePriority(requirement)}
                       />
-                      <span className="truncate font-body text-body-sm text-on-surface">
-                        {requirement.text.trim() || "Untitled requirement"}
-                      </span>
-                    </div>
+                    </span>
                     <button
                       type="button"
                       aria-label={`Edit functional requirement ${index + 1}`}
                       onClick={() => setActiveRequirementId(requirement.id)}
-                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 pr-2 text-left font-body text-body-sm motion-state focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                     >
-                      ▸
+                      <span className="truncate text-on-surface">
+                        {requirement.text.trim() || "Untitled requirement"}
+                      </span>
+                      <span
+                        className="shrink-0 font-mono text-mono-sm text-primary"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
                     </button>
                   </li>
                 ),
@@ -574,10 +547,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         </button>
                       </div>
                     </div>
-                    <TextField
+                    <TextAreaField
                       id={`nfr-text-${nfr.id}`}
                       label={`Non-functional requirement ${index + 1}`}
                       hideLabel
+                      rows={1}
                       value={nfr.text}
                       onValueChange={(text) => updateNfr(nfr.id, { text })}
                       onKeyDown={(event) =>
@@ -622,25 +596,27 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     </div>
                   </li>
                 ) : (
-                  <li
-                    key={nfr.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-body text-body-sm text-on-surface">
-                        {nfr.text.trim() || "Untitled NFR"}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
-                        {nfrSummary(nfr)}
-                      </span>
-                    </div>
+                  <li key={nfr.id}>
                     <button
                       type="button"
                       aria-label={`Edit non-functional requirement ${index + 1}`}
                       onClick={() => setActiveNfrId(nfr.id)}
-                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
-                      ▸
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-body text-body-sm text-on-surface">
+                          {nfr.text.trim() || "Untitled NFR"}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                          {nfrSummary(nfr)}
+                        </span>
+                      </span>
+                      <span
+                        className="shrink-0 font-mono text-mono-sm text-primary"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
                     </button>
                   </li>
                 ),
@@ -687,10 +663,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         </button>
                       </div>
                     </div>
-                    <TextField
+                    <TextAreaField
                       id={`asm-text-${assumption.id}`}
                       label={`Assumption ${index + 1}`}
                       hideLabel
+                      rows={1}
                       value={assumption.text}
                       onValueChange={(text) => updateAssumption(assumption.id, text)}
                       onKeyDown={(event) =>
@@ -700,20 +677,22 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     />
                   </li>
                 ) : (
-                  <li
-                    key={assumption.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
-                  >
-                    <span className="truncate font-body text-body-sm text-on-surface">
-                      {assumption.text.trim() || "Untitled assumption"}
-                    </span>
+                  <li key={assumption.id}>
                     <button
                       type="button"
                       aria-label={`Edit assumption ${index + 1}`}
                       onClick={() => setActiveAssumptionId(assumption.id)}
-                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
-                      ▸
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {assumption.text.trim() || "Untitled assumption"}
+                      </span>
+                      <span
+                        className="shrink-0 font-mono text-mono-sm text-primary"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
                     </button>
                   </li>
                 ),
@@ -784,10 +763,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
                           Estimate
                         </span>
-                        <TextField
+                        <TextAreaField
                           id={`est-text-${estimate.id}`}
                           label={`Estimate ${index + 1}`}
                           hideLabel
+                          rows={1}
                           value={estimate.text}
                           onValueChange={(text) =>
                             updateEstimate(estimate.id, { text })
@@ -828,20 +808,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     )}
                   </li>
                 ) : (
-                  <li
-                    key={estimate.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-body text-body-sm text-on-surface">
-                        {estimate.text.trim() || "Untitled estimate"}
-                      </span>
-                      {estimate.calculation ? (
-                        <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
-                          Math
-                        </span>
-                      ) : null}
-                    </div>
+                  <li key={estimate.id}>
                     <button
                       type="button"
                       aria-label={`Edit estimate ${index + 1}`}
@@ -849,9 +816,24 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         setActiveEstimateId(estimate.id);
                         setEstimateTab("estimate");
                       }}
-                      className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
-                      ▸
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-body text-body-sm text-on-surface">
+                          {estimate.text.trim() || "Untitled estimate"}
+                        </span>
+                        {estimate.calculation ? (
+                          <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                            Math
+                          </span>
+                        ) : null}
+                      </span>
+                      <span
+                        className="shrink-0 font-mono text-mono-sm text-primary"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
                     </button>
                   </li>
                 ),
