@@ -56,7 +56,7 @@ from groundwork.evaluation.judge import (
     JudgeRunner,
     build_projection,
 )
-from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION
+from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION, MAX_JUDGE_TOKENS
 from groundwork.evaluation.static_findings import (
     CHECK_KIND_SET_VERSION,
     compute_static_findings,
@@ -99,6 +99,11 @@ STABILITY_THRESHOLD = 0.8
 EVIDENCE_INTEGRITY_THRESHOLD = 1.0
 
 DEFAULT_RUNS = 5
+#: Reasoning models spend completion tokens on the thinking chain, so the
+#: normal judge budget (``MAX_JUDGE_TOKENS``) can truncate the JSON before it is
+#: emitted. Calibration runs that request a reasoning effort get this larger
+#: output budget unless the caller overrides it.
+DEFAULT_REASONING_OUTPUT_TOKENS = 32_768
 DEFAULT_SET_DIR = Path("calibration/fixtures/url_shortener")
 DEFAULT_REPORT_DIR = Path("calibration/reports")
 
@@ -299,7 +304,9 @@ class CalibrationReport(BaseModel):
     capability_tier: str
     #: Defaults for reports written before ADR 0006 added the field.
     call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL
+    reasoning_effort: str | None = None
     runs_per_fixture: int
+    judge_max_output_tokens: int | None = None
     versions: CalibrationVersions
     call_counts: CalibrationCallCounts
     fixtures: list[FixtureMetrics] = Field(default_factory=list)
@@ -344,12 +351,23 @@ async def run_judge_calibration(
     call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL,
     held_out_dir: Path | None = None,
     evidence_support: EvidenceSupportInput | None = None,
+    reasoning_effort: str | None = None,
+    judge_max_output_tokens: int | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> CalibrationReport:
     """Run the judge calibration suite and return a versioned report."""
 
     if runs < 1:
         raise CalibrationRunError("the run count must be at least 1")
+    if judge_max_output_tokens is not None and judge_max_output_tokens < 1:
+        raise CalibrationRunError("the judge output-token budget must be positive")
+    if reasoning_effort is not None:
+        # The effort is a call-shape choice, not a prompt/rubric/schema change.
+        # It rides on the resolved target so the gateway forwards it unchanged.
+        target = target.model_copy(update={"reasoning_effort": reasoning_effort})
+    output_tokens = judge_max_output_tokens
+    if output_tokens is None and reasoning_effort is not None:
+        output_tokens = DEFAULT_REASONING_OUTPUT_TOKENS
     active_set = set_dir if set_dir is not None else DEFAULT_SET_DIR
     try:
         manifest = load_manifest(active_set / MANIFEST_FILENAME)
@@ -385,7 +403,10 @@ async def run_judge_calibration(
         sleep=_no_sleep,
     )
     runner = JudgeRunner(
-        gateway, _fixed_target(target), call_structure=call_structure
+        gateway,
+        _fixed_target(target),
+        call_structure=call_structure,
+        max_output_tokens=output_tokens or MAX_JUDGE_TOKENS,
     )
 
     run_results: list[FixtureRun] = []
@@ -483,7 +504,9 @@ async def run_judge_calibration(
         model=target.model,
         capability_tier=tier.value,
         call_structure=call_structure,
+        reasoning_effort=target.reasoning_effort,
         runs_per_fixture=runs,
+        judge_max_output_tokens=output_tokens or MAX_JUDGE_TOKENS,
         versions=_versions(profile, manifest),
         call_counts=CalibrationCallCounts(
             fixtures=len(prepared),
@@ -514,7 +537,13 @@ async def run_judge_calibration(
         ),
         verification=verification,
         notes=_notes(
-            mode, runs, completed, failed, held_out_used, call_structure
+            mode,
+            runs,
+            completed,
+            failed,
+            held_out_used,
+            call_structure,
+            target.reasoning_effort,
         ),
     )
     return report
@@ -547,8 +576,10 @@ def render_markdown(report: CalibrationReport) -> str:
         f"- Model: `{report.model}`",
         f"- Capability tier: `{report.capability_tier}`",
         f"- Judge call structure: `{report.call_structure}`",
+        f"- Reasoning effort: `{report.reasoning_effort or 'provider default'}`",
         f"- Fixtures: {len(report.fixtures)}",
         f"- Runs per fixture: {report.runs_per_fixture}",
+        f"- Judge max output tokens: {report.judge_max_output_tokens}",
         f"- Verification: **{report.verification.status}**",
         "",
         "## Versions",
@@ -1238,6 +1269,7 @@ def _notes(
     failed: int,
     held_out_used: bool,
     call_structure: JudgeCallStructure,
+    reasoning_effort: str | None = None,
 ) -> list[str]:
     notes = [
         "Counts, versions, and criterion statuses only: the report never "
@@ -1251,6 +1283,12 @@ def _notes(
         f"Requested {runs} run(s) per fixture; {completed} completed and "
         f"{failed} failed.",
     ]
+    if reasoning_effort is not None:
+        notes.append(
+            f"Call shape: model reasoning_effort={reasoning_effort!r}; LiteLLM "
+            "turns any non-'none' effort into the provider's thinking-enabled "
+            "mode, so this is the requested high-reasoning/thinking mode."
+        )
     if not held_out_used:
         notes.append(
             "No independent held-out fixture was used; the result is unverified "

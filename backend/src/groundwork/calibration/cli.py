@@ -221,6 +221,25 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="JSON file with aggregate human evidence-support counts",
     )
+    judge.add_argument(
+        "--provider",
+        default=None,
+        help="registry provider id to use for this run (default: the active one)",
+    )
+    judge.add_argument(
+        "--model",
+        default=None,
+        help="model id to use for this run (default: the active one)",
+    )
+    judge.add_argument(
+        "--reasoning-effort",
+        choices=["low", "high", "max"],
+        default=None,
+        help=(
+            "reasoning/thinking effort forwarded to the provider; a non-default "
+            "value also enables the provider's thinking mode"
+        ),
+    )
     return parser
 
 
@@ -321,8 +340,18 @@ async def _run_judge(
     app_settings = get_settings()
     engine, settings_service = build_settings_service(app_settings)
     try:
+        if (args.provider is None) != (args.model is None):
+            print(
+                "judge calibration input error: --provider and --model must be "
+                "supplied together",
+                file=sys.stderr,
+            )
+            return 1
         try:
-            target = await settings_service.resolve_target()
+            target = await settings_service.resolve_target(
+                provider_id=args.provider,
+                model=args.model,
+            )
         except (SettingsError, SecretStoreError) as exc:
             print(f"judge calibration unavailable: {exc}", file=sys.stderr)
             return 2
@@ -343,6 +372,7 @@ async def _run_judge(
             call_structure=JudgeCallStructure(args.call_structure),
             held_out_dir=args.held_out_dir,
             evidence_support=evidence_support,
+            reasoning_effort=args.reasoning_effort,
             progress=lambda line: print(line, file=sys.stderr),
         )
     finally:
@@ -351,6 +381,8 @@ async def _run_judge(
     json_path, markdown_path = write_judge_report(report, args.out)
     print(f"report_json={json_path}")
     print(f"report_markdown={markdown_path}")
+    print(f"provider={report.provider} model={report.model}")
+    print(f"reasoning_effort={report.reasoning_effort or 'provider default'}")
     print(f"verification={report.verification.status}")
     print(f"gates_passed={'yes' if report.gates.overall_passed else 'no'}")
     return 0

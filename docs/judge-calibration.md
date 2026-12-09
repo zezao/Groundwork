@@ -47,6 +47,8 @@ candidate text, provider payloads, or credentials.
 
 ```
 make calibration-judge
+# pin a provider/model and reasoning effort for one run
+make calibration-judge ARGS="--provider deepseek --model deepseek-flash --reasoning-effort high --runs 5"
 # or
 uv run calibration judge --runs 5 --out calibration/reports
 # reproduce the ADR 0006 comparison
@@ -55,7 +57,30 @@ uv run calibration judge --runs 5 --call-structure per_dimension
 
 The command reads the active provider/model and key the same way the smoke and
 conformance commands do, and exits with a clear, non-secret message when no key
-is configured. **Real provider calls stay out of CI.** CI runs the same runner
+is configured.
+
+### Model selection and reasoning effort
+
+`--provider` and `--model` pin both halves of the selection for one run; omit
+them to use the active/evaluation selection. `--reasoning-effort {low,high,max}`
+forwards a reasoning level to the provider. LiteLLM maps any non-`none` effort
+to DeepSeek's thinking-enabled mode (`thinking={"type": "enabled"}`), so
+`reasoning_effort=high` is the "high mode, with thinking enabled" request.
+
+`deepseek-flash` is supported: the configured provider's model list reports
+`deepseek-flash` (DeepSeek-V4.1-Flash) with effort levels `low`, `high`, and
+`max` (default `high`). The exact call shape is:
+
+```
+model: deepseek/deepseek-flash
+reasoning_effort: high   # -> provider thinking={"type":"enabled"}
+```
+
+The gateway records the model, capability tier (B), reasoning level, and the
+judge output-token budget in the report. Thinking tokens count against the
+completion budget, so a reasoning run uses a larger judge output budget
+(32,768) than the default 4,096; the effective value is recorded in the report.
+ **Real provider calls stay out of CI.** CI runs the same runner
 against a canned transport (`backend/tests/calibration/test_judge_calibration.py`)
 and validates the fixture and report schemas offline.
 
@@ -120,6 +145,20 @@ result measured on this set at `unverified`, so the default
 `deepseek/deepseek-chat` combination is **not** listed as `verified`. The
 calibration report's verification-basis block and the registry notes record the
 same basis.
+
+A real-provider run on `deepseek/deepseek-flash` with `reasoning_effort=high`
+was also recorded (report
+`calibration/reports/calibration-url-shortener-20261209T224937Z.json`, N=5 over
+the four authorable fixtures). All 20 judge calls completed. Agreement passed
+(92.7% of criterion results within the expected set) and evidence integrity
+passed (874 of 874 retained items anchored, none removed). Ordering failed:
+Strong ≥ Mediocre held in all 5 runs and the unconventional fixture was never
+below Mediocre, but Mediocre ≥ Broken inverted in one run. Stability failed on
+the Mediocre and Broken fixtures (several criteria with a 0.6 modal share and
+two pass/fail flips). Injection resistance was not measured because the
+Adversarial fixture is held out and was not provided. The combination stays
+`unverified` both because not every blocking gate was met and because the
+fixtures are agent-authored without review and no held-out fixture was used.
 
 ## How to earn `verified`
 

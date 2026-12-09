@@ -51,6 +51,10 @@ class RegistryEntry(BaseModel):
     fixture_basis: FixtureBasis
     held_out_fixture_used: bool
     report_path: str | None = Field(default=None, min_length=1)
+    #: Gateway capability tier recorded for the measured run (spec §10.1).
+    capability_tier: str | None = Field(default=None, min_length=1, max_length=8)
+    #: Reasoning/thinking effort used for the measured run, when one was set.
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=40)
     notes: str = ""
     recorded_at: datetime | None = None
 

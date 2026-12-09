@@ -197,10 +197,14 @@ class JudgeRunner:
         resolve_target: TargetResolver,
         *,
         call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL,
+        max_output_tokens: int = MAX_JUDGE_TOKENS,
     ) -> None:
+        if max_output_tokens < 1:
+            raise ValueError("max_output_tokens must be positive")
         self._gateway = gateway
         self._resolve_target = resolve_target
         self._call_structure = call_structure
+        self._max_output_tokens = max_output_tokens
 
     @property
     def call_structure(self) -> JudgeCallStructure:
@@ -372,7 +376,7 @@ class JudgeRunner:
                 target,
                 messages,
                 temperature=0.0,
-                max_tokens=MAX_JUDGE_TOKENS,
+                max_tokens=self._max_output_tokens,
                 allow_repair=allow_repair,
             )
         except GatewayError as exc:
