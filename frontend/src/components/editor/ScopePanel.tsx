@@ -200,54 +200,21 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
   const { artifacts, updateArtifacts } = workbench;
   const [, setFocusTarget] = useFocusTarget();
   /*
-   * `undefined` means "auto-open the first row"; `null` means the candidate
-   * collapsed every row explicitly. A null never auto-reopens.
+   * Rows start collapsed, including after a reload: expanding the first row
+   * automatically would reopen entries the candidate had deliberately closed.
+   * A row opens only on an explicit click or when the candidate adds a new one.
    */
-  const [activeRequirementId, setActiveRequirementId] = useState<
-    string | null | undefined
-  >(artifacts.functional_requirements[0]?.id);
-  const [activeNfrId, setActiveNfrId] = useState<string | null | undefined>(
-    artifacts.non_functional_requirements[0]?.id,
+  const [activeRequirementId, setActiveRequirementId] = useState<string | null>(
+    null,
   );
-  const [activeAssumptionId, setActiveAssumptionId] = useState<
-    string | null | undefined
-  >(artifacts.assumptions[0]?.id);
-  const [activeEstimateId, setActiveEstimateId] = useState<
-    string | null | undefined
-  >(artifacts.estimates[0]?.id);
+  const [activeNfrId, setActiveNfrId] = useState<string | null>(null);
+  const [activeAssumptionId, setActiveAssumptionId] = useState<string | null>(
+    null,
+  );
+  const [activeEstimateId, setActiveEstimateId] = useState<string | null>(null);
   const [estimateTab, setEstimateTab] = useState<"estimate" | "math">(
     "estimate",
   );
-
-  useEffect(() => {
-    if (
-      activeNfrId === undefined &&
-      artifacts.non_functional_requirements.length > 0
-    ) {
-      setActiveNfrId(artifacts.non_functional_requirements[0]?.id);
-    }
-  }, [activeNfrId, artifacts.non_functional_requirements]);
-
-  useEffect(() => {
-    if (
-      activeRequirementId === undefined &&
-      artifacts.functional_requirements.length > 0
-    ) {
-      setActiveRequirementId(artifacts.functional_requirements[0]?.id);
-    }
-  }, [activeRequirementId, artifacts.functional_requirements]);
-
-  useEffect(() => {
-    if (activeAssumptionId === undefined && artifacts.assumptions.length > 0) {
-      setActiveAssumptionId(artifacts.assumptions[0]?.id);
-    }
-  }, [activeAssumptionId, artifacts.assumptions]);
-
-  useEffect(() => {
-    if (activeEstimateId === undefined && artifacts.estimates.length > 0) {
-      setActiveEstimateId(artifacts.estimates[0]?.id);
-    }
-  }, [activeEstimateId, artifacts.estimates]);
 
   const setRequirements = (list: FunctionalRequirement[]) =>
     updateArtifacts((current) => ({ ...current, functional_requirements: list }));

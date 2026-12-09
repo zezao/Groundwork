@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { GraphEdge, GraphNode, NodeRole } from "../../contracts";
 import {
   createEdge,
@@ -26,6 +28,7 @@ export interface ArchitectureEditorProps {
   selection: CanvasSelectionState;
   highlight: CanvasHighlight;
   onSelectionChange: (selection: CanvasSelectionState) => void;
+  header?: ReactNode;
 }
 
 export function ArchitectureEditor({
@@ -33,6 +36,7 @@ export function ArchitectureEditor({
   selection,
   highlight,
   onSelectionChange,
+  header,
 }: ArchitectureEditorProps) {
   const { graph, updateGraph } = workbench;
   const nodes = graph.document.nodes;
@@ -88,6 +92,7 @@ export function ArchitectureEditor({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {header}
         <div className="@container flex shrink-0 justify-center px-3 pb-1 pt-2">
           <RolePalette onAdd={addNode} />
         </div>

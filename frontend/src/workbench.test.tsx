@@ -22,6 +22,35 @@ function changeByLabel(label: string, value: string): void {
 }
 
 describe("workbench Phase 1 and Phase 2 editors", () => {
+  it("keeps pre-existing rows collapsed after a reload", async () => {
+    const session = makeSession({
+      current_phase: 1,
+      unlocked_phase: 2,
+      artifacts: {
+        ...emptyArtifacts(),
+        functional_requirements: [
+          { id: "fr_1", priority: "P0", text: "Create short links" },
+        ],
+        entities: [{ ...blankEntity("entity_1"), name: "Link" }],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    expect(
+      screen.getByRole("button", { name: "Edit functional requirement 1" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Functional requirement 1")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Schema & API" }));
+    expect(
+      await screen.findByRole("button", { name: "Edit entity 1" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Entity 1 name")).toBeNull();
+  });
+
   it("pins the phase pill to the furthest phase reached, not the open tab", async () => {
     const session = makeSession({ current_phase: 1, unlocked_phase: 3 });
     window.localStorage.setItem(SESSION_KEY, session.id);
@@ -148,6 +177,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     render(<App />);
 
     fireEvent.click(
+      await screen.findByRole("button", { name: "Edit entity 1" }),
+    );
+    fireEvent.click(
       await screen.findByRole("button", { name: /Add relationship/ }),
     );
     const target = await screen.findByRole("button", {
@@ -195,6 +227,11 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       screen.getByRole("button", { name: /Add non-functional requirement/ }),
     );
     expect(palette).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Edit non-functional requirement 1",
+      }),
+    );
     expect(screen.getByLabelText("Non-functional requirement 1")).toBeInTheDocument();
   });
 
@@ -212,6 +249,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     await screen.findByRole("button", { name: "Add requirement" });
     api.failNextSaveWith = 500;
 
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit functional requirement 1" }),
+    );
     changeByLabel("Functional requirement 1", "Create and redirect links");
 
     await waitFor(
@@ -246,6 +286,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     api.advanceRevision();
     api.advanceRevision();
 
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit functional requirement 1" }),
+    );
     changeByLabel("Functional requirement 1", "Create and redirect links");
 
     await waitFor(
