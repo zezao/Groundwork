@@ -117,3 +117,24 @@ async def test_review_reports_the_next_immutable_revision_number(
 
     second = (await submit(api_client, session_id)).json()
     assert second["revision_number"] == second_review["next_revision"] == 2
+
+
+async def test_review_resolves_the_registry_label_before_submission(
+    api_client: AsyncClient, monkeypatch: object
+) -> None:
+    """The pre-submission preview already carries the registry's label (§10.11)."""
+
+    import groundwork.evaluation.service as service
+
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        service,
+        "resolve_calibration_status",
+        lambda **_kwargs: "verified",
+    )
+    session_id = await create_session(api_client)
+
+    body = (await api_client.get(f"/api/sessions/{session_id}/submission")).json()
+    evaluator = body["evaluator"]
+    assert evaluator["calibration_status"] == "verified"
+    assert evaluator["verified"] is True
+    assert "met Groundwork's calibration gates" in evaluator["notice"]

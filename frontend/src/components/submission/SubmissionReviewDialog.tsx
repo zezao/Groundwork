@@ -154,7 +154,9 @@ export function SubmissionReviewDialog({
                 Evaluated by
               </Text>
               <Text variant="body-sm" as="span" className="font-medium">
-                {evaluator.label}
+                {evaluator.is_mock
+                  ? evaluator.label
+                  : `${evaluator.provider} · ${evaluator.model}`}
               </Text>
               <Badge tone={evaluator.verified ? "success" : "warning"}>
                 {evaluator.verified ? "Verified" : "Unverified"}

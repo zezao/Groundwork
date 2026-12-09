@@ -153,6 +153,29 @@ export function makeMockEvaluator(): EvaluatorInfo {
   };
 }
 
+/**
+ * A real model evaluator as the running application returns it after the real
+ * judge runs. Tests use this to exercise the scorecard's registry-derived
+ * verified/unverified label without turning the mock back on in the app.
+ */
+export function makeModelEvaluator(
+  overrides: Partial<EvaluatorInfo> = {},
+): EvaluatorInfo {
+  return {
+    kind: "model",
+    label: "deepseek/deepseek-chat",
+    provider: "deepseek",
+    model: "deepseek-chat",
+    capability_tier: "B",
+    calibration_status: "unverified",
+    verified: false,
+    is_mock: false,
+    notice:
+      "This model has not been checked against Groundwork's calibration set. Treat the scorecard as indicative.",
+    ...overrides,
+  };
+}
+
 function submissionSection(
   key: string,
   title: string,
@@ -247,6 +270,9 @@ export function makeScorecard(
   const requirement = artifacts.functional_requirements[0];
   const entity = artifacts.entities[0];
   const node = session.graph_document.nodes[0];
+  const rationalePrefix = (overrides.evaluator ?? makeMockEvaluator()).is_mock
+    ? "Mocked evaluator (not a real model): "
+    : "";
 
   const evidence = (
     reference: ArtifactRef,
@@ -263,7 +289,7 @@ export function makeScorecard(
       dimension: "Scoping & NFRs",
       status: "pass",
       rationale:
-        "Mocked evaluator (not a real model): the submitted revision records functional requirements.",
+        `${rationalePrefix}the submitted revision records functional requirements.`,
       evidence: requirement
         ? [
             evidence(
@@ -287,8 +313,8 @@ export function makeScorecard(
       dimension: "Data Model & APIs",
       status: entity ? "pass" : "fail",
       rationale: entity
-        ? "Mocked evaluator (not a real model): a core entity is recorded."
-        : "Mocked evaluator (not a real model): no core entities are recorded.",
+        ? `${rationalePrefix}a core entity is recorded.`
+        : `${rationalePrefix}no core entities are recorded.`,
       evidence: entity
         ? [
             evidence(
@@ -308,8 +334,8 @@ export function makeScorecard(
       dimension: "Architecture, Deep Dives & Trade-offs",
       status: node ? "partial" : "fail",
       rationale: node
-        ? "Mocked evaluator (not a real model): the architecture graph records at least one component."
-        : "Mocked evaluator (not a real model): the architecture graph has no nodes.",
+        ? `${rationalePrefix}the architecture graph records at least one component.`
+        : `${rationalePrefix}the architecture graph has no nodes.`,
       evidence: node
         ? [
             evidence(
@@ -518,6 +544,8 @@ export interface FakeApiOptions {
   clarifications?: ClarificationAnswer[];
   maxQuestions?: number;
   probeReferences?: ArtifactRef[];
+  /** Evaluator identity returned by the review and scorecard routes. */
+  evaluator?: EvaluatorInfo;
 }
 
 /**
@@ -1078,6 +1106,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         makeSubmissionReview(session, {
           next_revision: api.revisionCalls + 1,
           current_semantic_content_hash: submittedHash,
+          ...(options.evaluator ? { evaluator: options.evaluator } : {}),
         }),
       );
     }
@@ -1129,6 +1158,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
         current_semantic_content_hash: submittedHash,
         current_revision: session.revision,
         stale: false,
+        ...(options.evaluator ? { evaluator: options.evaluator } : {}),
       });
       api.scorecards.push(card);
       api.lastScorecard = card;

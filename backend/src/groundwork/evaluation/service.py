@@ -1,4 +1,4 @@
-"""Submission, immutable revisions, and the mocked evaluation runner (spec §4, §5.4, §9).
+"""Submission, immutable revisions, and the real judge evaluation runner (spec §4, §5.4, §9).
 
 The flow is deliberately explicit:
 
@@ -6,7 +6,7 @@ The flow is deliberately explicit:
 * ``create_revision`` requires ``confirmed=True``, snapshots the *whole* current
   draft transactionally, stores both hashes, and records a durable evaluation.
 * The evaluation runner computes static findings from the immutable revision and
-  runs the deterministic mocked judge over it. The backend merges findings into
+  runs the configured judge model over it. The backend merges findings into
   the stored result; they are never model-authored criteria.
 * Staleness compares the evaluated ``semantic_content_hash`` with the current
   draft's semantic hash. Presentation-only edits never stale a scorecard.
@@ -176,6 +176,40 @@ def _unconfigured_preview() -> EvaluatorPreview:
     )
 
 
+def _resolve_preview_status(
+    preview: EvaluatorPreview, profile: ProblemProfile
+) -> EvaluatorPreview:
+    """Resolve the pre-submission label from the verified-model registry.
+
+    The judge has not run yet, but the configured (provider, model, judge
+    prompt, rubric) combination is already known. Resolving the label here keeps
+    the review's verified/unverified badge consistent with the scorecard that
+    follows the same combination (spec §10.11).
+    """
+
+    evaluator = preview.evaluator
+    if not evaluator.provider or not evaluator.model:
+        return preview
+    status = resolve_calibration_status(
+        provider=evaluator.provider,
+        model=evaluator.model,
+        judge_prompt_version=JUDGE_PROMPT_VERSION,
+        rubric_id=profile.rubric_id,
+        rubric_version=profile.rubric_version,
+    )
+    verified = status == "verified"
+    return EvaluatorPreview(
+        evaluator=evaluator.model_copy(
+            update={
+                "calibration_status": "verified" if verified else "unverified",
+                "verified": verified,
+                "notice": _VERIFIED_NOTICE if verified else _UNVERIFIED_NOTICE,
+            }
+        ),
+        disclosure=preview.disclosure,
+    )
+
+
 # -- submission review ---------------------------------------------------
 
 
@@ -192,7 +226,9 @@ async def review_submission(
     deep_dive_status, deep_dive_detail = _deep_dive_coverage(snapshot, interviewer)
     if deep_dive_status != "complete":
         missing.append(f"Deep Dives: {deep_dive_detail}.")
-    resolved = preview or _unconfigured_preview()
+    resolved = _resolve_preview_status(
+        preview or _unconfigured_preview(), profile
+    )
     return SubmissionReviewResponse(
         session_id=session.id,
         problem_id=session.problem_id,
