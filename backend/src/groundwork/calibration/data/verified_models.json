@@ -30,11 +30,11 @@
       "verified": false,
       "fixture_basis": "agent_authored_no_board_review",
       "held_out_fixture_used": false,
-      "report_path": "calibration/reports/calibration-url-shortener-20261209T224937Z.json",
+      "report_path": "calibration/reports/calibration-url-shortener-20261209T235222Z.json",
       "capability_tier": "B",
       "reasoning_effort": "high",
-      "notes": "Real-provider run on deepseek-flash with reasoning_effort=high (LiteLLM enables the provider thinking mode for any non-'none' effort). Capability tier B (DeepSeek JSON-object structured output). Four URL Shortener fixtures x N=5: agreement and evidence integrity passed; ordering and stability gates did not, so the blocking gates were not all met. Fixtures remain agent-authored without board review and no independent held-out fixture was used, so the combination is unverified regardless of metric outcomes.",
-      "recorded_at": "2026-12-09T22:49:37Z"
+      "notes": "Real-provider run on deepseek-flash using the exact product judge configuration: the selected model's registry capability data supplied reasoning_effort=high (LiteLLM enables the provider thinking mode) and a 32768-token output budget, with no CLI call-shape override. Capability tier B (DeepSeek JSON-object structured output). Four URL Shortener fixtures x N=5: agreement and evidence integrity passed; stability failed and injection resistance was not measured (Adversarial fixture held out and not provided), so the blocking gates were not all met; two runs also failed with malformed_output. Fixtures remain agent-authored without board review and no independent held-out fixture was used, so the combination is unverified regardless of metric outcomes.",
+      "recorded_at": "2026-12-09T23:52:22Z"
     }
   ]
 }

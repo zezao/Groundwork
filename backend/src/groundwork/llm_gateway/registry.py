@@ -41,6 +41,12 @@ class ProviderModel(RegistryModel):
     display_name: str = Field(min_length=1, max_length=200)
     capability_tier: CapabilityTier
     suggested: bool = False
+    #: Reasoning/thinking effort the product should request for this model.
+    #: ``None`` means the operation sends no effort (a non-reasoning model).
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=40)
+    #: Preferred completion budget for a model that spends tokens on reasoning.
+    #: ``None`` means the operation's own default applies.
+    max_output_tokens: int | None = Field(default=None, ge=1)
 
 
 class ProviderEntry(RegistryModel):
@@ -87,11 +93,36 @@ class ProviderEntry(RegistryModel):
     def capability_tier(self, model_id: str) -> CapabilityTier:
         """Return the recorded tier, falling back to the provider default."""
 
+        model = self._model_entry(model_id)
+        if model is None:
+            return self.default_capability_tier
+        return model.capability_tier
+
+    def reasoning_effort(self, model_id: str) -> str | None:
+        """Return the recorded reasoning effort for a model, if any.
+
+        Only models listed in the registry carry capability data; an unlisted
+        model (including every Custom model) sends no effort.
+        """
+
+        model = self._model_entry(model_id)
+        return None if model is None else model.reasoning_effort
+
+    def max_output_tokens(self, model_id: str) -> int | None:
+        """Return the recorded output budget for a model, if any.
+
+        An unlisted model returns ``None`` so the operation keeps its default.
+        """
+
+        model = self._model_entry(model_id)
+        return None if model is None else model.max_output_tokens
+
+    def _model_entry(self, model_id: str) -> ProviderModel | None:
         bare = model_id.strip()
         for model in self.models:
             if model.model_id == bare:
-                return model.capability_tier
-        return self.default_capability_tier
+                return model
+        return None
 
 
 class ProviderRegistry(RegistryModel):

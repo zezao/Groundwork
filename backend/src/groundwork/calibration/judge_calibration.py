@@ -55,8 +55,9 @@ from groundwork.evaluation.judge import (
     JudgeCallStructure,
     JudgeRunner,
     build_projection,
+    judge_generation_settings,
 )
-from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION, MAX_JUDGE_TOKENS
+from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION
 from groundwork.evaluation.static_findings import (
     CHECK_KIND_SET_VERSION,
     compute_static_findings,
@@ -361,10 +362,9 @@ async def run_judge_calibration(
         raise CalibrationRunError("the run count must be at least 1")
     if judge_max_output_tokens is not None and judge_max_output_tokens < 1:
         raise CalibrationRunError("the judge output-token budget must be positive")
-    if reasoning_effort is not None:
-        # The effort is a call-shape choice, not a prompt/rubric/schema change.
-        # It rides on the resolved target so the gateway forwards it unchanged.
-        target = target.model_copy(update={"reasoning_effort": reasoning_effort})
+    # An explicit effort or budget is a calibration-only call-shape override.
+    # Without one, the run uses the exact product configuration derived from the
+    # selected model's registry capability data.
     output_tokens = judge_max_output_tokens
     if output_tokens is None and reasoning_effort is not None:
         output_tokens = DEFAULT_REASONING_OUTPUT_TOKENS
@@ -385,6 +385,16 @@ async def run_judge_calibration(
             "the configured provider is not enabled in the registry"
         )
     tier = provider.capability_tier(target.model)
+    settings = judge_generation_settings(
+        target,
+        registry,
+        max_output_tokens=output_tokens,
+        reasoning_effort=reasoning_effort,
+    )
+    if target.reasoning_effort != settings.reasoning_effort:
+        target = target.model_copy(
+            update={"reasoning_effort": settings.reasoning_effort}
+        )
 
     prepared = _prepare_fixtures(
         manifest=manifest,
@@ -406,7 +416,8 @@ async def run_judge_calibration(
         gateway,
         _fixed_target(target),
         call_structure=call_structure,
-        max_output_tokens=output_tokens or MAX_JUDGE_TOKENS,
+        max_output_tokens=settings.max_output_tokens,
+        reasoning_effort=settings.reasoning_effort,
     )
 
     run_results: list[FixtureRun] = []
@@ -504,9 +515,9 @@ async def run_judge_calibration(
         model=target.model,
         capability_tier=tier.value,
         call_structure=call_structure,
-        reasoning_effort=target.reasoning_effort,
+        reasoning_effort=settings.reasoning_effort,
         runs_per_fixture=runs,
-        judge_max_output_tokens=output_tokens or MAX_JUDGE_TOKENS,
+        judge_max_output_tokens=settings.max_output_tokens,
         versions=_versions(profile, manifest),
         call_counts=CalibrationCallCounts(
             fixtures=len(prepared),
@@ -543,7 +554,7 @@ async def run_judge_calibration(
             failed,
             held_out_used,
             call_structure,
-            target.reasoning_effort,
+            settings.reasoning_effort,
         ),
     )
     return report

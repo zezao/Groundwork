@@ -47,6 +47,33 @@ def test_deepseek_flash_is_registered_at_tier_b() -> None:
     assert deepseek.capability_tier("deepseek-flash") is CapabilityTier.B
 
 
+def test_reasoning_capability_data_is_read_per_model() -> None:
+    deepseek = get_registry().get("deepseek")
+
+    assert deepseek.reasoning_effort("deepseek-flash") == "high"
+    assert deepseek.max_output_tokens("deepseek-flash") == 32_768
+    # A reasoning model that thinks by default still gets output headroom but
+    # does not need the product to request an effort.
+    assert deepseek.reasoning_effort("deepseek-reasoner") is None
+    assert deepseek.max_output_tokens("deepseek-reasoner") == 32_768
+    # A non-reasoning model keeps the operation default.
+    assert deepseek.reasoning_effort("deepseek-chat") is None
+    assert deepseek.max_output_tokens("deepseek-chat") is None
+    # Unlisted models carry no capability data.
+    assert deepseek.reasoning_effort("future-model") is None
+    assert deepseek.max_output_tokens("future-model") is None
+
+
+def test_model_capability_rejects_a_non_positive_output_budget() -> None:
+    with pytest.raises(ValidationError):
+        ProviderModel(
+            model_id="m",
+            display_name="M",
+            capability_tier=CapabilityTier.B,
+            max_output_tokens=0,
+        )
+
+
 def test_custom_defaults_to_tier_c() -> None:
     custom = get_registry().get("custom")
     assert custom.capability_tier("some-local-model") is CapabilityTier.C
