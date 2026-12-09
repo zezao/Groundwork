@@ -48,7 +48,9 @@ export function ShellHeader({
   onViewScorecard,
 }: ShellHeaderProps) {
   const problemTitle = workbench.problem?.title ?? "No problem";
-  const phase = workbench.session?.current_phase ?? 1;
+  // Pin the pill to the furthest phase reached, not the drawer tab currently
+  // open, so revisiting Scope or Schema does not rewind it to an earlier phase.
+  const phase = workbench.session?.unlocked_phase ?? 1;
   const phaseName = PHASE_NAMES[phase] ?? PHASE_NAMES[1];
 
   return (

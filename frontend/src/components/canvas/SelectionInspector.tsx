@@ -19,7 +19,7 @@ import {
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { Combobox } from "../editor/Combobox";
-import { Disclosure, TextField } from "../editor/Fields";
+import { Disclosure, TextAreaField, TextField } from "../editor/Fields";
 import type { CanvasSelectionState } from "./adapter";
 import { RoleGlyph } from "./RoleGlyph";
 
@@ -82,9 +82,10 @@ function AnnotationList({
       </span>
       {values.map((value, index) => (
         <div key={index} className="flex items-start gap-1">
-          <TextField
+          <TextAreaField
             label={`${label} ${index + 1}`}
             hideLabel
+            rows={1}
             value={value}
             onValueChange={(next) =>
               onChange(values.map((entry, i) => (i === index ? next : entry)))
@@ -419,7 +420,6 @@ function NodeInspector({
   node,
   document,
   onSetNode,
-  onDeleteNode,
   onDeleteEdge,
   onSelectEdge,
   onConnect,
@@ -427,7 +427,6 @@ function NodeInspector({
   node: GraphNode;
   document: GraphDocument;
   onSetNode: (patch: Partial<GraphNode>) => void;
-  onDeleteNode: () => void;
   onDeleteEdge: (edgeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
   onConnect: (targetId: string) => void;
@@ -569,19 +568,6 @@ function NodeInspector({
           )}
         </div>
       </div>
-
-      <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
-        <button
-          type="button"
-          onClick={onDeleteNode}
-          className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
-        >
-          Delete component
-        </button>
-        <span className="truncate font-mono text-mono-sm text-on-surface-variant">
-          id: {node.id}
-        </span>
-      </div>
     </>
   );
 }
@@ -589,11 +575,9 @@ function NodeInspector({
 function EdgeInspector({
   edge,
   onSetEdge,
-  onDeleteEdge,
 }: {
   edge: GraphEdge;
   onSetEdge: (patch: Partial<GraphEdge>) => void;
-  onDeleteEdge: () => void;
 }) {
   return (
     <>
@@ -609,11 +593,12 @@ function EdgeInspector({
 
       <Disclosure summary="More details" optional defaultOpen>
         <ProtocolFields edge={edge} onSetEdge={onSetEdge} />
-        <TextField
+        <TextAreaField
           label="Purpose"
           value={edge.purpose ?? ""}
           onValueChange={(value) => onSetEdge({ purpose: value })}
           optional
+          rows={2}
         />
         <AnnotationList
           label="Annotations"
@@ -621,19 +606,6 @@ function EdgeInspector({
           onChange={(annotations) => onSetEdge({ annotations })}
         />
       </Disclosure>
-
-      <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
-        <button
-          type="button"
-          onClick={onDeleteEdge}
-          className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
-        >
-          Delete edge
-        </button>
-        <span className="truncate font-mono text-mono-sm text-on-surface-variant">
-          id: {edge.id}
-        </span>
-      </div>
     </>
   );
 }
@@ -809,7 +781,6 @@ export function SelectionInspector({
             node={singleNode}
             document={document}
             onSetNode={(patch) => onSetNode(singleNode.id, patch)}
-            onDeleteNode={() => onDeleteNodes([singleNode.id])}
             onDeleteEdge={(edgeId) => onDeleteEdges([edgeId])}
             onSelectEdge={onSelectEdge}
             onConnect={(targetId) => onConnect(singleNode.id, targetId)}
@@ -820,7 +791,6 @@ export function SelectionInspector({
           <EdgeInspector
             edge={singleEdge}
             onSetEdge={(patch) => onSetEdge(singleEdge.id, patch)}
-            onDeleteEdge={() => onDeleteEdges([singleEdge.id])}
           />
         ) : null}
 
@@ -832,6 +802,34 @@ export function SelectionInspector({
           />
         ) : null}
       </div>
+
+      {singleNode !== undefined ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2">
+          <button
+            type="button"
+            onClick={() => onDeleteNodes([singleNode.id])}
+            className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+          >
+            Delete component
+          </button>
+          <span className="truncate font-mono text-mono-sm text-on-surface-variant">
+            id: {singleNode.id}
+          </span>
+        </div>
+      ) : singleEdge !== undefined ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2">
+          <button
+            type="button"
+            onClick={() => onDeleteEdges([singleEdge.id])}
+            className="font-label text-label-sm text-error motion-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+          >
+            Delete edge
+          </button>
+          <span className="truncate font-mono text-mono-sm text-on-surface-variant">
+            id: {singleEdge.id}
+          </span>
+        </div>
+      ) : null}
     </aside>
   );
 }

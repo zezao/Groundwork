@@ -59,11 +59,11 @@ export function CanvasPane({
           <span className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
             Architecture
           </span>
+          <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
+            {nodes.length} {nodes.length === 1 ? "node" : "nodes"} ·{" "}
+            {edges.length} {edges.length === 1 ? "edge" : "edges"}
+          </span>
         </div>
-        <span className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 font-mono text-mono-sm text-on-surface-variant">
-          {nodes.length} {nodes.length === 1 ? "node" : "nodes"} ·{" "}
-          {edges.length} {edges.length === 1 ? "edge" : "edges"}
-        </span>
       </div>
 
       {hasSession ? (

@@ -1,5 +1,9 @@
 import {
+  useCallback,
+  useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type InputHTMLAttributes,
   type ReactNode,
@@ -96,6 +100,11 @@ export interface TextAreaFieldProps
   onValueChange: (value: string) => void;
   optional?: boolean;
   hideLabel?: boolean;
+  /**
+   * Grow the field downwards so wrapped lines stay visible (spec §6.3 entry
+   * ergonomics). Enabled by default; disable it for fixed-height fields.
+   */
+  autoGrow?: boolean;
 }
 
 export function TextAreaField({
@@ -104,6 +113,7 @@ export function TextAreaField({
   onValueChange,
   optional = false,
   hideLabel = false,
+  autoGrow = true,
   className,
   rows = 2,
   id,
@@ -111,6 +121,39 @@ export function TextAreaField({
 }: TextAreaFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastWidthRef = useRef(0);
+
+  const fitHeight = useCallback(() => {
+    const element = textareaRef.current;
+    if (!autoGrow || element === null) {
+      return;
+    }
+    element.style.height = "auto";
+    if (element.scrollHeight > 0) {
+      element.style.height = `${element.scrollHeight}px`;
+    }
+    lastWidthRef.current = element.offsetWidth;
+  }, [autoGrow]);
+
+  useLayoutEffect(() => {
+    fitHeight();
+  }, [fitHeight, value]);
+
+  useEffect(() => {
+    const element = textareaRef.current;
+    if (!autoGrow || element === null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (element.offsetWidth !== lastWidthRef.current) {
+        fitHeight();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [autoGrow, fitHeight]);
+
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {hideLabel ? null : (
@@ -119,12 +162,16 @@ export function TextAreaField({
         </FieldLabel>
       )}
       <textarea
+        ref={textareaRef}
         id={inputId}
         value={value}
         rows={rows}
         aria-label={hideLabel ? label : undefined}
         onChange={(event) => onValueChange(event.target.value)}
-        className={cn(inputClasses, "resize-y")}
+        className={cn(
+          inputClasses,
+          autoGrow ? "resize-none overflow-hidden" : "resize-y",
+        )}
         {...props}
       />
     </div>

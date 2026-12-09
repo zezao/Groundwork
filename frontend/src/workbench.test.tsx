@@ -22,6 +22,33 @@ function changeByLabel(label: string, value: string): void {
 }
 
 describe("workbench Phase 1 and Phase 2 editors", () => {
+  it("pins the phase pill to the furthest phase reached, not the open tab", async () => {
+    const session = makeSession({ current_phase: 1, unlocked_phase: 3 });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Add requirement" });
+    expect(screen.getByText("Phase 3 · Architecture")).toBeInTheDocument();
+    expect(screen.queryByText("Phase 1 · Scoping")).toBeNull();
+  });
+
+  it("expands a collapsed requirement by clicking its row, not only the arrow", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    changeByLabel("Functional requirement 1", "Create short links");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
+    expect(screen.queryByLabelText("Functional requirement 1")).toBeNull();
+
+    fireEvent.click(screen.getByText("Create short links"));
+    const field = screen.getByLabelText("Functional requirement 1");
+    expect(field.tagName).toBe("TEXTAREA");
+  });
+
   it("starts a session, completes the Phase 1 gate, and unlocks Phase 2", async () => {
     const api = installFakeApi();
     render(<App />);
