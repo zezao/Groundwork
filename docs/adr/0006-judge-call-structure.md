@@ -52,7 +52,7 @@ Primary same-day comparison (2026-12-09, `deepseek/deepseek-chat`, tier B):
 | Ordering (5 runs) | 5 / 5 pairs | 5 / 5 pairs |
 | Agreement | 209 / 220 (95.0%) | 209 / 220 (95.0%) |
 | Stability gate | pass | **fail** |
-| Evidence retained after anchoring | 649 / 649 | 870 / 870 |
+| Evidence anchored / returned | 649 / 658 | 870 / 880 |
 | Evidence removed by repair | 9 / 658 | 10 / 880 |
 | Accepted only via normalization | 0 | 2 |
 
