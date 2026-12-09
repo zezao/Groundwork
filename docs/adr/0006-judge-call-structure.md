@@ -1,7 +1,7 @@
 # 0006 — Judge call structure
 
-- Status: **Proposed** (cross-module architecture decision; the human owner
-  accepts it by merging this ADR, spec §17.5)
+- Status: **Accepted** (board approved by merging PR #45 on 2026-12-09 per
+  spec §17.5; merge commit `a54ee29`)
 - Date: 2026-12-09
 - Owner: Backend Engineer
 
@@ -114,5 +114,5 @@ service.
 - The URL Shortener stability gate still fails intermittently on the broken
   fixture. Because the fixtures are agent-authored with no held-out fixture,
   every result remains `unverified`; this ADR does not relax any gate.
-- Accepting this ADR requires the human owner to merge the pull request; until
-  then this record is Proposed.
+- The human owner accepted this ADR by merging PR #45 on 2026-12-09 (merge
+  commit `a54ee29`).
