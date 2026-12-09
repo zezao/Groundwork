@@ -162,3 +162,23 @@ async def test_reevaluating_a_revision_keeps_the_prior_evaluation(
         await api_client.get(f"/api/sessions/{session_id}/revisions")
     ).json()
     assert len(revisions) == 1
+
+
+async def test_scorecard_calibration_label_comes_from_the_registry(
+    api_client: AsyncClient, monkeypatch: object
+) -> None:
+    import groundwork.evaluation.service as service
+
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        service,
+        "resolve_calibration_status",
+        lambda **_kwargs: "verified",
+    )
+    session_id = await create_session(api_client)
+    await seed_design(api_client, session_id)
+
+    scorecard = (await submit(api_client, session_id)).json()
+    evaluator = scorecard["evaluator"]
+    assert evaluator["calibration_status"] == "verified"
+    assert evaluator["verified"] is True
+    assert "met Groundwork's calibration gates" in evaluator["notice"]

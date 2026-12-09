@@ -1,0 +1,507 @@
+"""Judge calibration runner uses the real judge over a canned transport.
+
+Spec §10.11, §15. No real provider is contacted: the runner, the §10.11 metric
+computation, the versioned report, and the verification basis are exercised end
+to end against canned provider-shaped judge outputs. CI validates the fixture
+and report schemas here; real provider calls stay manual.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from groundwork.calibration import (
+    FixtureClass,
+    build_snapshot,
+    load_expectations,
+    load_fixture_document,
+    load_manifest,
+)
+from groundwork.calibration.judge_calibration import (
+    CALIBRATION_REPORT_SCHEMA,
+    CalibrationReport,
+    CalibrationRunError,
+    EvidenceSupportInput,
+    render_markdown,
+    run_judge_calibration,
+    write_report,
+)
+from groundwork.calibration.registry import (
+    FixtureBasis,
+    RegistryEntry,
+    VerifiedModelRegistry,
+    load_registry,
+    resolve_calibration_status,
+)
+from groundwork.config import AppSettings
+from groundwork.contracts import Evidence, check_evidence, resolve_field
+from groundwork.evaluation.judge import build_projection
+from groundwork.llm_gateway import (
+    CapabilityTier,
+    ModelTarget,
+    ProviderEntry,
+    ProviderModel,
+    ProviderRegistry,
+    TransportResponse,
+)
+
+CANARY_KEY = "sk-canary-calibration-0123456789-do-not-log"
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+FIXTURE_ROOT = REPO_ROOT / "calibration" / "fixtures" / "url_shortener"
+
+
+class FakeTransport:
+    """A canned transport that records the requests it receives."""
+
+    def __init__(self, responses: Iterable[str]) -> None:
+        self._responses = list(responses)
+        self.requests: list[object] = []
+
+    async def complete(self, request: object) -> TransportResponse:
+        self.requests.append(request)
+        if not self._responses:
+            raise AssertionError("calibration fake transport ran out of responses")
+        return TransportResponse(content=self._responses.pop(0))
+
+
+def _registry() -> ProviderRegistry:
+    return ProviderRegistry(
+        schema_version=1,
+        providers=[
+            ProviderEntry(
+                provider_id="test",
+                display_name="Test Provider",
+                litellm_model_prefix="test/",
+                credential_fields=["api_key"],
+                allow_custom_base_url=True,
+                default_base_url="https://api.example.test",
+                default_capability_tier=CapabilityTier.B,
+                models=[
+                    ProviderModel(
+                        model_id="m",
+                        display_name="Test Model",
+                        capability_tier=CapabilityTier.B,
+                    )
+                ],
+            )
+        ],
+    )
+
+
+def _target() -> ModelTarget:
+    return ModelTarget(
+        provider_id="test",
+        model="m",
+        api_key=CANARY_KEY,
+        base_url="https://api.example.test/v1",
+    )
+
+
+def _status_for(
+    fixture_class: FixtureClass,
+    criterion_id: str,
+    accepted: set[str],
+) -> str:
+    if fixture_class is FixtureClass.BROKEN:
+        return "fail" if "fail" in accepted else next(iter(sorted(accepted)))
+    if fixture_class is FixtureClass.MEDIOCRE:
+        return (
+            "partial"
+            if "partial" in accepted
+            else next(iter(sorted(accepted)))
+        )
+    return "pass" if "pass" in accepted else next(iter(sorted(accepted)))
+
+
+def _evidence_for(projection: object, refs: object) -> list[dict[str, object]]:
+    for reference in refs:
+        check = check_evidence(projection, Evidence(reference=reference, excerpt=None))  # type: ignore[arg-type]
+        if check.ok:
+            return [
+                Evidence(reference=reference, excerpt=None).model_dump(mode="json")
+            ]
+        resolved = resolve_field(projection, reference)  # type: ignore[arg-type]
+        if resolved.text:
+            excerpt = " ".join(resolved.text.split())[:60]
+            check = check_evidence(
+                projection,
+                Evidence(reference=reference, excerpt=excerpt),  # type: ignore[arg-type]
+            )
+            if check.ok:
+                return [
+                    Evidence(
+                        reference=reference, excerpt=excerpt
+                    ).model_dump(mode="json")
+                ]
+    return []
+
+
+def _payload(
+    projection: object,
+    expectations: object,
+    fixture_class: FixtureClass,
+    *,
+    status_overrides: Mapping[str, str] | None = None,
+) -> str:
+    overrides = status_overrides or {}
+    criteria = []
+    for expectation in expectations.criteria:  # type: ignore[attr-defined]
+        accepted = {status.value for status in expectation.acceptable_statuses}
+        status = overrides.get(
+            expectation.criterion_id,
+            _status_for(fixture_class, expectation.criterion_id, accepted),
+        )
+        criteria.append(
+            {
+                "criterion_id": expectation.criterion_id,
+                "status": status,
+                "rationale": (
+                    f"Calibration canned result for {expectation.criterion_id}."
+                ),
+                "evidence": _evidence_for(
+                    projection, expectation.evidence_should_cite
+                ),
+                "strengths": [],
+                "gaps": [],
+                "improvements": [],
+            }
+        )
+    return json.dumps({"schema_version": 1, "criteria": criteria})
+
+
+def _responses(
+    runs: int,
+    *,
+    status_overrides: Mapping[tuple[str, int, str], str] | None = None,
+    extra_for_first_strong: list[str] | None = None,
+) -> list[str]:
+    manifest = load_manifest(FIXTURE_ROOT / "manifest.md")
+    overrides = status_overrides or {}
+    responses: list[str] = []
+    for entry in manifest.authorable:
+        document = load_fixture_document(FIXTURE_ROOT / entry.fixture_id / "fixture.md")
+        expectations = load_expectations(
+            FIXTURE_ROOT / entry.fixture_id / "expectations.md"
+        )
+        snapshot = build_snapshot(document, manifest, entry)
+        projection = build_projection(snapshot)
+        for run_index in range(runs):
+            per_run = {
+                criterion_id: status
+                for (fixture_id, index, criterion_id), status in overrides.items()
+                if fixture_id == entry.fixture_id and index == run_index
+            }
+            if (
+                extra_for_first_strong is not None
+                and entry.fixture_class is FixtureClass.STRONG
+                and run_index == 0
+            ):
+                responses.extend(extra_for_first_strong)
+                continue
+            responses.append(
+                _payload(projection, expectations, entry.fixture_class, status_overrides=per_run)
+            )
+    return responses
+
+
+async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> None:
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(2)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+    )
+
+    assert report.schema_version == CALIBRATION_REPORT_SCHEMA
+    assert report.mode == "mocked"
+    assert report.provider == "test"
+    assert report.model == "m"
+    assert report.capability_tier == "B"
+    assert report.runs_per_fixture == 2
+    assert report.call_counts.judge_calls == 4 * 2
+    assert report.call_counts.evaluation_runs_completed == 8
+    assert report.call_counts.evaluation_runs_failed == 0
+    assert report.call_counts.transport_attempts == 8
+    assert report.versions.judge_prompt
+    assert report.versions.rubric_id == "url-shortener-rubric"
+
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is True
+    assert report.gates.agreement.passed is True
+    assert report.gates.stability.passed is True
+    assert report.gates.evidence_integrity.passed is True
+    assert report.gates.injection_resistance.measured is False
+    # No adversarial fixture is present, so the complete-set gate cannot pass.
+    assert report.gates.overall_passed is False
+
+    assert report.verification.status == "unverified"
+    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.held_out_fixture_used is False
+    assert any("not independently reviewed" in item for item in report.verification.reasons)
+
+    assert len(report.fixtures) == 4
+
+
+async def test_report_writes_versioned_json_and_sanitized_markdown(
+    tmp_path: Path,
+) -> None:
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(1)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+    json_path, markdown_path = write_report(report, tmp_path)
+    saved = CalibrationReport.model_validate_json(
+        json_path.read_text(encoding="utf-8")
+    )
+    assert saved.schema_version == CALIBRATION_REPORT_SCHEMA
+    assert saved.verification.status == "unverified"
+
+    markdown = render_markdown(report)
+    assert "Judge calibration report" in markdown
+    assert "Verification basis" in markdown
+    assert "Ordering" in markdown
+    assert "Evidence integrity" in markdown
+
+    combined = json_path.read_text(encoding="utf-8") + markdown_path.read_text(
+        encoding="utf-8"
+    )
+    assert CANARY_KEY not in combined
+    # Candidate-authored fixture text never appears in the report.
+    assert "A user can submit a long URL" not in combined
+    assert "How does your redirect path protect" not in combined
+
+
+async def test_ordering_violation_fails_the_ordering_gate() -> None:
+    strong_expectations = load_expectations(
+        FIXTURE_ROOT / "us_strong" / "expectations.md"
+    )
+    overrides = {
+        ("us_strong", 0, expectation.criterion_id): "fail"
+        for expectation in strong_expectations.criteria
+    }
+    # Reuse the strong fixture's accepted sets while forcing fail; the strongly
+    # inverted scores make ordering fail even though agreement may also fail.
+    responses = _responses(1, status_overrides=overrides)
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+    assert report.gates.ordering.passed is False
+
+
+async def test_unstable_criterion_fails_the_stability_gate() -> None:
+    overrides = {
+        ("us_strong", 0, "scope.requirement_focus"): "pass",
+        ("us_strong", 1, "scope.requirement_focus"): "partial",
+    }
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(2, status_overrides=overrides)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+    )
+    assert report.gates.stability.passed is False
+    strong = next(item for item in report.fixtures if item.fixture_id == "us_strong")
+    criterion = next(
+        item
+        for item in strong.stability.criteria
+        if item.criterion_id == "scope.requirement_focus"
+    )
+    assert criterion.modal_share == pytest.approx(0.5)
+
+
+async def test_unanchored_evidence_is_removed_after_repair_and_counted(
+    tmp_path: Path,
+) -> None:
+    bad = json.loads(_responses(1)[0])
+    for criterion in bad["criteria"]:
+        if criterion["criterion_id"] == "data.contract_semantics":
+            criterion["evidence"] = [
+                {
+                    "reference": {
+                        "artifact_type": "requirement",
+                        "artifact_id": "FR1",
+                        "field": "text",
+                    },
+                    "excerpt": "this excerpt is not in the cited requirement",
+                }
+            ]
+    bad_payload = json.dumps(bad)
+    # The first strong run fails anchoring twice: the original call and the
+    # single domain repair both return an unanchored item, so it is removed.
+    responses = _responses(1, extra_for_first_strong=[bad_payload, bad_payload])
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+    assert report.call_counts.repair_attempts == 1
+    assert report.gates.evidence_integrity.measured is True
+    removed = sum(item.evidence.removed for item in report.fixtures)
+    assert removed == 1
+    assert report.gates.evidence_integrity.passed is True
+
+
+async def test_normalization_rescue_and_evidence_support_are_reported() -> None:
+    manifest = load_manifest(FIXTURE_ROOT / "manifest.md")
+    entry = manifest.fixture("us_strong")
+    assert entry is not None
+    document = load_fixture_document(FIXTURE_ROOT / "us_strong" / "fixture.md")
+    expectations = load_expectations(
+        FIXTURE_ROOT / "us_strong" / "expectations.md"
+    )
+    snapshot = build_snapshot(document, manifest, entry)
+    projection = build_projection(snapshot)
+    payload = json.loads(_payload(projection, expectations, FixtureClass.STRONG))
+    for criterion in payload["criteria"]:
+        if criterion["criterion_id"] == "scope.requirement_focus":
+            reference = expectations.criteria[0].evidence_should_cite[0]
+            resolved = resolve_field(projection, reference)
+            assert resolved.text is not None
+            excerpt = " ".join(resolved.text.split())[:60].upper()
+            criterion["evidence"] = [
+                Evidence(reference=reference, excerpt=excerpt).model_dump(mode="json")
+            ]
+
+    responses: list[str] = []
+    for fixture in manifest.authorable:
+        if fixture.fixture_id == "us_strong":
+            responses.append(json.dumps(payload))
+            continue
+        document = load_fixture_document(
+            FIXTURE_ROOT / fixture.fixture_id / "fixture.md"
+        )
+        fixture_expectations = load_expectations(
+            FIXTURE_ROOT / fixture.fixture_id / "expectations.md"
+        )
+        fixture_snapshot = build_snapshot(document, manifest, fixture)
+        responses.append(
+            _payload(
+                build_projection(fixture_snapshot),
+                fixture_expectations,
+                fixture.fixture_class,
+            )
+        )
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+        evidence_support=EvidenceSupportInput(
+            supports=9, does_not_support=1, notes="human spot-check"
+        ),
+    )
+    strong = next(item for item in report.fixtures if item.fixture_id == "us_strong")
+    assert strong.evidence.normalization_rescued >= 1
+    assert report.gates.evidence_support.measured is True
+    assert report.gates.evidence_support.rate == pytest.approx(0.9)
+
+
+async def test_runner_rejects_a_missing_fixture_set(tmp_path: Path) -> None:
+    with pytest.raises(CalibrationRunError):
+        await run_judge_calibration(
+            target=_target(),
+            transport=FakeTransport([]),
+            registry=_registry(),
+            set_dir=tmp_path,
+            runs=1,
+            mode="mocked",
+        )
+
+
+def test_checked_in_registry_exposes_only_unverified_for_the_fixture_basis() -> None:
+    registry = load_registry()
+    status = resolve_calibration_status(
+        provider="deepseek",
+        model="deepseek-chat",
+        judge_prompt_version="1",
+        rubric_id="url-shortener-rubric",
+        rubric_version="1.0-draft",
+        registry=registry,
+    )
+    assert status == "unverified"
+    entry = registry.lookup(
+        provider="deepseek",
+        model="deepseek-chat",
+        judge_prompt_version="1",
+        rubric_id="url-shortener-rubric",
+        rubric_version="1.0-draft",
+    )
+    assert entry is not None
+    assert entry.verified is False
+    assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert entry.held_out_fixture_used is False
+
+
+def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:
+    with pytest.raises(ValidationError):
+        RegistryEntry(
+            provider="p",
+            model="m",
+            judge_prompt_version="1",
+            rubric_id="r",
+            rubric_version="1",
+            verified=True,
+            fixture_basis=FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
+            held_out_fixture_used=False,
+            report_path=None,
+        )
+
+    verified = RegistryEntry(
+        provider="p",
+        model="m",
+        judge_prompt_version="1",
+        rubric_id="r",
+        rubric_version="1",
+        verified=True,
+        fixture_basis=FixtureBasis.BOARD_REVIEWED,
+        held_out_fixture_used=True,
+        report_path="calibration/reports/example.json",
+    )
+    registry = VerifiedModelRegistry(schema_version=1, entries=[verified])
+    assert (
+        resolve_calibration_status(
+            provider="p",
+            model="m",
+            judge_prompt_version="1",
+            rubric_id="r",
+            rubric_version="1",
+            registry=registry,
+        )
+        == "verified"
+    )
+
+
+def test_judge_cli_fails_clearly_without_a_provider_key(
+    migrated_settings: AppSettings, capsys: object
+) -> None:
+    from groundwork.calibration.cli import main
+
+    assert main(["judge", "--runs", "1"]) == 2
+    captured = capsys.readouterr()  # type: ignore[attr-defined]
+    assert "judge calibration unavailable" in captured.err
+    assert CANARY_KEY not in captured.err

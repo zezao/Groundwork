@@ -25,6 +25,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from groundwork.calibration.registry import resolve_calibration_status
 from groundwork.catalog import (
     UnknownInterviewerProfileError,
     UnknownProblemError,
@@ -532,9 +533,15 @@ async def _run_evaluation(
     evaluation.evaluator_label = f"{run.metadata.provider_id}/{run.metadata.model}"
     evaluation.is_mock = False
     evaluation.evaluator_kind = "model"
-    # The verified-model registry lands with the calibration runner (spec §10.11);
-    # until then every combination is honestly unverified.
-    evaluation.calibration_status = "unverified"
+    # Resolve the label from the checked-in registry for this exact
+    # (provider, model, judge prompt, rubric) combination (spec §10.11).
+    evaluation.calibration_status = resolve_calibration_status(
+        provider=run.metadata.provider_id,
+        model=run.metadata.model,
+        judge_prompt_version=JUDGE_PROMPT_VERSION,
+        rubric_id=profile.rubric_id,
+        rubric_version=profile.rubric_version,
+    )
     evaluation.judge_prompt_version = JUDGE_PROMPT_VERSION
     evaluation.evaluation_schema_version = EVALUATION_SCHEMA_VERSION
     evaluation.check_kind_set_version = CHECK_KIND_SET_VERSION
