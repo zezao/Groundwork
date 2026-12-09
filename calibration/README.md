@@ -136,10 +136,38 @@ Registry and basis:
   `(provider, model, judge-prompt version, rubric id, rubric version)` lookup.
 - The URL Shortener fixtures are agent-authored and were not independently
   reviewed; no independent held-out fixture is used. The registry records that
-  basis and lists the combination as `unverified`. Only a board-reviewed run with
-  a held-out fixture and a report link may be marked `verified`.
+  basis and lists the combination as `unverified`.
 - `--held-out-dir PATH` runs a board-held-out fixture kept outside the repository.
 - `--evidence-support PATH` supplies aggregate human spot-check counts, so the
   report never contains evidence text.
 
 `make calibration-check` also validates the registry schema offline.
+
+## Acceptance basis and the verified label
+
+`docs/judge-calibration.md` owns the full wording. In short:
+
+- **Current basis.** The checked-in URL Shortener fixtures were drafted by
+  implementing agents and were not independently reviewed by the board, and no
+  independent held-out fixture exists or was run (the manifest reserves
+  `us_adversarial` as the held-out class but its content is not in this
+  repository). Under §10.11 this caps every result on the set at `unverified`,
+  and the default `deepseek/deepseek-chat` combination is not listed as
+  `verified`.
+- **What `verified` claims.** For one exact `(provider, model, judge-prompt,
+  rubric)` combination, that it met the §10.11 gates on a small board-reviewed
+  set that included an independent held-out fixture, measured through the real
+  provider.
+- **What it does not claim.** Accuracy in general, freedom from bias outside the
+  small fixture set, or third-party/independent review. The set has one fixture
+  per class; a pass is evidence against noise and conformity bias, not a quality
+  guarantee. The held-out fixture guards against agent overfitting, not owner
+  tuning when the board also writes the rubric and prompt.
+- **How to earn it.** The board reviews the fixture content and expectations (or
+  authors them), supplies a held-out fixture kept outside the repository and
+  every agent workspace, and a real-provider calibration run over the reviewed
+  set plus that fixture meets every blocking gate and writes a linked report; the
+  registry then gains a `verified` entry with a board-reviewed basis,
+  `held_out_fixture_used: true`, and the report link. Any later change to the
+  prompt, rubric, evaluation schema, projection version, excerpt normalization,
+  or default model requires re-running calibration.

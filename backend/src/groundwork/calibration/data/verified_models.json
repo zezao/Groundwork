@@ -4,7 +4,8 @@
     "The URL Shortener calibration fixtures were drafted by implementing agents and have not been independently reviewed by the board.",
     "No independent held-out fixture was authored or used for the URL Shortener set.",
     "Under spec 10.11 these facts cap every result measured on the set at unverified, so no (provider, model, judge-prompt, rubric) combination is listed as verified.",
-    "A real-provider acceptance run and board review are required before an entry may be marked verified; the runner and report record this basis explicitly."
+    "A verified entry claims only that one exact combination met the spec 10.11 gates on a small board-reviewed set with an independent held-out fixture, measured through the real provider; it does not claim accuracy in general or third-party review. The held-out fixture guards against agent overfitting, not owner tuning.",
+    "To earn verified: the board reviews the fixture content and expectations (or authors them), supplies an independent held-out fixture kept outside the repository and every agent workspace, and a real-provider calibration run over the reviewed set plus that fixture meets every blocking gate and writes the linked report_path. The runner and report record this basis explicitly; changing the prompt, rubric, evaluation schema, projection version, excerpt normalization, or default model requires re-running calibration."
   ],
   "entries": [
     {
