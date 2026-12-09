@@ -5,7 +5,7 @@ SHELL := /bin/bash
 STITCH_PLAYWRIGHT_VERSION := 1.65.2
 STITCH_RENDER_CACHE ?= $(HOME)/.cache/groundwork/stitch-render
 
-.PHONY: install dev test lint typecheck build stitch-screens hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check counters conformance clean
+.PHONY: install dev test lint typecheck build stitch-screens hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check calibration-judge counters conformance clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -63,6 +63,9 @@ calibration: ## Run the calibration fixture CLI (ARGS="validate|convert|check|co
 
 calibration-check: ## Validate and convert fixtures offline (no provider calls).
 	uv run calibration check
+
+calibration-judge: migrate ## Run the URL Shortener judge calibration suite (real provider; manual).
+	uv run calibration judge $(ARGS)
 
 counters: migrate ## Print durable per-rule rejection and per-operation normalization counts.
 	uv run calibration counters

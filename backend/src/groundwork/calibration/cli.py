@@ -15,6 +15,10 @@ Commands:
   conformance suite on the real provider and writes a versioned JSON and
   Markdown report. It fails clearly when no provider key is configured and is
   never called from CI (spec §10.11).
+* ``calibration judge`` runs the URL Shortener judge calibration suite on the
+  real provider (N = 5 runs per fixture by default), computes the §10.11
+  metrics, and writes a versioned JSON and Markdown report. It is manual and is
+  never called from CI.
 """
 
 from __future__ import annotations
@@ -42,7 +46,18 @@ from .conformance import (
 )
 from .counters import CounterReadError, read_counters
 from .errors import ValidationIssue, has_errors, render_issues
+from .judge_calibration import (
+    DEFAULT_RUNS,
+    CalibrationRunError,
+    EvidenceSupportInput,
+    load_evidence_support,
+    run_judge_calibration,
+)
+from .judge_calibration import (
+    write_report as write_judge_report,
+)
 from .manifest import MANIFEST_FILENAME
+from .registry import RegistryError, load_registry
 
 DEFAULT_ROOT = Path("calibration/fixtures")
 DEFAULT_OUT = Path("calibration/generated")
@@ -155,6 +170,47 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="calibration fixture root holding <fixture_id>/fixture.md",
     )
+
+    judge = subcommands.add_parser(
+        "judge",
+        help=(
+            "Run the URL Shortener judge calibration suite on the real provider "
+            "(manual; never run in CI)."
+        ),
+    )
+    judge.add_argument(
+        "--set",
+        type=Path,
+        default=None,
+        help="calibration set directory holding manifest.md (default: URL Shortener)",
+    )
+    judge.add_argument(
+        "--out",
+        type=Path,
+        default=Path("calibration/reports"),
+        help="report directory (default: calibration/reports)",
+    )
+    judge.add_argument(
+        "--runs",
+        type=int,
+        default=DEFAULT_RUNS,
+        help=f"runs per fixture (default: {DEFAULT_RUNS})",
+    )
+    judge.add_argument(
+        "--held-out-dir",
+        type=Path,
+        default=None,
+        help=(
+            "directory holding the board's held-out fixture "
+            "(<fixture_id>/fixture.md + expectations.md); never committed"
+        ),
+    )
+    judge.add_argument(
+        "--evidence-support",
+        type=Path,
+        default=None,
+        help="JSON file with aggregate human evidence-support counts",
+    )
     return parser
 
 
@@ -170,6 +226,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _counters()
     if args.command == "conformance":
         return _conformance(args)
+    if args.command == "judge":
+        return _judge(args)
     return _check(args.paths, out=args.out, require_complete=args.require_complete)
 
 
@@ -230,6 +288,63 @@ async def _run_conformance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _judge(args: argparse.Namespace) -> int:
+    try:
+        evidence_support = (
+            load_evidence_support(args.evidence_support)
+            if args.evidence_support is not None
+            else None
+        )
+    except CalibrationRunError as exc:
+        print(f"judge calibration input error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        return asyncio.run(_run_judge(args, evidence_support))
+    except CalibrationRunError as exc:
+        print(f"judge calibration input error: {exc}", file=sys.stderr)
+        return 1
+
+
+async def _run_judge(
+    args: argparse.Namespace, evidence_support: EvidenceSupportInput | None
+) -> int:
+    app_settings = get_settings()
+    engine, settings_service = build_settings_service(app_settings)
+    try:
+        try:
+            target = await settings_service.resolve_target()
+        except (SettingsError, SecretStoreError) as exc:
+            print(f"judge calibration unavailable: {exc}", file=sys.stderr)
+            return 2
+        except SQLAlchemyError:
+            print(
+                "judge calibration unavailable: the local database is not ready; "
+                "run make migrate",
+                file=sys.stderr,
+            )
+            return 2
+        report = await run_judge_calibration(
+            target=target,
+            transport=LiteLLMTransport(),
+            registry=get_registry(),
+            set_dir=args.set,
+            runs=args.runs,
+            mode="live",
+            held_out_dir=args.held_out_dir,
+            evidence_support=evidence_support,
+            progress=lambda line: print(line, file=sys.stderr),
+        )
+    finally:
+        await engine.dispose()
+
+    json_path, markdown_path = write_judge_report(report, args.out)
+    print(f"report_json={json_path}")
+    print(f"report_markdown={markdown_path}")
+    print(f"verification={report.verification.status}")
+    print(f"gates_passed={'yes' if report.gates.overall_passed else 'no'}")
+    return 0
+
+
 def _validate(paths: list[Path], *, require_complete: bool) -> int:
     sets = _resolve_sets(paths)
     if not sets:
@@ -277,6 +392,9 @@ def _check(paths: list[Path], *, out: Path, require_complete: bool) -> int:
     _print_issues(result.issues)
     for path in result.converted:
         print(f"converted {path}")
+    if not _registry_ok():
+        print("calibration check failed", file=sys.stderr)
+        return 1
     if result.ok:
         print(
             f"calibration check passed for {len(result.sets)} set(s) and "
@@ -291,6 +409,19 @@ def _print_issues(issues: list[ValidationIssue]) -> None:
     if not issues:
         return
     print(render_issues(issues), file=sys.stderr)
+
+
+def _registry_ok() -> bool:
+    try:
+        registry = load_registry()
+    except RegistryError as exc:
+        print(f"verified-model registry error: {exc}", file=sys.stderr)
+        return False
+    print(
+        f"verified-model registry: {len(registry.entries)} entr"
+        f"{'y' if len(registry.entries) == 1 else 'ies'}"
+    )
+    return True
 
 
 def _resolve_sets(paths: list[Path]) -> list[Path]:

@@ -107,3 +107,39 @@ Inputs and outputs:
 - `conformance/url_shortener/labeled.json` — the small labeled tier-2
   accept/reject set used for the false-positive and false-negative rates.
 - `reports/` — local report output (ignored by Git).
+
+## Judge calibration run (Milestone 2)
+
+The judge calibration runner calls the real headless judge over the URL
+Shortener fixtures, N = 5 times per fixture by default, and computes the
+spec §10.11 metrics: ordering, agreement, stability, evidence integrity
+(including anchoring-discard and normalization-rescue shares), evidence support,
+and injection resistance where an adversarial fixture is present. It writes a
+versioned JSON and Markdown report under `calibration/reports/`.
+
+```
+make calibration-judge
+# or, equivalently:
+uv run calibration judge --runs 5 --out calibration/reports
+```
+
+The command reads the active provider/model and key the same way the smoke and
+conformance commands do, and exits with a clear, non-secret message when no key
+is configured. **Real provider calls stay out of CI.** CI exercises the runner
+against a canned transport (`backend/tests/calibration/test_judge_calibration.py`)
+and validates the fixture and report schemas offline.
+
+Registry and basis:
+
+- `backend/src/groundwork/calibration/data/verified_models.json` — the checked-in
+  verified-model registry. Evaluation resolves `calibration_status` by exact
+  `(provider, model, judge-prompt version, rubric id, rubric version)` lookup.
+- The URL Shortener fixtures are agent-authored and were not independently
+  reviewed; no independent held-out fixture is used. The registry records that
+  basis and lists the combination as `unverified`. Only a board-reviewed run with
+  a held-out fixture and a report link may be marked `verified`.
+- `--held-out-dir PATH` runs a board-held-out fixture kept outside the repository.
+- `--evidence-support PATH` supplies aggregate human spot-check counts, so the
+  report never contains evidence text.
+
+`make calibration-check` also validates the registry schema offline.

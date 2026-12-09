@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "The URL Shortener calibration fixtures were drafted by implementing agents and have not been independently reviewed by the board.",
+    "No independent held-out fixture was authored or used for the URL Shortener set.",
+    "Under spec 10.11 these facts cap every result measured on the set at unverified, so no (provider, model, judge-prompt, rubric) combination is listed as verified.",
+    "A real-provider acceptance run and board review are required before an entry may be marked verified; the runner and report record this basis explicitly."
+  ],
+  "entries": [
+    {
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "judge_prompt_version": "1",
+      "rubric_id": "url-shortener-rubric",
+      "rubric_version": "1.0-draft",
+      "verified": false,
+      "fixture_basis": "agent_authored_no_board_review",
+      "held_out_fixture_used": false,
+      "report_path": null,
+      "notes": "Recorded to state the agent-authored, non-held-out basis. No real-provider report exists yet; a mocked dry run is not evidence.",
+      "recorded_at": null
+    }
+  ]
+}

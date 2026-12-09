@@ -367,10 +367,14 @@ silent. `evaluate_revision` records the provider, model, capability tier,
 `calibration_status`, judge-prompt/rubric/evaluation-schema versions, the
 evaluation-relevant `semantic_content_hash`, and the design-context fingerprint.
 
-The scorecard always names the provider and model. Until the verified-model
-registry lands with the calibration runner (spec §10.11), every combination is
-`calibration_status = "unverified"`, `verified = false`, and carries the notice
-that the model has not been checked against Groundwork's calibration set. The
+The scorecard always names the provider and model. `calibration_status` is
+resolved from the checked-in verified-model registry by exact
+`(provider, model, judge-prompt version, rubric id, rubric version)` lookup
+(spec §10.11). The current registry lists no verified combination: the URL
+Shortener fixtures are agent-authored without independent review and no held-out
+fixture was used, so the default combination resolves to
+`calibration_status = "unverified"`, `verified = false`, with the notice that the
+model has not been checked against Groundwork's calibration set. The
 `evaluator.kind` is `"model"` and `is_mock` is `false`. Automated tests inject a
 canned gateway transport; no test contacts a provider. The reference solution is
 returned only on a completed evaluation and is therefore unlocked by it, not
