@@ -59,6 +59,68 @@ fixture, and a report link.
 The current URL Shortener fixtures were drafted by implementing agents and were
 not independently reviewed; no held-out fixture was used. The registry notes
 record that basis and the default `deepseek/deepseek-chat` combination is listed
-as unverified. A real-provider acceptance run and board review are required
-before any entry may be marked verified. Held-out fixtures are never in this
-repository or any agent workspace, and agents never tune against them.
+as unverified. Held-out fixtures are never in this repository or any agent
+workspace, and agents never tune against them.
+
+## What `verified` does and does not claim
+
+The label is deliberately narrow. For one exact `(provider, model,
+judge-prompt version, rubric id, rubric version)` combination, `verified`
+claims only that:
+
+- the combination was measured against Groundwork's URL Shortener calibration
+  set through the real provider (never CI or a mocked transport) and met every
+  blocking §10.11 gate; and
+- the set used for that measurement was board-reviewed and included an
+  independent held-out fixture, as the registry validator enforces.
+
+It does **not** claim that the judge is accurate in general, unbiased outside
+the fixture set, or reviewed by a third party. The gates are a small-sample
+check: the URL Shortener set has one authored fixture each for Strong, Mediocre,
+Broken, and Unconventional but valid, plus one reserved held-out Adversarial
+class, so a pass shows only that the judge ordered and agreed with that small
+set. It is evidence against noise and conformity bias, not a guarantee of
+quality on arbitrary submissions.
+
+When the board writes or reviews the fixtures and expectations, the same owner
+also writes the rubric and prompt changes, so the held-out fixture guards
+against agent overfitting, not against owner tuning. The label's wording must
+not imply independent third-party validation.
+
+`unverified` is the honest, visible default and is not a failure. It covers every
+Custom entry, every combination absent from the registry, every combination
+measured only on agent-authored fixtures, and every entry whose prompt, rubric,
+evaluation schema, projection version, excerpt normalization, or default model
+has since changed.
+
+## The current basis (Milestone 2)
+
+The checked-in URL Shortener set is **agent-authored and not independently
+reviewed by the board**. The manifest reserves `us_adversarial` as the held-out
+class, but no independent held-out fixture content exists in this repository or
+any agent workspace and none was run. Under §10.11 those two facts cap every
+result measured on this set at `unverified`, so the default
+`deepseek/deepseek-chat` combination is **not** listed as `verified`. The
+calibration report's verification-basis block and the registry notes record the
+same basis.
+
+## How to earn `verified`
+
+`verified` is earned only through the board-owned acceptance path:
+
+1. The board reviews the drafted fixture content and per-criterion expectations,
+   or authors them, so the set is no longer agent-authored-without-review.
+2. The board provides an independent held-out fixture kept outside the
+   repository and every agent workspace, and gives the runner its path at
+   acceptance; the repository records only its ID and class.
+3. A real-provider calibration run over the reviewed set plus the held-out
+   fixture meets every §10.11 blocking gate and writes a linked report.
+4. The registry gains a `verified` entry for the exact combination with a
+   board-reviewed basis, `held_out_fixture_used: true`, and the report link. The
+   validator rejects a `verified` entry that cannot show that basis, so the
+   label cannot be inflated by editing a single boolean.
+
+Any later change to the judge prompt, rubric, evaluation schema,
+`GraphContextProjection` or `DesignContextProjection` version, excerpt
+normalization, or default model requires re-running calibration before release;
+older registry entries stop matching and revert to `unverified` automatically.
