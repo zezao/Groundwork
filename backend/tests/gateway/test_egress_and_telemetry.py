@@ -77,6 +77,37 @@ def _request() -> TransportRequest:
     )
 
 
+async def test_litellm_transport_forwards_reasoning_effort(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module, calls = _fake_litellm()
+    monkeypatch.setitem(sys.modules, "litellm", module)
+    request = TransportRequest(
+        provider_id="deepseek",
+        model="deepseek/deepseek-flash",
+        api_key=CANARY_KEY,
+        messages=(ModelMessage(role="user", content=CANARY_PROMPT),),
+        base_url=_BASE_URL,
+        reasoning_effort="high",
+        timeout_seconds=5.0,
+    )
+
+    await LiteLLMTransport().complete(request)
+
+    assert calls[0]["reasoning_effort"] == "high"
+
+
+async def test_litellm_transport_omits_reasoning_effort_when_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module, calls = _fake_litellm()
+    monkeypatch.setitem(sys.modules, "litellm", module)
+
+    await LiteLLMTransport().complete(_request())
+
+    assert "reasoning_effort" not in calls[0]
+
+
 async def test_litellm_transport_makes_one_call_to_the_configured_target(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

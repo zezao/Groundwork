@@ -40,6 +40,13 @@ def test_deepseek_is_tier_b_per_documented_structured_output() -> None:
     assert deepseek.capability_tier("future-model") is CapabilityTier.B
 
 
+def test_deepseek_flash_is_registered_at_tier_b() -> None:
+    registry = get_registry()
+    deepseek = registry.get("deepseek")
+    assert deepseek.model_string("deepseek-flash") == "deepseek/deepseek-flash"
+    assert deepseek.capability_tier("deepseek-flash") is CapabilityTier.B
+
+
 def test_custom_defaults_to_tier_c() -> None:
     custom = get_registry().get("custom")
     assert custom.capability_tier("some-local-model") is CapabilityTier.C

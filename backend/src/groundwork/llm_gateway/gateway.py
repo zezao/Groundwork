@@ -65,6 +65,9 @@ class ModelTarget(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     api_key: str = Field(repr=False, exclude=True, min_length=1)
     base_url: str | None = Field(default=None, max_length=2_000)
+    #: Optional reasoning/thinking effort (for example ``high``). When set the
+    #: transport forwards it and the provider enables thinking mode.
+    reasoning_effort: str | None = Field(default=None, max_length=40)
 
 
 @dataclass(frozen=True)
@@ -325,6 +328,7 @@ class LLMGateway:
                 response_format=response_format,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                reasoning_effort=target.reasoning_effort,
                 timeout_seconds=self._timeout_seconds,
             )
             try:

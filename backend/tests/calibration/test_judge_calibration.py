@@ -24,6 +24,7 @@ from groundwork.calibration import (
 )
 from groundwork.calibration.judge_calibration import (
     CALIBRATION_REPORT_SCHEMA,
+    DEFAULT_REASONING_OUTPUT_TOKENS,
     CalibrationReport,
     CalibrationRunError,
     EvidenceSupportInput,
@@ -493,6 +494,45 @@ async def test_normalization_rescue_and_evidence_support_are_reported() -> None:
     assert report.gates.evidence_support.rate == pytest.approx(0.9)
 
 
+async def test_reasoning_effort_is_forwarded_and_recorded() -> None:
+    transport = FakeTransport(_responses(1))
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=transport,
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+        reasoning_effort="high",
+    )
+
+    assert report.reasoning_effort == "high"
+    assert report.judge_max_output_tokens == DEFAULT_REASONING_OUTPUT_TOKENS
+    assert transport.requests
+    assert all(
+        getattr(request, "reasoning_effort", None) == "high"
+        for request in transport.requests
+    )
+
+
+async def test_runner_omits_reasoning_effort_by_default() -> None:
+    transport = FakeTransport(_responses(1))
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=transport,
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.reasoning_effort is None
+    assert all(
+        getattr(request, "reasoning_effort", None) is None
+        for request in transport.requests
+    )
+
+
 async def test_runner_rejects_a_missing_fixture_set(tmp_path: Path) -> None:
     with pytest.raises(CalibrationRunError):
         await run_judge_calibration(
@@ -527,6 +567,25 @@ def test_checked_in_registry_exposes_only_unverified_for_the_fixture_basis() -> 
     assert entry.verified is False
     assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
     assert entry.held_out_fixture_used is False
+
+
+def test_checked_in_registry_records_deepseek_flash_as_unverified() -> None:
+    registry = load_registry()
+    entry = registry.lookup(
+        provider="deepseek",
+        model="deepseek-flash",
+        judge_prompt_version="1",
+        rubric_id="url-shortener-rubric",
+        rubric_version="1.0-draft",
+    )
+    assert entry is not None
+    assert entry.verified is False
+    assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert entry.held_out_fixture_used is False
+    assert entry.capability_tier == "B"
+    assert entry.reasoning_effort == "high"
+    assert entry.report_path is not None
+    assert entry.report_path.endswith(".json")
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:

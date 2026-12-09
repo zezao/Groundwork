@@ -37,6 +37,10 @@ class TransportRequest:
     response_format: dict[str, Any] | None = None
     temperature: float = 0.0
     max_tokens: int | None = None
+    #: Provider reasoning/thinking effort. LiteLLM maps a non-``none`` value to
+    #: DeepSeek's ``thinking={"type": "enabled"}`` and forwards the effort level
+    #: (for example ``low``, ``high``, or ``max``).
+    reasoning_effort: str | None = None
     timeout_seconds: float = 60.0
 
 
@@ -192,6 +196,8 @@ class LiteLLMTransport:
             kwargs["max_tokens"] = request.max_tokens
         if request.response_format is not None:
             kwargs["response_format"] = request.response_format
+        if request.reasoning_effort is not None:
+            kwargs["reasoning_effort"] = request.reasoning_effort
 
         try:
             response = await litellm.acompletion(**kwargs)

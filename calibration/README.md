@@ -119,9 +119,17 @@ versioned JSON and Markdown report under `calibration/reports/`.
 
 ```
 make calibration-judge
+# pin the model and reasoning/thinking level for one run
+make calibration-judge ARGS="--provider deepseek --model deepseek-flash --reasoning-effort high --runs 5"
 # or, equivalently:
 uv run calibration judge --runs 5 --out calibration/reports
 ```
+
+`--reasoning-effort {low,high,max}` forwards a provider reasoning level; LiteLLM
+turns any non-`none` effort into DeepSeek's thinking-enabled mode. Because
+thinking tokens count against the completion budget, a reasoning run uses a
+larger judge output budget (32,768) than the default 4,096; the report records
+the effective value.
 
 The command reads the active provider/model and key the same way the smoke and
 conformance commands do, and exits with a clear, non-secret message when no key

@@ -19,6 +19,12 @@
           "suggested": true
         },
         {
+          "model_id": "deepseek-flash",
+          "display_name": "DeepSeek Flash",
+          "capability_tier": "B",
+          "suggested": false
+        },
+        {
           "model_id": "deepseek-reasoner",
           "display_name": "DeepSeek Reasoner",
           "capability_tier": "B",
