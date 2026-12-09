@@ -10,8 +10,6 @@ from evaluation_support import (
 )
 from httpx import AsyncClient
 
-MOCK_LABEL = "Mocked evaluator (not a real model)"
-
 
 async def test_review_summarizes_the_draft_without_creating_a_revision(
     api_client: AsyncClient,
@@ -28,11 +26,13 @@ async def test_review_summarizes_the_draft_without_creating_a_revision(
     assert body["can_submit"] is True
     assert body["confirmation_required"] is True
     assert body["deep_dive_status"] == "not_started"
-    assert body["evaluator"]["label"] == MOCK_LABEL
-    assert body["evaluator"]["is_mock"] is True
+    assert body["evaluator"]["kind"] == "model"
+    assert body["evaluator"]["label"] == "test/m"
+    assert body["evaluator"]["is_mock"] is False
     assert body["evaluator"]["verified"] is False
     assert body["evaluator"]["calibration_status"] == "unverified"
-    assert body["disclosure"]["external_request"] is False
+    assert body["disclosure"]["external_request"] is True
+    assert body["disclosure"]["provider_host"] == "api.example.test"
 
     sections = {section["key"]: section for section in body["artifact_sections"]}
     assert set(sections) == {

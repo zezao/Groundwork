@@ -12,6 +12,9 @@ from groundwork.config import AppSettings
 from groundwork.db import create_engine, create_sessionmaker
 from groundwork.deep_dives.errors import DeepDiveNotConfiguredError
 from groundwork.deep_dives.service import DeepDiveService
+from groundwork.evaluation.errors import EvaluationNotConfiguredError
+from groundwork.evaluation.judge import JudgeRunner
+from groundwork.evaluation.service import EvaluatorPreview, build_evaluator_preview
 from groundwork.interview.errors import ClarificationNotConfiguredError
 from groundwork.interview.service import InterviewService
 from groundwork.llm_gateway import LiteLLMTransport, LLMGateway, ModelTarget, get_registry
@@ -113,4 +116,70 @@ def get_deep_dive_service(request: Request) -> DeepDiveService:
     return DeepDiveService(
         get_llm_gateway(request),
         get_deep_dive_target_resolver(request),
+    )
+
+
+def get_evaluation_target_resolver(request: Request) -> TargetResolver:
+    """Resolve the configured evaluation provider/model/key for one request.
+
+    The optional evaluation-model override is honored here; the credential is
+    read at call time and never stored on the gateway or the service.
+    """
+
+    injected = getattr(request.app.state, "evaluation_target_resolver", None)
+    if injected is not None:
+        return cast(TargetResolver, injected)
+
+    async def resolve() -> ModelTarget:
+        service = SettingsService(
+            sessionmaker_for(request),
+            get_registry(),
+            SecretStore(_settings_for(request).secrets_dir),
+        )
+        try:
+            return await service.resolve_target(for_evaluation=True)
+        except (SettingsError, SecretStoreError) as exc:
+            raise EvaluationNotConfiguredError(str(exc)) from None
+
+    return resolve
+
+
+def get_judge_runner(request: Request) -> JudgeRunner:
+    return JudgeRunner(
+        get_llm_gateway(request),
+        get_evaluation_target_resolver(request),
+    )
+
+
+async def get_evaluator_preview(request: Request) -> EvaluatorPreview:
+    """Describe the configured evaluator without loading a credential."""
+
+    injected = getattr(request.app.state, "evaluator_preview", None)
+    if injected is not None:
+        return cast(EvaluatorPreview, injected)
+
+    service = SettingsService(
+        sessionmaker_for(request),
+        get_registry(),
+        SecretStore(_settings_for(request).secrets_dir),
+    )
+    try:
+        settings = await service.get()
+    except SettingsError:
+        return build_evaluator_preview(
+            provider_id=None, model=None, capability_tier=None, base_url=None
+        )
+    provider_id = settings.evaluation_provider_id or settings.active_provider_id
+    model = settings.evaluation_model or settings.active_model
+    provider = get_registry().find(provider_id) if provider_id else None
+    if provider is None or not model or not service.is_configured(provider.provider_id):
+        return build_evaluator_preview(
+            provider_id=None, model=None, capability_tier=None, base_url=None
+        )
+    base_url = settings.base_urls.get(provider.provider_id) or provider.default_base_url
+    return build_evaluator_preview(
+        provider_id=provider.provider_id,
+        model=model,
+        capability_tier=provider.capability_tier(model).value,
+        base_url=base_url,
     )

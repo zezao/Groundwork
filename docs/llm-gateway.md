@@ -4,10 +4,11 @@ Canonical rules: `docs/spec/spec.md` §10.1, §10.9, §11, §13, §15. This docu
 is the module reference for `backend/src/groundwork/llm_gateway/`.
 
 Status: gateway, registry, per-provider key store, settings, the manual
-smoke call, and the Phase 1 grounded clarification path implemented. ADR 0005
-is board-approved and pins `litellm==1.108.9` exactly in the hash-verified
-`uv.lock`. ADR 0002's key-store implementation is awaiting the secrets review
-gate (spec §17.5).
+smoke call, the Phase 1 grounded clarification path, the Phase 3 Deep Dive
+operations, and the Phase 4 real `evaluate_revision` judge path implemented.
+ADR 0005 is board-approved and pins `litellm==1.108.9` exactly in the
+hash-verified `uv.lock`. ADR 0002's key-store implementation is awaiting the
+secrets review gate (spec §17.5).
 
 ## Boundary
 
@@ -37,6 +38,15 @@ may omit `question_text` when `close_probe` is true. The gateway exposes an
 false on its own repair call, so the gateway's malformed-output repair and the
 service's tier-validation repair never stack. A request has at most one
 constrained repair attempt (spec §10.9).
+
+`evaluate_revision` (GRO-39) follows the same pattern. The gateway validates the
+`JudgeOutput` schema and repairs malformed output once; the evaluation service
+then runs the tier-1 criterion-set and evidence-anchoring checks and, on a
+failure, makes one constrained domain repair with `allow_repair=False`. Evidence
+that still fails anchoring is removed and counted, never silently dropped. The
+`evaluation` module owns the judge prompt (`evaluation/prompt.py`) and the
+runtime (`evaluation/judge.py`); the gateway never sees rubric or anchoring
+rules.
 
 ## Model transport
 

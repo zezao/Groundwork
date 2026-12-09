@@ -6,6 +6,10 @@ None carries a provider key, a prompt, or candidate content.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
+from groundwork.llm_gateway import GatewayErrorCategory
+
 
 class EvaluationError(Exception):
     """Base class for recoverable submission and evaluation failures."""
@@ -67,3 +71,24 @@ class EvaluationIdempotencyConflictError(EvaluationError):
     def __init__(self, key: str) -> None:
         self.key = key
         super().__init__(f"idempotency key {key!r} was used for a different request")
+
+
+class EvaluationNotConfiguredError(EvaluationError):
+    """No evaluation provider/model/credential is configured."""
+
+
+class EvaluationProviderError(EvaluationError):
+    """A sanitized provider failure during evaluation (spec §10.9)."""
+
+    def __init__(self, category: GatewayErrorCategory, public_message: str) -> None:
+        self.category = category
+        self.public_message = public_message
+        super().__init__(public_message)
+
+
+class EvaluationValidationError(EvaluationError):
+    """Judge output still failed tier-1 validation after the repair attempt."""
+
+    def __init__(self, rule_ids: Iterable[str]) -> None:
+        self.rule_ids = tuple(sorted(set(rule_ids)))
+        super().__init__("the judge returned output that failed tier-1 validation")

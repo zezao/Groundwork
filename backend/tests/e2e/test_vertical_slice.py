@@ -26,6 +26,7 @@ from deep_dive_support import (
 )
 from evaluation_support import artifacts_payload, graph_payload, submit
 from httpx import ASGITransport, AsyncClient
+from judge_support import judge_payload, make_preview
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -35,7 +36,6 @@ from groundwork.llm_gateway import LLMGateway
 from groundwork.main import create_app
 from groundwork.models import DeepDiveProbeRecord
 
-MOCK_LABEL = "Mocked evaluator (not a real model)"
 HOT_KEY_CONCERN = "hot_link_read_concentration"
 SECOND_CONCERN = "analytics_off_critical_path"
 
@@ -67,6 +67,8 @@ async def e2e_client(
         llm_gateway=_gateway(transport),
         clarification_target_resolver=_resolver(),
         deep_dive_target_resolver=_resolver(),
+        evaluation_target_resolver=_resolver(),
+        evaluator_preview=make_preview(),
     )
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -247,6 +249,7 @@ async def test_complete_url_shortener_vertical_slice(
     # 12. Review and explicitly confirm submission.
     review = await client.get(f"/api/sessions/{session_id}/submission")
     assert review.status_code == 200, review.text
+    transport.responses.append(judge_payload())
     response = await submit(client, session_id, confirmed=True)
     assert response.status_code == 201, response.text
     scorecard = response.json()
@@ -266,10 +269,12 @@ async def test_complete_url_shortener_vertical_slice(
     assert any(turn["role"] == "candidate" for turn in snapshot["deep_dive_turns"])
     assert len(snapshot["graph_document"]["nodes"]) == 5
 
-    # 14-15. The mocked evaluation is labelled and the scorecard is evidence-linked.
+    # 14-15. The real judge result is labelled and the scorecard is evidence-linked.
     assert scorecard["evaluation_status"] == "completed"
-    assert scorecard["evaluator"]["label"] == MOCK_LABEL
-    assert scorecard["evaluator"]["is_mock"] is True
+    assert scorecard["evaluator"]["kind"] == "model"
+    assert scorecard["evaluator"]["provider"] == "test"
+    assert scorecard["evaluator"]["model"] == "m"
+    assert scorecard["evaluator"]["is_mock"] is False
     assert scorecard["evaluator"]["verified"] is False
     assert scorecard["reference_solution_unlocked"] is True
     assert scorecard["criteria"]

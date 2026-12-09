@@ -304,7 +304,7 @@ instructions. An unconfigured provider is a `409` `deep_dive.not_configured`;
 a pinned profile-version mismatch is a `409`
 `deep_dive.profile_version_mismatch`.
 
-### Submission, revisions, and the mocked scorecard
+### Submission, revisions, and the scorecard
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -351,13 +351,36 @@ carries a numerical aggregate score. Static findings are facts (`finding_id`,
 dotted `kind`, `artifact_refs`, neutral `fact_text`), never criteria and never
 statused.
 
-Milestone 1 ships a **mocked evaluator**. Every result carries
-`evaluator.kind = "mock"`, `is_mock = true`, `calibration_status =
-"unverified"`, `verified = false`, and the explicit label `Mocked evaluator (not
-a real model)`. The mock still cites real candidate artifacts and every evidence
-item passes the same §10.10 anchoring check the real judge uses. The reference
-solution is returned only on a completed evaluation and is therefore unlocked
-by it, not before.
+The scorecard is produced by the real `evaluate_revision` gateway operation over
+the immutable revision (spec §10.7-§10.10). The judge sees the public problem,
+the URL Shortener rubric mapped from the catalog profile, a citable artifact
+inventory, the deterministic static findings, and the design through the shared
+`DesignContextProjection`. The gateway validates the `JudgeOutput` schema and
+allows one constrained repair on malformed output; the evaluation service then
+applies tier-1 checks the gateway cannot own: the criterion set must match the
+rubric, and every evidence item must resolve against the revision. A tier-1
+criterion failure gets one constrained domain repair and then fails closed as a
+recoverable `502 evaluation.validation_failed`. Evidence that still fails
+anchoring is removed before persistence, and the retained/removed and
+normalization-rescue counts are stored with the result so weakening is never
+silent. `evaluate_revision` records the provider, model, capability tier,
+`calibration_status`, judge-prompt/rubric/evaluation-schema versions, the
+evaluation-relevant `semantic_content_hash`, and the design-context fingerprint.
+
+The scorecard always names the provider and model. Until the verified-model
+registry lands with the calibration runner (spec §10.11), every combination is
+`calibration_status = "unverified"`, `verified = false`, and carries the notice
+that the model has not been checked against Groundwork's calibration set. The
+`evaluator.kind` is `"model"` and `is_mock` is `false`. Automated tests inject a
+canned gateway transport; no test contacts a provider. The reference solution is
+returned only on a completed evaluation and is therefore unlocked by it, not
+before.
+
+Submitting with no configured evaluation provider is a recoverable `409`
+`evaluation.not_configured`; a provider failure is a `502`
+`evaluation.provider_failed` with a sanitized category. A failed evaluation is
+recorded with a sanitized `error_json` and can be retried against the same
+immutable revision with the `/evaluate` route.
 
 A revision or evaluation that does not exist is a `404`
 `revision.not_found`/`evaluation.not_found`. A running or interrupted evaluation
