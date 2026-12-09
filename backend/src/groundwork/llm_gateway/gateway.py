@@ -115,12 +115,26 @@ class LLMGateway:
         self._normalization_counts: dict[OperationName, int] = {
             operation: 0 for operation in OperationName
         }
+        self._invocation_counts: dict[OperationName, int] = {
+            operation: 0 for operation in OperationName
+        }
 
     @property
     def normalization_counts(self) -> dict[OperationName, int]:
         """Count of applied normalizations, per operation (no content)."""
 
         return dict(self._normalization_counts)
+
+    @property
+    def invocation_counts(self) -> dict[OperationName, int]:
+        """Count of logical operation invocations, per operation (no content).
+
+        This counts each named-operation call once, independent of transport
+        retries or the gateway's single malformed-output repair, so callers can
+        report logical call counts separately from provider attempts.
+        """
+
+        return dict(self._invocation_counts)
 
     async def answer_clarification(
         self,
@@ -208,6 +222,7 @@ class LLMGateway:
         allow_repair: bool = True,
     ) -> OperationResult[ResultT]:
         started = time.perf_counter()
+        self._invocation_counts[operation] += 1
         provider = self._registry.find(target.provider_id)
         if provider is None or not provider.enabled:
             raise GatewayError(GatewayErrorCategory.PROVIDER_UNAVAILABLE)

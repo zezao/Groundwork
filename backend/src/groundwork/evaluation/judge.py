@@ -19,7 +19,8 @@ Failure behavior follows spec §10.9-§10.10:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import StrEnum
 
 from groundwork.catalog.profile import ProblemProfile
 from groundwork.catalog.profile import RubricCriterion as ProfileRubricCriterion
@@ -64,6 +65,19 @@ _EVIDENCE_REJECTED = "evidence.rejected"
 TargetResolver = Callable[[], Awaitable[ModelTarget]]
 
 
+class JudgeCallStructure(StrEnum):
+    """How the judge splits one evaluation into provider calls (ADR 0006).
+
+    ``ONE_CALL`` sends the whole rubric in a single structured request.
+    ``PER_DIMENSION`` sends one request per top-level rubric dimension and
+    merges the validated criterion results. Both shapes go through the same
+    ``evaluate_revision`` gateway operation and the same tier-1 validation.
+    """
+
+    ONE_CALL = "one_call"
+    PER_DIMENSION = "per_dimension"
+
+
 @dataclass(frozen=True)
 class EvidenceStats:
     """What happened to the judge's evidence items during tier-1 anchoring.
@@ -86,6 +100,9 @@ class JudgeRun:
     output: JudgeOutput
     metadata: OperationMetadata
     evidence_stats: EvidenceStats
+    #: Logical ``evaluate_revision`` invocations, including domain repairs.
+    calls: int = 1
+    call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL
 
 
 @dataclass(frozen=True)
@@ -178,9 +195,16 @@ class JudgeRunner:
         self,
         gateway: LLMGateway,
         resolve_target: TargetResolver,
+        *,
+        call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL,
     ) -> None:
         self._gateway = gateway
         self._resolve_target = resolve_target
+        self._call_structure = call_structure
+
+    @property
+    def call_structure(self) -> JudgeCallStructure:
+        return self._call_structure
 
     async def evaluate(
         self,
@@ -194,17 +218,28 @@ class JudgeRunner:
         judge_input = build_judge_input(
             snapshot, projection, profile, findings, check_kind_set_version
         )
+        if self._call_structure is JudgeCallStructure.PER_DIMENSION:
+            return await self._evaluate_per_dimension(judge_input, projection)
+        return await self._evaluate_one_call(judge_input, projection)
+
+    async def _evaluate_one_call(
+        self,
+        judge_input: JudgeInput,
+        projection: DesignContextProjection,
+    ) -> JudgeRun:
         messages = build_judge_messages(judge_input)
         rubric_ids = [criterion.criterion_id for criterion in judge_input.rubric.criteria]
 
         target = await self._resolve_target()
         first = await self._call(target, messages, allow_repair=True)
+        calls = 1
         validation = _validate(first.value, projection, rubric_ids)
 
         repair_attempted = False
         chosen = first
         if validation.has_failures:
             repair_attempted = True
+            calls += 1
             repair_messages = build_judge_repair_messages(
                 messages,
                 first.value,
@@ -223,8 +258,106 @@ class JudgeRunner:
             normalization_rescued=validation.normalization_rescued,
             repair_attempted=repair_attempted,
         )
+        transport_repair = (
+            first.metadata.repair_attempted or chosen.metadata.repair_attempted
+        )
         return JudgeRun(
-            output=chosen.value, metadata=chosen.metadata, evidence_stats=stats
+            output=chosen.value,
+            metadata=replace(chosen.metadata, repair_attempted=transport_repair),
+            evidence_stats=stats,
+            calls=calls,
+            call_structure=JudgeCallStructure.ONE_CALL,
+        )
+
+    async def _evaluate_per_dimension(
+        self,
+        judge_input: JudgeInput,
+        projection: DesignContextProjection,
+    ) -> JudgeRun:
+        target = await self._resolve_target()
+        results: dict[str, CriterionResult] = {}
+        total_calls = 0
+        repair_attempted = False
+        gateway_repair = False
+        total_evidence = 0
+        retained_evidence = 0
+        normalization_rescued = 0
+        last_metadata: OperationMetadata | None = None
+
+        for _dimension, criteria in _criteria_by_dimension(judge_input):
+            scoped = judge_input.model_copy(
+                update={
+                    "rubric": judge_input.rubric.model_copy(
+                        update={"criteria": criteria}
+                    )
+                }
+            )
+            messages = build_judge_messages(scoped)
+            rubric_ids = [criterion.criterion_id for criterion in criteria]
+
+            first = await self._call(target, messages, allow_repair=True)
+            total_calls += 1
+            validation = _validate(first.value, projection, rubric_ids)
+            chosen = first
+            if validation.has_failures:
+                repair_attempted = True
+                total_calls += 1
+                repair_messages = build_judge_repair_messages(
+                    messages,
+                    first.value,
+                    [
+                        *validation.criterion_violations,
+                        *validation.evidence_violations,
+                    ],
+                )
+                chosen = await self._call(
+                    target, repair_messages, allow_repair=False
+                )
+                validation = _validate(chosen.value, projection, rubric_ids)
+
+            if validation.criterion_violations:
+                raise EvaluationValidationError(validation.criterion_violations)
+
+            for criterion in chosen.value.criteria:
+                results[criterion.criterion_id] = criterion
+            total_evidence += validation.total_evidence
+            retained_evidence += validation.retained_evidence
+            normalization_rescued += validation.normalization_rescued
+            gateway_repair = (
+                gateway_repair
+                or first.metadata.repair_attempted
+                or chosen.metadata.repair_attempted
+            )
+            last_metadata = chosen.metadata
+
+        if last_metadata is None:  # pragma: no cover - the rubric is never empty
+            raise EvaluationValidationError(["criterion.missing"])
+
+        rubric_order = [
+            criterion.criterion_id for criterion in judge_input.rubric.criteria
+        ]
+        missing = [criterion_id for criterion_id in rubric_order if criterion_id not in results]
+        if missing:
+            raise EvaluationValidationError(
+                [f"{_CRITERION_MISSING}: {criterion_id}" for criterion_id in missing]
+            )
+
+        merged = JudgeOutput(
+            criteria=[results[criterion_id] for criterion_id in rubric_order]
+        )
+        stats = EvidenceStats(
+            total=total_evidence,
+            retained=retained_evidence,
+            removed=total_evidence - retained_evidence,
+            normalization_rescued=normalization_rescued,
+            repair_attempted=repair_attempted,
+        )
+        return JudgeRun(
+            output=merged,
+            metadata=replace(last_metadata, repair_attempted=gateway_repair),
+            evidence_stats=stats,
+            calls=total_calls,
+            call_structure=JudgeCallStructure.PER_DIMENSION,
         )
 
     async def _call(
@@ -244,6 +377,17 @@ class JudgeRunner:
             )
         except GatewayError as exc:
             raise EvaluationProviderError(exc.category, exc.public_message) from None
+
+
+def _criteria_by_dimension(
+    judge_input: JudgeInput,
+) -> list[tuple[str, list[RubricCriterion]]]:
+    """Group rubric criteria by their top-level dimension, in rubric order."""
+
+    groups: dict[str, list[RubricCriterion]] = {}
+    for criterion in judge_input.rubric.criteria:
+        groups.setdefault(criterion.dimension, []).append(criterion)
+    return list(groups.items())
 
 
 def _validate(

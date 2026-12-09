@@ -12,6 +12,21 @@ pass/partial/fail definitions, from the catalog profile. The runtime in
 calls the gateway's `evaluate_revision` operation, and applies tier-1
 criterion-set and evidence-anchoring checks with one constrained repair.
 
+## Call structure (ADR 0006)
+
+The production judge sends one structured call for the whole rubric. ADR 0006
+measured one call against one call per top-level dimension on the DeepSeek URL
+Shortener run (N = 5 per fixture): both shapes produced 95.0% agreement and
+5/5 ordering, per-dimension used about 3.1× the provider calls (93 versus 30)
+and failed the stability gate in the same-day run, so one call was chosen. The
+shape is recorded per evaluation as `judge_call_structure`; the judge prompt
+version stays `1`.
+
+The calibration runner can reproduce the comparison with
+`--call-structure {one_call,per_dimension}` and reports the shape, logical
+invocations, transport attempts, and repairs. The per-dimension path is a
+calibration comparison only; it is not selectable in application settings.
+
 ## Runner and report
 
 `backend/src/groundwork/calibration/judge_calibration.py` calls the real judge
@@ -34,6 +49,8 @@ candidate text, provider payloads, or credentials.
 make calibration-judge
 # or
 uv run calibration judge --runs 5 --out calibration/reports
+# reproduce the ADR 0006 comparison
+uv run calibration judge --runs 5 --call-structure per_dimension
 ```
 
 The command reads the active provider/model and key the same way the smoke and
