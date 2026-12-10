@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-labelledby="gw-mark-light-title">
+  <title id="gw-mark-light-title">Groundwork Node-Graph G mark</title>
+  <!-- Design asset: exact geometry from frontend/src/components/Wordmark.tsx.
+       Token colors: primary #004AC6, on-primary #FFFFFF,
+       secondary-container #ACBFFF. Do not redesign. -->
+  <rect width="40" height="40" rx="10" fill="#004AC6"/>
+  <path d="M27 13H15C12.7909 13 11 14.7909 11 17V23C11 25.2091 12.7909 27 15 27H25C27.2091 27 29 25.2091 29 23V20H21" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="27" cy="13" r="3.3" fill="#ACBFFF"/>
+  <circle cx="21" cy="20" r="3.3" fill="#FFFFFF"/>
+</svg>
