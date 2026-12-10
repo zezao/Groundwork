@@ -23,9 +23,9 @@
 
 ---
 
-## Portfolio scope
+## Current scope
 
-The portfolio deliverable is **Milestones 0–2** of the specification: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — running on a real provider (the key is stored and the model is chosen through a small CLI; there is no Settings screen until Milestone 4), with the evaluation either calibrated or explicitly labeled `unverified`. Automated tests use a mocked LLM. The remaining milestones (the full three-problem catalog, export/restore, settings, hardening) are V1 roadmap, not acceptance criteria for the portfolio demo.
+**Milestones 0–2** of the specification are implemented: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — running on a real provider (the key is stored and the model is chosen through a small CLI; there is no Settings screen until Milestone 4), with the evaluation either calibrated or explicitly labeled `unverified`. Automated tests use a mocked LLM. The remaining milestones (the full three-problem catalog, export/restore, settings, hardening) are V1 roadmap.
 
 ## How it works
 
@@ -105,7 +105,7 @@ Every verdict links to the artifact it came from. PASS and PARTIAL appear as sep
 
 ## How this repository is built
 
-Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team. That experiment is itself part of the portfolio: coordination cost is a measured variable, and the team is kept as small as the work allows.
+Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team.
 
 ## Continuous integration
 
@@ -163,4 +163,4 @@ endpoint, and answer but never the key. See `docs/security-and-privacy.md`.
 
 ## License
 
-To be decided before the first public release.
+Groundwork is licensed under the [Apache License, Version 2.0](LICENSE). Copyright and attribution notices are recorded in [NOTICE](NOTICE).
