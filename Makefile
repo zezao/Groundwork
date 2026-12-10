@@ -4,8 +4,9 @@ SHELL := /bin/bash
 # Override the disposable cache with `make stitch-screens STITCH_RENDER_CACHE=/tmp/x`.
 STITCH_PLAYWRIGHT_VERSION := 1.65.2
 STITCH_RENDER_CACHE ?= $(HOME)/.cache/groundwork/stitch-render
+README_MEDIA_WORKDIR ?= $(CURDIR)/.readme-media
 
-.PHONY: install dev test lint typecheck build stitch-screens hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check calibration-judge counters conformance clean
+.PHONY: install dev test lint typecheck build stitch-screens readme-media hooks migrate seed keys settings smoke-llm smoke-clarification smoke-deep-dive calibration calibration-check calibration-judge counters conformance clean
 
 install: ## Install backend and frontend dependencies from the lockfiles.
 	uv sync --frozen
@@ -33,6 +34,12 @@ stitch-screens: ## Regenerate the Stitch reference PNGs from their code.html (pi
 	npm install --prefix $(STITCH_RENDER_CACHE) --no-save --no-package-lock --no-audit --no-fund playwright@$(STITCH_PLAYWRIGHT_VERSION)
 	PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node $(STITCH_RENDER_CACHE)/node_modules/playwright/cli.js install chromium
 	PLAYWRIGHT_MODULE=$(STITCH_RENDER_CACHE)/node_modules/playwright PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node scripts/render_stitch_screens.mjs $(ARGS)
+
+readme-media: ## Regenerate README screenshots and the hero GIF from the real app.
+	npm install --prefix $(STITCH_RENDER_CACHE) --no-save --no-package-lock --no-audit --no-fund playwright@$(STITCH_PLAYWRIGHT_VERSION)
+	PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node $(STITCH_RENDER_CACHE)/node_modules/playwright/cli.js install chromium
+	uv run python scripts/readme_media_seed.py --workdir $(README_MEDIA_WORKDIR)
+	PLAYWRIGHT_MODULE=$(STITCH_RENDER_CACHE)/node_modules/playwright PLAYWRIGHT_BROWSERS_PATH=$(STITCH_RENDER_CACHE)/browsers node scripts/readme_media.mjs --workdir $(README_MEDIA_WORKDIR)
 
 hooks: ## Install .githooks and align the local identity with the owner.
 	./scripts/install-hooks.sh

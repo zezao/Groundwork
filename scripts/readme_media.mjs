@@ -1,0 +1,596 @@
+#!/usr/bin/env node
+// Capture the README screenshots and hero GIF from the running application.
+//
+// This is development tooling, not product code. It uses the pinned Playwright
+// toolchain from the Stitch render recipe (docs/design/stitch/README.md), seeds
+// nothing itself, and expects ``scripts/readme_media_seed.py`` to have written
+// ``<workdir>/seed.json`` first. ``make readme-media`` runs both steps in order.
+//
+// Usage:
+//   make readme-media
+//   node scripts/readme_media.mjs [--workdir DIR] [--base-url URL] [--skip-servers]
+//
+// Requires ffmpeg on PATH for the GIF assembly.
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
+const MEDIA_DIR = path.join(REPO_ROOT, 'docs', 'media');
+
+const VIEWPORT = { width: 1440, height: 900 };
+const DEVICE_SCALE_FACTOR = 2;
+const GIF_VIEWPORT = { width: 1280, height: 800 };
+const GIF_MAX_SECONDS = 12;
+const GIF_MIN_SECONDS = 8;
+const SETTLE_MS = 500;
+
+const ARCHITECTURES = [
+  { key: 'minimal', label: 'Minimal', nodes: 3 },
+  { key: 'read-optimized', label: 'Read-optimized', nodes: 8 },
+  { key: 'sharded', label: 'Sharded', nodes: 10 },
+];
+
+function fail(message) {
+  console.error(`\nreadme_media: ${message}\n`);
+  process.exit(1);
+}
+
+function loadPlaywright() {
+  const require = createRequire(import.meta.url);
+  const candidates = [process.env.PLAYWRIGHT_MODULE, 'playwright'].filter(Boolean);
+  let lastError;
+  for (const candidate of candidates) {
+    try {
+      return require(candidate);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  fail(
+    'could not load Playwright. Run `make readme-media`, which installs the ' +
+      'pinned toolchain into a local cache, or set PLAYWRIGHT_MODULE to a ' +
+      'playwright package path. Underlying error: ' +
+      (lastError && lastError.message),
+  );
+}
+
+function parseArgs(argv) {
+  const options = {
+    workdir: path.join(REPO_ROOT, '.readme-media'),
+    baseUrl: null,
+    skipServers: false,
+  };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--workdir') {
+      options.workdir = path.resolve(argv[++index]);
+    } else if (arg === '--base-url') {
+      options.baseUrl = argv[++index];
+    } else if (arg === '--skip-servers') {
+      options.skipServers = true;
+    } else if (arg === '--help' || arg === '-h') {
+      console.log(
+        'Usage: node scripts/readme_media.mjs [--workdir DIR] ' +
+          '[--base-url URL] [--skip-servers]',
+      );
+      process.exit(0);
+    } else {
+      fail(`unknown argument ${JSON.stringify(arg)}`);
+    }
+  }
+  return options;
+}
+
+async function waitForUrl(url, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  fail(`${label} did not become ready at ${url}: ${lastError?.message ?? 'timeout'}`);
+}
+
+function startServer(command, args, env) {
+  const child = spawn(command, args, {
+    cwd: REPO_ROOT,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const chunks = [];
+  child.stdout.on('data', (chunk) => chunks.push(chunk));
+  child.stderr.on('data', (chunk) => chunks.push(chunk));
+  child.on('exit', (code) => {
+    if (code && code !== 0 && !child.killed) {
+      console.error(`\n${command} exited with ${code}:\n${Buffer.concat(chunks)}`);
+    }
+  });
+  return child;
+}
+
+function stopServer(child) {
+  if (child && child.exitCode === null && !child.killed) {
+    child.kill('SIGTERM');
+  }
+}
+
+async function readSeed(workdir) {
+  const seedPath = path.join(workdir, 'seed.json');
+  try {
+    return JSON.parse(await readFile(seedPath, 'utf8'));
+  } catch (error) {
+    fail(
+      `could not read ${seedPath}: ${error.message}. Run ` +
+        '`uv run python scripts/readme_media_seed.py --workdir ' +
+        `${path.relative(REPO_ROOT, workdir)}` +
+        '` first (or use `make readme-media`).',
+    );
+  }
+}
+
+async function newPage(browser, sessionId, theme, baseUrl, { viewport, deviceScaleFactor }) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor });
+  await context.addInitScript(
+    ({ sid, nextTheme }) => {
+      window.localStorage.setItem('groundwork-session-id', sid);
+      window.localStorage.setItem('groundwork-theme', nextTheme);
+    },
+    { sid: sessionId, nextTheme: theme },
+  );
+  const page = await context.newPage();
+  await page.goto(baseUrl, { waitUntil: 'load' });
+  await page.evaluate(() =>
+    document.fonts ? document.fonts.ready.then(() => true) : true,
+  );
+  return { context, page };
+}
+
+async function waitForNodeCount(page, count) {
+  await page.waitForFunction(
+    (expected) => document.querySelectorAll('.react-flow__node').length === expected,
+    count,
+    { timeout: 20_000 },
+  );
+  await page.waitForTimeout(SETTLE_MS);
+}
+
+async function screenshot(page, filename) {
+  const out = path.join(MEDIA_DIR, filename);
+  await page.screenshot({ path: out, fullPage: true, animations: 'disabled' });
+  const info = await stat(out);
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+  }));
+  console.log(
+    `wrote docs/media/${filename}  ` +
+      `${size.width}x${size.height} css @${DEVICE_SCALE_FACTOR}x ` +
+      `= ${size.width * DEVICE_SCALE_FACTOR}x${size.height * DEVICE_SCALE_FACTOR}px ` +
+      `(${(info.size / 1024).toFixed(0)} KiB)`,
+  );
+}
+
+async function captureStills(browser, seed, baseUrl) {
+  for (const architecture of ARCHITECTURES) {
+    const sessionId = seed.sessions[architecture.key];
+    if (!sessionId) fail(`seed.json is missing the ${architecture.key} session`);
+    for (const theme of ['light', 'dark']) {
+      const { context, page } = await newPage(browser, sessionId, theme, baseUrl, {
+        viewport: VIEWPORT,
+        deviceScaleFactor: DEVICE_SCALE_FACTOR,
+      });
+      try {
+        await waitForNodeCount(page, architecture.nodes);
+        const filename = `workbench-url-shortener-${architecture.key}-${theme}.png`;
+        await screenshot(page, filename);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  const readOptimized = seed.sessions['read-optimized'];
+  const readOptimizedNodes = ARCHITECTURES.find(
+    (entry) => entry.key === 'read-optimized',
+  ).nodes;
+
+  // Selected node: the Redirect API in the read-optimized design.
+  {
+    const { context, page } = await newPage(
+      browser,
+      readOptimized,
+      'light',
+      baseUrl,
+      { viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR },
+    );
+    try {
+      await waitForNodeCount(page, readOptimizedNodes);
+      await page.locator('[data-testid="gw-node-redirect_api"]').click();
+      await page.waitForSelector('aside[aria-label="Selection inspector"]');
+      await page.waitForTimeout(SETTLE_MS);
+      await screenshot(page, 'inspector-node.png');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Selected edge: an async Kafka connection, shown in the dark theme.
+  {
+    const { context, page } = await newPage(
+      browser,
+      readOptimized,
+      'dark',
+      baseUrl,
+      { viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR },
+    );
+    try {
+      await waitForNodeCount(page, readOptimizedNodes);
+      await page.locator('[data-testid="gw-node-redirect_api"]').click();
+      await page.waitForSelector('aside[aria-label="Selection inspector"]');
+      await page
+        .getByRole('button', {
+          name: /^Open outgoing connection to Click Events Queue/,
+        })
+        .click();
+      await page.waitForTimeout(SETTLE_MS);
+      await screenshot(page, 'inspector-edge.png');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Deep Dive panel with the active hypothetical probe and saved answer.
+  {
+    const { context, page } = await newPage(
+      browser,
+      readOptimized,
+      'light',
+      baseUrl,
+      { viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR },
+    );
+    try {
+      await waitForNodeCount(page, readOptimizedNodes);
+      await page.getByRole('button', { name: 'Deep Dives', exact: true }).click();
+      await page.waitForSelector('aside[aria-label="Deep Dive interviewer"]');
+      await page.waitForSelector('#deep-dive-response');
+      await page.waitForTimeout(SETTLE_MS);
+      await screenshot(page, 'deep-dive.png');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Evidence-linked scorecard. The header button is disabled until the client
+  // has loaded a scorecard, so use the command palette's explicit "view latest"
+  // action, which fetches it from the API.
+  {
+    const { context, page } = await newPage(
+      browser,
+      seed.sessions.scorecard,
+      'light',
+      baseUrl,
+      { viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR },
+    );
+    try {
+      await waitForNodeCount(page, readOptimizedNodes);
+      await page
+        .getByRole('button', { name: /Add role, component, or connection/ })
+        .click();
+      await page.getByText('View latest scorecard', { exact: true }).click();
+      await page.waitForFunction(
+        () => document.querySelectorAll('article[aria-label^="Criterion"]').length > 0,
+        undefined,
+        { timeout: 20_000 },
+      );
+      await page.waitForTimeout(SETTLE_MS);
+      await screenshot(page, 'scorecard.png');
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+async function addCursor(page) {
+  await page.evaluate(() => {
+    if (document.getElementById('readme-cursor')) return;
+    const cursor = document.createElement('div');
+    cursor.id = 'readme-cursor';
+    cursor.style.cssText =
+      'position:fixed;left:0;top:0;width:18px;height:22px;z-index:2147483647;' +
+      'pointer-events:none;transition:transform 40ms linear;';
+    cursor.innerHTML =
+      '<svg width="18" height="22" viewBox="0 0 18 22" fill="none">' +
+      '<path d="M1 1l6.5 17 2.6-6.6L17 9 1 1Z" fill="white" stroke="#111827" ' +
+      'stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(cursor);
+    window.addEventListener('mousemove', (event) => {
+      cursor.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
+    });
+  });
+}
+
+async function moveAndClick(page, locator, settleMs = 340) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('element has no bounding box');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+    steps: 8,
+  });
+  await page.waitForTimeout(100);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await page.mouse.up();
+  await page.waitForTimeout(settleMs);
+}
+
+async function requireGifTools() {
+  for (const tool of ['ffmpeg', 'ffprobe']) {
+    try {
+      await runCapture(tool, ['-version']);
+    } catch (error) {
+      fail(
+        `\`${tool}\` is required to assemble and measure hero.gif. ` +
+          'Install ffmpeg (which provides ffprobe) and retry. Underlying error: ' +
+          (error && error.message),
+      );
+    }
+  }
+}
+
+async function captureGif(browser, seed, baseUrl, workdir) {
+  const videoDir = path.join(workdir, 'video');
+  await rm(videoDir, { recursive: true, force: true });
+  await mkdir(videoDir, { recursive: true });
+  const context = await browser.newContext({
+    viewport: GIF_VIEWPORT,
+    deviceScaleFactor: 1,
+    recordVideo: { dir: videoDir, size: GIF_VIEWPORT },
+  });
+  await context.addInitScript(
+    ({ sid, nextTheme }) => {
+      window.localStorage.setItem('groundwork-session-id', sid);
+      window.localStorage.setItem('groundwork-theme', nextTheme);
+    },
+    { sid: seed.sessions.gif, nextTheme: 'light' },
+  );
+  const page = await context.newPage();
+  let videoPath = null;
+  try {
+    await page.goto(baseUrl, { waitUntil: 'load' });
+    await page.evaluate(() =>
+      document.fonts ? document.fonts.ready.then(() => true) : true,
+    );
+    await waitForNodeCount(page, 1);
+    await addCursor(page);
+
+    const palette = page.locator('section[aria-label="Component palette"]');
+    const closeInspector = page.getByRole('button', {
+      name: 'Close selection inspector',
+    });
+
+    await page.waitForTimeout(700);
+
+    // Add two components from the role palette.
+    await moveAndClick(
+      page,
+      palette.getByRole('button', { name: 'Service', exact: true }),
+    );
+    await moveAndClick(page, closeInspector);
+    await moveAndClick(
+      page,
+      palette.getByRole('button', { name: 'Database', exact: true }),
+    );
+    await moveAndClick(page, closeInspector);
+
+    // Connect Browser -> Service. This also flips the architecture gate from
+    // incomplete to satisfied, which the bottom strip shows immediately.
+    await moveAndClick(page, page.locator('[data-testid="gw-node-browser"]'));
+    await page.getByRole('button', { name: 'Connect to' }).click();
+    await page.waitForTimeout(220);
+    await moveAndClick(page, page.getByRole('option', { name: 'Service' }));
+    await moveAndClick(page, page.getByRole('button', { name: 'Add connection' }));
+    await moveAndClick(page, closeInspector);
+
+    // Connect Service -> Database.
+    await moveAndClick(page, page.locator('[data-testid="gw-node-node_2"]'));
+    await page.getByRole('button', { name: 'Connect to' }).click();
+    await page.waitForTimeout(220);
+    await moveAndClick(page, page.getByRole('option', { name: 'Database' }));
+    await moveAndClick(page, page.getByRole('button', { name: 'Add connection' }));
+    await moveAndClick(page, closeInspector);
+
+    // Re-open the inspector on the new service node and hold on the final state.
+    await moveAndClick(page, page.locator('[data-testid="gw-node-node_2"]'));
+    await page.waitForTimeout(1200);
+
+    const gatePassed = await page
+      .getByRole('status', { name: 'Architecture gate: satisfied' })
+      .count();
+    const edgeCount = await page.locator('.react-flow__edge').count();
+    if (gatePassed !== 1 || edgeCount !== 2) {
+      fail(
+        `GIF interaction did not reach the expected state ` +
+          `(gate=${gatePassed}, edges=${edgeCount})`,
+      );
+    }
+  } finally {
+    await context.close();
+    const video = page.video();
+    if (video) videoPath = await video.path();
+  }
+  if (!videoPath) fail('Playwright did not produce a video for the GIF');
+
+  const out = path.join(MEDIA_DIR, 'hero.gif');
+  const ffmpeg = process.env.FFMPEG ?? 'ffmpeg';
+  const duration = await probeDuration(videoPath);
+  let start = 0;
+  if (duration > GIF_MAX_SECONDS) {
+    start = Math.max(0, duration - (GIF_MAX_SECONDS - 0.3));
+  }
+  const args = [
+    '-y',
+    '-loglevel',
+    'error',
+    ...(start > 0 ? ['-ss', start.toFixed(2)] : []),
+    '-i',
+    videoPath,
+    '-t',
+    String(GIF_MAX_SECONDS - 0.3),
+    '-vf',
+    'fps=10,scale=960:-1:flags=lanczos,split[s0][s1];' +
+      '[s0]palettegen=max_colors=160:stats_mode=diff[p];' +
+      '[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+    '-loop',
+    '0',
+    out,
+  ];
+  await run(ffmpeg, args);
+  const size = await stat(out);
+  const finalDuration = await probeDuration(out);
+  if (finalDuration < GIF_MIN_SECONDS || finalDuration > GIF_MAX_SECONDS) {
+    fail(`hero.gif duration ${finalDuration.toFixed(2)}s is outside 8-12s`);
+  }
+  if (size.size > 8 * 1024 * 1024) {
+    fail(`hero.gif is ${(size.size / 1024 / 1024).toFixed(1)} MB, over the 8 MB cap`);
+  }
+  console.log(
+    `wrote docs/media/hero.gif  ${finalDuration.toFixed(1)}s  ` +
+      `(${(size.size / 1024 / 1024).toFixed(1)} MB)`,
+  );
+}
+
+async function probeDuration(file) {
+  const output = await runCapture('ffprobe', [
+    '-v',
+    'error',
+    '-show_entries',
+    'format=duration',
+    '-of',
+    'default=nw=1:nk=1',
+    file,
+  ]);
+  const value = Number.parseFloat(output.trim());
+  if (!Number.isFinite(value)) fail(`could not read duration of ${file}`);
+  return value;
+}
+
+function run(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: REPO_ROOT, stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with ${code}`));
+    });
+  });
+}
+
+function runCapture(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) resolve(stdout);
+      else reject(new Error(`${command} exited with ${code}: ${stderr}`));
+    });
+  });
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  await requireGifTools();
+  const seed = await readSeed(options.workdir);
+  const backendPort = Number(process.env.README_MEDIA_BACKEND_PORT ?? 8000);
+  const vitePort = Number(process.env.README_MEDIA_VITE_PORT ?? 5173);
+  const baseUrl =
+    options.baseUrl ?? `http://127.0.0.1:${vitePort}`;
+  await mkdir(MEDIA_DIR, { recursive: true });
+
+  const children = [];
+  try {
+    if (!options.skipServers) {
+      const dataDir = path.join(options.workdir, 'data');
+      const secretsDir = path.join(options.workdir, 'secrets');
+      console.log('starting backend...');
+      children.push(
+        startServer(
+          'uv',
+          [
+            'run',
+            'uvicorn',
+            'groundwork.main:app',
+            '--host',
+            '127.0.0.1',
+            '--port',
+            String(backendPort),
+          ],
+          {
+            GROUNDWORK_DATA_DIR: dataDir,
+            GROUNDWORK_SECRETS_DIR: secretsDir,
+            PYTHONPATH: path.join(REPO_ROOT, 'backend', 'src'),
+          },
+        ),
+      );
+      await waitForUrl(
+        `http://127.0.0.1:${backendPort}/api/health`,
+        30_000,
+        'backend',
+      );
+
+      console.log('starting Vite...');
+      children.push(
+        startServer(
+          'pnpm',
+          [
+            '--dir',
+            'frontend',
+            'exec',
+            'vite',
+            '--host',
+            '127.0.0.1',
+            '--port',
+            String(vitePort),
+            '--strictPort',
+          ],
+          {
+            GROUNDWORK_DEV_BACKEND: `http://127.0.0.1:${backendPort}`,
+          },
+        ),
+      );
+      await waitForUrl(baseUrl, 30_000, 'Vite');
+    }
+
+    const { chromium } = loadPlaywright();
+    const browser = await chromium.launch();
+    try {
+      await captureStills(browser, seed, baseUrl);
+      await captureGif(browser, seed, baseUrl, options.workdir);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    for (const child of children) stopServer(child);
+  }
+
+  console.log('\nREADME media regenerated in docs/media/.');
+}
+
+await main();
