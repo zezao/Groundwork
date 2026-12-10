@@ -25,6 +25,7 @@ const MEDIA_DIR = path.join(REPO_ROOT, 'docs', 'media');
 const VIEWPORT = { width: 1440, height: 900 };
 const DEVICE_SCALE_FACTOR = 2;
 const GIF_VIEWPORT = { width: 1280, height: 800 };
+const GIF_OUTPUT_WIDTH = 1280;
 const GIF_MAX_SECONDS = 12;
 const GIF_MIN_SECONDS = 8;
 // Idle lead-in before the first interaction so the loop lets the canvas settle
@@ -362,6 +363,39 @@ async function moveAndClick(page, locator, settleMs = 340) {
   await page.waitForTimeout(settleMs);
 }
 
+// Connect two nodes by dragging from one React Flow handle to the other. This
+// is deterministic and does not depend on a dropdown that can be clipped by the
+// inspector's scroll container.
+async function dragBetween(page, fromLocator, toLocator) {
+  const from = await fromLocator.boundingBox();
+  const to = await toLocator.boundingBox();
+  if (!from || !to) {
+    throw new Error('connection handle is not visible');
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, {
+    steps: 6,
+  });
+  await page.waitForTimeout(120);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 14,
+  });
+  await page.waitForTimeout(160);
+  await page.mouse.up();
+  await page.waitForTimeout(450);
+}
+
+// Click React Flow's Fit View control so every added component stays on screen;
+// adding nodes does not re-fit the viewport on its own.
+async function fitCanvas(page) {
+  const fitView = page.locator('.react-flow__controls-fitview');
+  if ((await fitView.count()) === 0) {
+    throw new Error('React Flow Fit View control is missing');
+  }
+  await moveAndClick(page, fitView, 450);
+}
+
 async function requireGifTools() {
   for (const tool of ['ffmpeg', 'ffprobe']) {
     try {
@@ -435,35 +469,73 @@ async function captureGif(browser, seed, baseUrl, workdir) {
     );
     await moveAndClick(page, closeInspector);
 
-    // Connect Browser -> Service. This also flips the architecture gate from
-    // incomplete to satisfied, which the bottom strip shows immediately.
-    await moveAndClick(page, page.locator('[data-testid="gw-node-browser"]'));
-    await page.getByRole('button', { name: 'Connect to' }).click();
-    await page.waitForTimeout(220);
-    await moveAndClick(page, page.getByRole('option', { name: 'Service' }));
-    await moveAndClick(page, page.getByRole('button', { name: 'Add connection' }));
+    // The session loads fitted to its single Browser node, which zooms past the
+    // new nodes. Fit all three before connecting so the whole architecture is
+    // in frame.
+    await fitCanvas(page);
+
+    // Connect Browser -> Service by dragging the handles. The gate flips from
+    // incomplete to satisfied as soon as this edge exists.
+    await dragBetween(
+      page,
+      page.locator('[aria-label="Browser output"]'),
+      page.locator('[aria-label="Service input"]'),
+    );
     await moveAndClick(page, closeInspector);
 
     // Connect Service -> Database.
-    await moveAndClick(page, page.locator('[data-testid="gw-node-node_2"]'));
-    await page.getByRole('button', { name: 'Connect to' }).click();
-    await page.waitForTimeout(220);
-    await moveAndClick(page, page.getByRole('option', { name: 'Database' }));
-    await moveAndClick(page, page.getByRole('button', { name: 'Add connection' }));
+    await dragBetween(
+      page,
+      page.locator('[aria-label="Service output"]'),
+      page.locator('[aria-label="Database input"]'),
+    );
     await moveAndClick(page, closeInspector);
 
-    // Re-open the inspector on the service node and hold on the final state.
+    // Open the inspector on the Service node, fit the reduced canvas, and hold
+    // on the final state.
     await moveAndClick(page, page.locator('[data-testid="gw-node-node_2"]'));
+    await fitCanvas(page);
     await page.waitForTimeout(1000);
 
     const gatePassed = await page
       .getByRole('status', { name: 'Architecture gate: satisfied' })
       .count();
     const edgeCount = await page.locator('.react-flow__edge').count();
-    if (gatePassed !== 1 || edgeCount !== 2) {
+    const nodeCount = await page.locator('.react-flow__node').count();
+    const canvasBox = await page.locator('.react-flow').boundingBox();
+    const nodeBoxes = [];
+    for (const node of await page.locator('.react-flow__node').all()) {
+      nodeBoxes.push(await node.boundingBox());
+    }
+    const allNodesVisible =
+      canvasBox !== null &&
+      nodeBoxes.every(
+        (box) =>
+          box !== null &&
+          box.x >= canvasBox.x - 1 &&
+          box.y >= canvasBox.y - 1 &&
+          box.x + box.width <= canvasBox.x + canvasBox.width + 1 &&
+          box.y + box.height <= canvasBox.y + canvasBox.height + 1,
+      );
+    const inspectorText = await page
+      .locator('aside[aria-label="Selection inspector"]')
+      .innerText();
+    const serviceSeesDatabase = inspectorText.includes('Database');
+    const serviceSeesBrowser = inspectorText.includes('Browser');
+    if (
+      gatePassed !== 1 ||
+      edgeCount !== 2 ||
+      nodeCount !== 3 ||
+      !allNodesVisible ||
+      !serviceSeesDatabase ||
+      !serviceSeesBrowser
+    ) {
       fail(
         `GIF interaction did not reach the expected state ` +
-          `(gate=${gatePassed}, edges=${edgeCount})`,
+          `(gate=${gatePassed}, edges=${edgeCount}, nodes=${nodeCount}, ` +
+          `all_nodes_visible=${allNodesVisible}, ` +
+          `service->database=${serviceSeesDatabase}, ` +
+          `browser->service=${serviceSeesBrowser})`,
       );
     }
 
@@ -540,8 +612,8 @@ async function captureGif(browser, seed, baseUrl, workdir) {
     '-t',
     clipDuration.toFixed(2),
     '-vf',
-    'fps=10,scale=960:-1:flags=lanczos,split[s0][s1];' +
-      '[s0]palettegen=max_colors=160:stats_mode=diff[p];' +
+    `fps=10,scale=${GIF_OUTPUT_WIDTH}:-1:flags=lanczos,split[s0][s1];` +
+      '[s0]palettegen=max_colors=128:stats_mode=diff[p];' +
       '[s1][p]paletteuse=dither=bayer:bayer_scale=3',
     '-loop',
     '0',

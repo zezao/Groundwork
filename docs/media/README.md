@@ -23,7 +23,7 @@ captures are three genuinely different candidate designs for that problem.
 | `deep-dive.png` | Active Deep Dive with a hypothetical hot-key probe, the saved candidate answer, canvas highlights, and the response composer. | Light | 1440 × 900 | 2880 × 1800 @2× |
 | `scorecard.png` | Full evidence-linked scorecard for an immutable revision, with rubric criteria, PASS/PARTIAL counts, cited artifact evidence, and the evaluator's unverified label. | Light | 1440 × 900 | 2880 × 7444 @2× |
 | `scorecard-crop.png` | 8:5 README derivative of the same scorecard state: sticky header, PASS/PARTIAL counts, and two evidence-linked criteria. Real 8:5 viewport capture at a small scroll offset, not composited; a literal top crop cuts the second evidence block. | Light | 1440 × 900 | 2880 × 1800 @2× |
-| `hero.gif` | 8–12 s looping interaction trimmed to the first add: add Service and Database from the role palette, connect Browser → Service (the gate flips to satisfied), connect Service → Database, then open the Selection Inspector and hold on the final state. | Light | 1280 × 800 | 960 × 600, 10 fps, 160 colors |
+| `hero.gif` | 8–12 s looping interaction trimmed to the first add: add Service and Database from the role palette, fit all three components in view, connect Browser → Service and Service → Database by dragging the handles (the gate flips to satisfied), then open the Selection Inspector and hold on the final state. | Light | 1280 × 800 | 1280 × 800, 10 fps, 128 colors |
 
 The newline-separated files are deterministic given the pinned toolchain:
 Playwright 1.65.2 with its bundled Chromium revision, screenshots at 2× device
@@ -33,7 +33,10 @@ scale, and GIF assembly through ffmpeg's `palettegen`/`paletteuse`.
 capture timestamps the first add and the end of the final inspector hold, then
 cuts from a short lead-in before that first add through the final hold. The
 script logs both measured offsets and fails if the adds and connects no longer
-fit in 8–12 s or the rendered GIF is shorter than the interaction window.
+fit in 8–12 s or the rendered GIF is shorter than the interaction window. After
+each add it clicks React Flow's Fit View control so the new components stay in
+frame, and it connects the nodes by dragging their handles rather than a
+dropdown that can be clipped by the inspector.
 
 ## Regenerating
 
