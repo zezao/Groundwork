@@ -54,8 +54,9 @@ make hooks   # after configuring owner.name and owner.email
 make dev
 
 # Provider key and model selection (no Settings screen until Milestone 4)
+# deepseek-flash is the suggested registry model; deepseek-chat stays selectable as legacy.
 make keys ARGS="set deepseek"          # hidden prompt, or append --stdin
-make settings ARGS="set-active deepseek deepseek-chat"
+make settings ARGS="set-active deepseek deepseek-flash"
 make smoke-llm                          # one live gateway call
 make smoke-clarification                # one live grounded Phase 1 question
 make smoke-deep-dive                    # one live Deep Dive probe and follow-up

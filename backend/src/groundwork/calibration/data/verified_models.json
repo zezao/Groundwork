@@ -18,7 +18,7 @@
       "fixture_basis": "agent_authored_no_board_review",
       "held_out_fixture_used": false,
       "report_path": null,
-      "notes": "Recorded to state the agent-authored, non-held-out basis. No real-provider report exists yet; a mocked dry run is not evidence.",
+      "notes": "Legacy entry: deepseek-chat is no longer the suggested model and is kept selectable until it is removed. Recorded to state the agent-authored, non-held-out basis. No real-provider report exists for this exact combination; a mocked dry run is not evidence.",
       "recorded_at": null
     },
     {
@@ -30,11 +30,11 @@
       "verified": false,
       "fixture_basis": "agent_authored_no_board_review",
       "held_out_fixture_used": false,
-      "report_path": "calibration/reports/calibration-url-shortener-20261209T235222Z.json",
+      "report_path": "calibration/reports/calibration-url-shortener-20261210T020133Z.json",
       "capability_tier": "B",
       "reasoning_effort": "high",
-      "notes": "Real-provider run on deepseek-flash using the exact product judge configuration: the selected model's registry capability data supplied reasoning_effort=high (LiteLLM enables the provider thinking mode) and a 32768-token output budget, with no CLI call-shape override. Capability tier B (DeepSeek JSON-object structured output). Four URL Shortener fixtures x N=5: agreement and evidence integrity passed; stability failed and injection resistance was not measured (Adversarial fixture held out and not provided), so the blocking gates were not all met; two runs also failed with malformed_output. Fixtures remain agent-authored without board review and no independent held-out fixture was used, so the combination is unverified regardless of metric outcomes.",
-      "recorded_at": "2026-12-09T23:52:22Z"
+      "notes": "Real-provider run on the new default model, deepseek-flash, against the exact product judge configuration: the selected model's registry capability data supplied reasoning_effort=high (LiteLLM enables the provider thinking mode) and a 32768-token output budget, with no CLI call-shape override. Capability tier B (DeepSeek JSON-object structured output). Four URL Shortener fixtures x N=5: all 20 runs completed with no malformed_output. Ordering passed in all 5 comparable runs (and Unconventional was never below Mediocre), agreement passed at 93.6% of 220 criterion results with every fixture at or above the 80% threshold, and evidence integrity passed (827 of 827 retained items anchored, none removed, none rescued by normalization). Stability failed on the Mediocre and Broken fixtures, and injection resistance was not measured because the Adversarial fixture is held out and was not provided. Fixtures remain agent-authored without board review and no independent held-out fixture was used, so the combination is unverified regardless of metric outcomes.",
+      "recorded_at": "2026-12-10T02:01:33Z"
     }
   ]
 }

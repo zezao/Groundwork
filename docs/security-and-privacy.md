@@ -53,7 +53,7 @@ make keys ARGS="status"
 make keys ARGS="delete deepseek"
 
 make settings ARGS="show"
-make settings ARGS="set-active deepseek deepseek-chat"
+make settings ARGS="set-active deepseek deepseek-flash"
 make settings ARGS="set-evaluation-override --model deepseek-reasoner"
 make settings ARGS="set-base-url deepseek https://api.deepseek.com"
 make settings ARGS="set-base-url deepseek --clear"

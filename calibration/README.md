@@ -90,15 +90,20 @@ separately as informational, while the FP/FN rates stay decision-level
 
 ```
 make conformance
+# calibration-only comparison: send a reasoning effort instead of the product shape
+make conformance ARGS="--reasoning-effort high"
 # or, equivalently:
 uv run calibration conformance --out calibration/reports
 ```
 
 The command reads the active provider/model and the provider key the same way
 `make smoke-deep-dive` does, and exits with a clear, non-secret message when no
-key is configured. **Real provider calls stay out of CI.** CI exercises the same
-runner against a canned transport (`backend/tests/calibration/test_conformance.py`)
-and validates the report schema and accounting offline.
+key is configured. The product interviewer shape sends no `reasoning_effort`;
+the optional flag is for measurement only. The report records the effective
+effort and a call-shape note. **Real provider calls stay out of CI.** CI
+exercises the same runner against a canned transport
+(`backend/tests/calibration/test_conformance.py`) and validates the report
+schema and accounting offline.
 
 Inputs and outputs:
 
@@ -160,7 +165,7 @@ Registry and basis:
   independent held-out fixture exists or was run (the manifest reserves
   `us_adversarial` as the held-out class but its content is not in this
   repository). Under §10.11 this caps every result on the set at `unverified`,
-  and the default `deepseek/deepseek-chat` combination is not listed as
+  and the default `deepseek/deepseek-flash` combination is not listed as
   `verified`.
 - **What `verified` claims.** For one exact `(provider, model, judge-prompt,
   rubric)` combination, that it met the §10.11 gates on a small board-reviewed

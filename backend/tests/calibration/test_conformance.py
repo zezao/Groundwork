@@ -138,6 +138,66 @@ def _responses() -> list[str]:
     ]
 
 
+async def test_conformance_reasoning_override_is_recorded_and_forwarded() -> None:
+    transport = FakeTransport(_responses())
+    registry = ProviderRegistry(
+        schema_version=1,
+        providers=[
+            ProviderEntry(
+                provider_id="test",
+                display_name="Test Provider",
+                litellm_model_prefix="test/",
+                credential_fields=["api_key"],
+                allow_custom_base_url=True,
+                default_capability_tier=CapabilityTier.B,
+                models=[
+                    ProviderModel(
+                        model_id="m",
+                        display_name="Test Model",
+                        capability_tier=CapabilityTier.B,
+                        reasoning_effort="high",
+                        max_output_tokens=32_768,
+                    )
+                ],
+            )
+        ],
+    )
+
+    report = await run_conformance(
+        target=_target(),
+        transport=transport,
+        registry=registry,
+        mode="mocked",
+        reasoning_effort="high",
+    )
+
+    assert report.reasoning_effort == "high"
+    assert any("reasoning_effort='high'" in note for note in report.notes)
+    assert len(transport.requests) == 6
+    for request in transport.requests:
+        assert getattr(request, "reasoning_effort", None) == "high"
+        assert getattr(request, "max_tokens", None) == 32_768
+
+
+async def test_conformance_omits_effort_and_keeps_product_budget_by_default() -> (
+    None
+):
+    transport = FakeTransport(_responses())
+
+    report = await run_conformance(
+        target=_target(),
+        transport=transport,
+        registry=_registry(),
+        mode="mocked",
+    )
+
+    assert report.reasoning_effort is None
+    assert any("no reasoning_effort was sent" in note for note in report.notes)
+    for request in transport.requests:
+        assert getattr(request, "reasoning_effort", None) is None
+        assert getattr(request, "max_tokens", None) is None
+
+
 async def test_conformance_report_accounts_for_rules_normalization_and_labels() -> (
     None
 ):
