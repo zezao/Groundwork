@@ -70,17 +70,28 @@ Each call:
 `providers.json` is checked-in data; adding a provider is an entry plus
 documentation, not code. V1 ships:
 
-- **DeepSeek** (`deepseek/` prefix, enabled): `deepseek-chat` and
-  `deepseek-reasoner`, tier **B**. DeepSeek's documented structured-output
-  support is JSON-object mode with a blank-output caveat, so it runs at tier B.
-  Model identifiers are confirmed against provider documentation and this file
-  when the pin is installed.
+- **DeepSeek** (`deepseek/` prefix, enabled): `deepseek-chat`,
+  `deepseek-flash`, and `deepseek-reasoner`, tier **B**. DeepSeek's documented
+  structured-output support is JSON-object mode with a blank-output caveat, so
+  it runs at tier B. Model identifiers are confirmed against provider
+  documentation and this file when the pin is installed.
 - **Custom** (empty prefix, `is_custom`): the user supplies a LiteLLM model
   string and optionally a base URL. Defaults to tier **C** and is always
   `unverified` for calibration.
 
 `ProviderEntry` validates provider IDs with the same rule as the secrets module
 (`^[a-z0-9][a-z0-9_-]{0,39}$`), unique IDs/models, and the custom/prefix rules.
+
+Each `ProviderModel` may also record two pieces of capability data that are not
+about structured output: `reasoning_effort` (the effort the product should
+request from a reasoning-capable model, or null for one that needs none) and
+`max_output_tokens` (a completion budget with headroom for a model that spends
+tokens on a thinking chain). `ProviderEntry.reasoning_effort(model_id)` and
+`ProviderEntry.max_output_tokens(model_id)` read them; an unlisted model,
+including every Custom model, returns `None` so the operation keeps its own
+default and sends no effort. The registry is data, so the gateway remains
+provider-agnostic: it only forwards whatever `ModelTarget.reasoning_effort`
+carries, and the data is what marks a model as reasoning-capable.
 
 ## Capability tiers
 
@@ -92,6 +103,27 @@ documentation, not code. V1 ships:
 
 In every tier the gateway parses and validates with Pydantic itself; it never
 trusts the provider or LiteLLM to guarantee the shape.
+
+## Model-aware generation settings
+
+The Phase 4 judge is the operation that uses the per-model capability data.
+`evaluation/judge.py` derives its completion budget and reasoning effort from
+the selected model's registry entry through one helper,
+`judge_generation_settings`, so the product path and the calibration runner
+share one source of truth:
+
+- `deepseek-chat` keeps the 4,096-token judge budget (`MAX_JUDGE_TOKENS`) and
+  sends no reasoning effort.
+- `deepseek-flash` sends `reasoning_effort=high` with a 32,768-token budget.
+- `deepseek-reasoner` gets the 32,768-token budget and relies on its default
+  thinking mode, so the product sends no extra effort.
+- An unlisted or Custom model keeps the operation default and sends no effort.
+
+The judge resolves the target, asks the gateway's registry for the selected
+model's capability data, applies it to the target (effort) and the call
+(budget), and never hardcodes a provider in the gateway. Calibration can
+override either value explicitly for a comparison run; see
+`docs/judge-calibration.md`.
 
 ## Output handling
 

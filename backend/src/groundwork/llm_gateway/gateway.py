@@ -123,6 +123,16 @@ class LLMGateway:
         }
 
     @property
+    def registry(self) -> ProviderRegistry:
+        """The registry the gateway validates every target against.
+
+        Callers that need model-aware capability data read it from here so they
+        resolve against the same registry the call will use.
+        """
+
+        return self._registry
+
+    @property
     def normalization_counts(self) -> dict[OperationName, int]:
         """Count of applied normalizations, per operation (no content)."""
 

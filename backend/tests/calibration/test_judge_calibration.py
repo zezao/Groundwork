@@ -43,6 +43,7 @@ from groundwork.catalog import get_problem
 from groundwork.config import AppSettings
 from groundwork.contracts import Evidence, check_evidence, resolve_field
 from groundwork.evaluation.judge import JudgeCallStructure, build_projection
+from groundwork.evaluation.prompt import MAX_JUDGE_TOKENS
 from groundwork.llm_gateway import (
     CapabilityTier,
     ModelTarget,
@@ -96,12 +97,40 @@ def _registry() -> ProviderRegistry:
     )
 
 
-def _target() -> ModelTarget:
+def _target(model: str = "m") -> ModelTarget:
     return ModelTarget(
         provider_id="test",
-        model="m",
+        model=model,
         api_key=CANARY_KEY,
         base_url="https://api.example.test/v1",
+    )
+
+
+def _reasoning_registry() -> ProviderRegistry:
+    """A registry whose model carries reasoning capability data."""
+
+    return ProviderRegistry(
+        schema_version=1,
+        providers=[
+            ProviderEntry(
+                provider_id="test",
+                display_name="Test Provider",
+                litellm_model_prefix="test/",
+                credential_fields=["api_key"],
+                allow_custom_base_url=True,
+                default_base_url="https://api.example.test",
+                default_capability_tier=CapabilityTier.B,
+                models=[
+                    ProviderModel(
+                        model_id="reasoner",
+                        display_name="Reasoning Test Model",
+                        capability_tier=CapabilityTier.B,
+                        reasoning_effort="high",
+                        max_output_tokens=32_768,
+                    )
+                ],
+            )
+        ],
     )
 
 
@@ -529,6 +558,54 @@ async def test_runner_omits_reasoning_effort_by_default() -> None:
     assert report.reasoning_effort is None
     assert all(
         getattr(request, "reasoning_effort", None) is None
+        for request in transport.requests
+    )
+
+
+async def test_chat_model_keeps_the_default_budget_and_no_effort() -> None:
+    """A non-reasoning model keeps the current 4,096-token judge behavior."""
+
+    transport = FakeTransport(_responses(1))
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=transport,
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.reasoning_effort is None
+    assert report.judge_max_output_tokens == MAX_JUDGE_TOKENS
+    assert transport.requests
+    assert all(
+        getattr(request, "max_tokens", None) == MAX_JUDGE_TOKENS
+        for request in transport.requests
+    )
+
+
+async def test_reasoning_model_gets_registry_budget_and_effort_by_default() -> None:
+    """The product configuration gives a reasoning model headroom, not 4,096."""
+
+    transport = FakeTransport(_responses(1))
+    report = await run_judge_calibration(
+        target=_target("reasoner"),
+        transport=transport,
+        registry=_reasoning_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.reasoning_effort == "high"
+    assert report.judge_max_output_tokens == 32_768
+    assert transport.requests
+    assert all(
+        getattr(request, "max_tokens", None) == 32_768
+        for request in transport.requests
+    )
+    assert all(
+        getattr(request, "reasoning_effort", None) == "high"
         for request in transport.requests
     )
 
