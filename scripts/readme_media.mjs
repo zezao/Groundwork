@@ -295,6 +295,27 @@ async function captureStills(browser, seed, baseUrl) {
       );
       await page.waitForTimeout(SETTLE_MS);
       await screenshot(page, 'scorecard.png');
+
+      // The README uses an 8:5 scorecard slot. A literal top crop of the full
+      // 7444 px-tall image cuts the second criterion's evidence, so capture the
+      // same real state at a small scroll offset: the sticky header stays put,
+      // the PASS/PARTIAL counts remain visible, and two evidence blocks fit.
+      await page.evaluate(() => window.scrollTo(0, 100));
+      await page.waitForTimeout(250);
+      const cropPath = path.join(MEDIA_DIR, 'scorecard-crop.png');
+      await page.screenshot({
+        path: cropPath,
+        clip: { x: 0, y: 0, width: VIEWPORT.width, height: VIEWPORT.height },
+        animations: 'disabled',
+      });
+      const cropInfo = await stat(cropPath);
+      console.log(
+        `wrote docs/media/scorecard-crop.png  ` +
+          `${VIEWPORT.width}x${VIEWPORT.height} css @${DEVICE_SCALE_FACTOR}x ` +
+          `= ${VIEWPORT.width * DEVICE_SCALE_FACTOR}x` +
+          `${VIEWPORT.height * DEVICE_SCALE_FACTOR}px ` +
+          `(${(cropInfo.size / 1024).toFixed(0)} KiB)`,
+      );
     } finally {
       await context.close();
     }
