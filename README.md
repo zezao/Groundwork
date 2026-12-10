@@ -1,12 +1,29 @@
-# Groundwork
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/groundwork-mark-dark.svg">
+    <img src="docs/readme/groundwork-mark-light.svg" width="48" height="48" alt="Groundwork Node-Graph G mark">
+  </picture>
+</p>
 
-[![CI](https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg)](https://github.com/zezao/Groundwork/actions/workflows/ci.yml)
+<h1 align="center">Groundwork</h1>
 
-Practice system design interviews against an interviewer that reads your actual design.
+<p align="center"><strong>Practice system design interviews against an interviewer that reads your actual design.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/zezao/Groundwork/actions/workflows/ci.yml"><img src="https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg" alt="Continuous integration status"></a>
+</p>
+
+> **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Judge calibration is in progress; evaluations are labeled `verified` or `unverified`.
+
+<p align="center">
+  <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a Browser node, then a Service and a Database are added and connected with two edges, the Selection Inspector opens on the Service, and the architecture gate at the bottom reports satisfied.">
+</p>
+
+<p align="center"><sub>Add a Service and a Database, connect Browser → Service and Service → Database, and watch the architecture gate turn satisfied. The inspector opens on the new service. Loops in about 11 seconds.</sub></p>
+
+---
 
 Groundwork is a local-first, bring-your-own-key web app. You work through a problem in four phases (scoping, entities and API, high-level design, evaluation). Along the way an adaptive interviewer asks follow-up questions grounded in the architecture you drew, and at the end you get a scorecard where every judgment links back to evidence in your own work.
-
-> **Status: pre-alpha.** The specification (v3.11) and design are complete; implementation is starting. There is nothing to run yet.
 
 ## Portfolio scope
 
@@ -21,6 +38,73 @@ The portfolio deliverable is **Milestones 0–2** of the specification: a comple
 - **Desktop only**, with light and dark themes.
 - **Single-user by design.** No accounts, no hosted backend, no telemetry.
 
+## One problem, three architectures
+
+The same URL Shortener brief, drafted three ways. The Spec Drawer, canvas, and gate strip are the same workbench; the topology, roles, and edge semantics are the candidate's.
+
+### Minimal
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-url-shortener-minimal-dark.png">
+    <img src="docs/media/workbench-url-shortener-minimal-light.png" width="880" alt="Groundwork workbench for the URL Shortener problem: a Browser client connects to a Short Link API built with FastAPI, which reads and writes a PostgreSQL Link Store. The Spec Drawer shows the problem artifacts on the left and the gate strip runs along the bottom.">
+  </picture>
+</p>
+
+<p align="center"><sub>Minimal: the synchronous baseline. Browser → Short Link API → Link Store, with no cache or asynchronous work.</sub></p>
+
+### Read-optimized
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-url-shortener-read-optimized-dark.png">
+    <img src="docs/media/workbench-url-shortener-read-optimized-light.png" width="880" alt="Groundwork workbench with a read-optimized URL Shortener design: a Web and Mobile Client goes through an Edge Cache to a Go Redirect API, which uses a replicated Redis Hot Code Cache and a PostgreSQL Link Store, while a Kafka click-events path runs asynchronously through an Analytics Worker into ClickHouse click aggregates.">
+  </picture>
+</p>
+
+<p align="center"><sub>Read-optimized: an edge cache and Redis keep hot codes off the link store, while Kafka carries click events away from the redirect path.</sub></p>
+
+### Sharded
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-url-shortener-sharded-dark.png">
+    <img src="docs/media/workbench-url-shortener-sharded-light.png" width="880" alt="Groundwork workbench with a sharded URL Shortener design: an Envoy API Gateway consults an edge rate limiter and routes through a Go Shard Router, which serves a shard cache and two PostgreSQL link shards by hash range, while a Kafka Clickstream Bus feeds a Flink Stream Processor and a read-only Live Ops Console over SSE.">
+  </picture>
+</p>
+
+<p align="center"><sub>Sharded: hash-range routing across two link shards, with an edge rate limiter and an isolated clickstream.</sub></p>
+
+## Inspect every element
+
+The canvas stays visible while the Selection Inspector edits the selected element in place. Nodes and edges share one inspector, so there is no second editing model to learn.
+
+<p align="center">
+  <img src="docs/media/inspector-node.png" width="880" alt="Light-theme Groundwork workbench with the Redirect API node selected. The Selection Inspector lists the node's role, technology, annotations, and outgoing connections.">
+</p>
+
+<p align="center"><sub>The inspector on a service node. Edge selection uses the same panel; see the <a href="docs/media/inspector-edge.png">dark edge-inspector capture</a>.</sub></p>
+
+## Deep Dive, grounded in the canvas
+
+The interviewer asks one question at a time and reads the design, not a chat transcript. A question that depends on a node highlights it on the canvas; the response composer stays anchored to the workbench.
+
+<p align="center">
+  <img src="docs/media/deep-dive.png" width="880" alt="Light-theme Groundwork workbench with the Deep Dive panel open. A hypothetical hot-link question asks how the edge and cache path keep one code at 5,000 redirects per second from overwhelming the link store. The Edge Cache and Hot Code Cache nodes are highlighted, a saved candidate answer is visible, and the response composer sits below it.">
+</p>
+
+<p align="center"><sub>A hypothetical hot-key probe, grounded in the capture's cache path; the question, the highlighted nodes, and the saved answer all come from the real session.</sub></p>
+
+## The scorecard cites its evidence
+
+Every verdict links to the artifact it came from. PASS and PARTIAL appear as separate counts; there is no single score. The evaluator is labeled `verified` or `unverified`, so a result is never presented as more authoritative than it is.
+
+<p align="center">
+  <img src="docs/media/scorecard-crop.png" width="880" alt="Evidence-linked scorecard for the read-optimized URL Shortener revision: rubric criteria with PASS and PARTIAL counts, cited artifact evidence, static findings, and an unverified evaluator label.">
+</p>
+
+<p align="center"><sub>Every criterion cites an artifact; the evaluator is unverified because the active model is not in the calibration registry. <a href="docs/media/scorecard.png">Open the full scorecard</a>.</sub></p>
+
 ## How this repository is built
 
 Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://github.com/paperclipai/paperclip), with a human owner approving plans, contracts, and merges. The specification is the single source of truth, and the experiment is how far a written spec can carry an agent team. That experiment is itself part of the portfolio: coordination cost is a measured variable, and the team is kept as small as the work allows.
@@ -33,11 +117,14 @@ Every pull request, and every push to `main`, runs the GitHub Actions workflow i
 
 | Path | What it is |
 |---|---|
-| `docs/spec/spec.md` | The product and engineering specification (v3.11) |
+| `docs/spec/spec.md` | The product and engineering specification (v3.12) |
 | `docs/design/` | Design system and Stitch reference screens (light and dark) |
+| `docs/media/` | Real app captures used by this README, regenerated with `make readme-media` |
 | `docs/walkthrough/` | Walkthrough material for Milestone 0 contract checks; seed for the URL Shortener calibration fixtures |
 | `docs/deferred-static-analysis.md` | Static analysis deferred from V1, with permanent non-goals |
 | `AGENTS.md` | Instructions for AI agents working in this repository |
+
+---
 
 ## Running it
 
