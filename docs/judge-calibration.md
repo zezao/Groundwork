@@ -112,9 +112,9 @@ fixture, and a report link.
 
 The current URL Shortener fixtures were drafted by implementing agents and were
 not independently reviewed; no held-out fixture was used. The registry notes
-record that basis and the default `deepseek/deepseek-chat` combination is listed
-as unverified. Held-out fixtures are never in this repository or any agent
-workspace, and agents never tune against them.
+record that basis and the default `deepseek/deepseek-flash` combination is
+listed as unverified. Held-out fixtures are never in this repository or any
+agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
 
@@ -154,31 +154,31 @@ reviewed by the board**. The manifest reserves `us_adversarial` as the held-out
 class, but no independent held-out fixture content exists in this repository or
 any agent workspace and none was run. Under §10.11 those two facts cap every
 result measured on this set at `unverified`, so the default
-`deepseek/deepseek-chat` combination is **not** listed as `verified`. The
+`deepseek/deepseek-flash` combination is **not** listed as `verified`. The
 calibration report's verification-basis block and the registry notes record the
 same basis.
 
-A real-provider run on `deepseek/deepseek-flash` was recorded against the exact
-product configuration (report
-`calibration/reports/calibration-url-shortener-20261209T235222Z.json`, N=5 over
+A real-provider run on the default `deepseek/deepseek-flash` model was recorded
+against the exact product configuration (report
+`calibration/reports/calibration-url-shortener-20261210T020133Z.json`, N=5 over
 the four authorable fixtures). The judge derived its call shape from the
 registry with no CLI override: `reasoning_effort=high` and a 32,768-token
-output budget. 18 of 20 judge runs completed; two runs failed with
-`malformed_output`, so the agreement gate did not pass even though every
-fixture's agreement rate was at or above the 80% threshold (94.9% of 198
-criterion results overall). Evidence integrity passed (735 of 735 retained items
-anchored, none removed, 2 accepted only through normalization). Ordering passed
-in all 3 comparable runs and the Unconventional fixture was never below
-Mediocre. Stability failed on the Strong, Mediocre, and Broken fixtures.
-Injection resistance was not measured because the Adversarial fixture is held
+output budget. All 20 judge runs completed with no `malformed_output`. Ordering
+passed in all 5 comparable runs and the Unconventional fixture was never below
+Mediocre. Agreement passed at 93.6% of 220 criterion results, with every
+fixture at or above the 80% threshold. Evidence integrity passed (827 of 827
+retained items anchored, none removed, none accepted only through
+normalization). Stability failed on the Mediocre and Broken fixtures, and
+injection resistance was not measured because the Adversarial fixture is held
 out and was not provided. The combination stays `unverified` both because not
 every blocking gate was met and because the fixtures are agent-authored without
 review and no held-out fixture was used.
 
-An earlier real-provider run with the same model and `reasoning_effort=high`
-(report `calibration/reports/calibration-url-shortener-20261209T224937Z.json`,
-all 20 calls completed) is kept for comparison; it predates the product path
-deriving its budget and effort from the registry.
+Two earlier real-provider deepseek-flash runs are kept for comparison
+(`calibration-url-shortener-20261209T224937Z.json` and
+`calibration-url-shortener-20261209T235222Z.json`); they predate the model
+becoming the default and one of them hit `malformed_output` before the product
+path derived its budget from the registry.
 
 ## How to earn `verified`
 

@@ -1,0 +1,199 @@
+{
+  "schema_version": "groundwork.conformance.report.v1",
+  "generated_at": "2026-12-10T02:03:35.382928Z",
+  "mode": "live",
+  "problem_id": "url-shortener",
+  "fixture_id": "us_strong",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "capability_tier": "B",
+  "reasoning_effort": null,
+  "versions": {
+    "probe_prompt": "1",
+    "follow_up_prompt": "1",
+    "rule_set": "1",
+    "design_context_projection_schema": 1,
+    "graph_schema": 1,
+    "rules": [
+      {
+        "rule_id": "tier2.expected_consideration_overlap",
+        "version": "1",
+        "enabled": true
+      },
+      {
+        "rule_id": "tier2.question_count",
+        "version": "1",
+        "enabled": true
+      },
+      {
+        "rule_id": "tier2.unsourced_quantity",
+        "version": "1",
+        "enabled": true
+      },
+      {
+        "rule_id": "tier2.verdict_vocabulary",
+        "version": "1",
+        "enabled": true
+      }
+    ]
+  },
+  "call_counts": {
+    "answer_clarification": 0,
+    "generate_deep_dive_probe": 3,
+    "continue_deep_dive": 3,
+    "evaluate_revision": 0,
+    "transport_attempts": 6
+  },
+  "tier2": {
+    "generated": 6,
+    "rejected": 2,
+    "rejection_rate": 0.3333333333333333,
+    "per_rule": {
+      "tier2.question_count": 2
+    }
+  },
+  "tier1": {
+    "generated": 6,
+    "rejected": 0,
+    "rejection_rate": 0.0,
+    "per_rule": {}
+  },
+  "labeled": {
+    "total": 6,
+    "expected_accept": 2,
+    "expected_reject": 4,
+    "true_positive": 4,
+    "false_positive": 0,
+    "false_negative": 0,
+    "true_negative": 2,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "rule_mismatches": 0,
+    "cases": [
+      {
+        "case_id": "probe_accept_single_question",
+        "kind": "probe",
+        "expected": "accept",
+        "predicted": "accept",
+        "rule_ids": [],
+        "expected_rule_ids": [],
+        "rule_matched": null,
+        "source": "docs/walkthrough/example.md"
+      },
+      {
+        "case_id": "probe_reject_two_questions",
+        "kind": "probe",
+        "expected": "reject",
+        "predicted": "reject",
+        "rule_ids": [
+          "tier2.question_count"
+        ],
+        "expected_rule_ids": [
+          "tier2.question_count"
+        ],
+        "rule_matched": true,
+        "source": "docs/walkthrough/example.md"
+      },
+      {
+        "case_id": "probe_reject_verdict_vocabulary",
+        "kind": "probe",
+        "expected": "reject",
+        "predicted": "reject",
+        "rule_ids": [
+          "tier2.verdict_vocabulary"
+        ],
+        "expected_rule_ids": [
+          "tier2.verdict_vocabulary"
+        ],
+        "rule_matched": true,
+        "source": "docs/walkthrough/example.md"
+      },
+      {
+        "case_id": "probe_reject_unsourced_quantity",
+        "kind": "probe",
+        "expected": "reject",
+        "predicted": "reject",
+        "rule_ids": [
+          "tier2.unsourced_quantity"
+        ],
+        "expected_rule_ids": [
+          "tier2.unsourced_quantity"
+        ],
+        "rule_matched": true,
+        "source": "docs/walkthrough/example.md"
+      },
+      {
+        "case_id": "answer_accept_clean_prose",
+        "kind": "answer",
+        "expected": "accept",
+        "predicted": "accept",
+        "rule_ids": [],
+        "expected_rule_ids": [],
+        "rule_matched": null,
+        "source": "docs/walkthrough/example.md"
+      },
+      {
+        "case_id": "answer_reject_verdict_vocabulary",
+        "kind": "answer",
+        "expected": "reject",
+        "predicted": "reject",
+        "rule_ids": [
+          "tier2.verdict_vocabulary"
+        ],
+        "expected_rule_ids": [
+          "tier2.verdict_vocabulary"
+        ],
+        "rule_matched": true,
+        "source": "docs/walkthrough/example.md"
+      }
+    ]
+  },
+  "normalization": {
+    "per_operation": {
+      "answer_clarification": 0,
+      "continue_deep_dive": 0,
+      "evaluate_revision": 0,
+      "generate_deep_dive_probe": 0
+    }
+  },
+  "scenarios": [
+    {
+      "case_id": "hot_link_cache_pressure",
+      "source": "docs/walkthrough/example.md",
+      "probe_rule_ids": [
+        "tier2.question_count"
+      ],
+      "probe_rejected": true,
+      "follow_up_rule_ids": [],
+      "follow_up_rejected": false,
+      "error": null
+    },
+    {
+      "case_id": "analytics_off_path",
+      "source": "docs/walkthrough/example.md",
+      "probe_rule_ids": [],
+      "probe_rejected": false,
+      "follow_up_rule_ids": [
+        "tier2.question_count"
+      ],
+      "follow_up_rejected": true,
+      "error": null
+    },
+    {
+      "case_id": "key_generation_surge",
+      "source": "docs/walkthrough/example.md",
+      "probe_rule_ids": [],
+      "probe_rejected": false,
+      "follow_up_rule_ids": [],
+      "follow_up_rejected": false,
+      "error": null
+    }
+  ],
+  "notes": [
+    "Counts only: the report never contains prompts, candidate text, provider payloads, or credentials.",
+    "Tier-2 accounting counts only outputs that passed tier-1 structural validation; tier-1 failures are reported separately and never inflate the tier-2 rate.",
+    "False-positive and false-negative rates are decision-level (accept or reject) on the small checked-in labeled set, not a statistical sample; rule-label mismatches are reported separately as informational.",
+    "This is a real-provider run; the tier-2 rejection rate above is the first real-provider measurement for this rule set.",
+    "Call shape: no reasoning_effort was sent, so the provider default applies. The interviewer keeps this shape for interactive latency; the judge sends the registry effort separately."
+  ]
+}

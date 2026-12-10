@@ -171,6 +171,15 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="calibration fixture root holding <fixture_id>/fixture.md",
     )
+    conformance.add_argument(
+        "--reasoning-effort",
+        choices=["low", "high", "max"],
+        default=None,
+        help=(
+            "calibration-only reasoning/thinking effort override; omit to keep "
+            "the product interviewer call shape (no effort, provider default)"
+        ),
+    )
 
     judge = subcommands.add_parser(
         "judge",
@@ -302,6 +311,7 @@ async def _run_conformance(args: argparse.Namespace) -> int:
             labeled_path=args.labeled,
             fixture_root=args.fixture_root,
             mode="live",
+            reasoning_effort=args.reasoning_effort,
             progress=lambda line: print(line, file=sys.stderr),
         )
     finally:

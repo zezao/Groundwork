@@ -70,11 +70,12 @@ Each call:
 `providers.json` is checked-in data; adding a provider is an entry plus
 documentation, not code. V1 ships:
 
-- **DeepSeek** (`deepseek/` prefix, enabled): `deepseek-chat`,
-  `deepseek-flash`, and `deepseek-reasoner`, tier **B**. DeepSeek's documented
-  structured-output support is JSON-object mode with a blank-output caveat, so
-  it runs at tier B. Model identifiers are confirmed against provider
-  documentation and this file when the pin is installed.
+- **DeepSeek** (`deepseek/` prefix, enabled): `deepseek-flash` (suggested
+  default), `deepseek-chat` (legacy, kept selectable until removed), and
+  `deepseek-reasoner`, tier **B**. DeepSeek's documented structured-output
+  support is JSON-object mode with a blank-output caveat, so it runs at tier B.
+  Model identifiers are confirmed against provider documentation and this file
+  when the pin is installed.
 - **Custom** (empty prefix, `is_custom`): the user supplies a LiteLLM model
   string and optionally a base URL. Defaults to tier **C** and is always
   `unverified` for calibration.
@@ -124,6 +125,14 @@ model's capability data, applies it to the target (effort) and the call
 (budget), and never hardcodes a provider in the gateway. Calibration can
 override either value explicitly for a comparison run; see
 `docs/judge-calibration.md`.
+
+The interviewer operations (`answer_clarification`,
+`generate_deep_dive_probe`, `continue_deep_dive`) keep their existing call
+shape: temperature 0, no `reasoning_effort`, and their per-operation completion
+budgets. The active model's provider default applies. This is deliberate for
+interactive latency and is documented with the conformance measurements in
+`docs/interviewer-orchestration.md`; the judge is the only operation that sends
+the registry effort.
 
 ## Output handling
 

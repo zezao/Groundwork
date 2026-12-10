@@ -14,15 +14,15 @@
       "models": [
         {
           "model_id": "deepseek-chat",
-          "display_name": "DeepSeek Chat",
+          "display_name": "DeepSeek Chat (legacy)",
           "capability_tier": "B",
-          "suggested": true
+          "suggested": false
         },
         {
           "model_id": "deepseek-flash",
           "display_name": "DeepSeek Flash",
           "capability_tier": "B",
-          "suggested": false,
+          "suggested": true,
           "reasoning_effort": "high",
           "max_output_tokens": 32768
         },

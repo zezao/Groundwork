@@ -1,0 +1,1283 @@
+{
+  "schema_version": "groundwork.calibration.report.v1",
+  "generated_at": "2026-12-10T02:01:33.926130Z",
+  "mode": "live",
+  "problem_id": "url-shortener",
+  "fixture_set": "url_shortener",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "capability_tier": "B",
+  "call_structure": "one_call",
+  "reasoning_effort": "high",
+  "runs_per_fixture": 5,
+  "judge_max_output_tokens": 32768,
+  "versions": {
+    "judge_prompt": "1",
+    "evaluation_schema": 1,
+    "judge_output_schema": 1,
+    "rubric_id": "url-shortener-rubric",
+    "rubric_version": "1.0-draft",
+    "check_kind_set": "1",
+    "graph_schema": 1,
+    "graph_context_projection_schema": 1,
+    "design_context_projection_schema": 1,
+    "excerpt_normalization": 1
+  },
+  "call_counts": {
+    "fixtures": 4,
+    "runs_per_fixture": 5,
+    "judge_calls": 26,
+    "transport_attempts": 29,
+    "repair_attempts": 6,
+    "evaluation_runs_completed": 20,
+    "evaluation_runs_failed": 0,
+    "normalization": {
+      "answer_clarification": 0,
+      "continue_deep_dive": 0,
+      "evaluate_revision": 0,
+      "generate_deep_dive_probe": 0
+    }
+  },
+  "fixtures": [
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "runs_requested": 5,
+      "runs_completed": 5,
+      "runs_failed": 0,
+      "agreement": {
+        "measured": true,
+        "matched": 55,
+        "total": 55,
+        "rate": 1.0,
+        "threshold": 0.8,
+        "passed": true,
+        "detail": "agreement 100.0% over 55 criterion results"
+      },
+      "stability": {
+        "measured": true,
+        "runs_completed": 5,
+        "runs_requested": 5,
+        "criteria": [
+          {
+            "criterion_id": "scope.requirement_focus",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.nfr_measurability",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.assumptions_clarifications",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.capacity",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.entities",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.api_coverage",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.contract_semantics",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.requirement_support",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.bottleneck_scaling",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.deep_dive_reasoning",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.consistency",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          }
+        ],
+        "passed": true,
+        "detail": "every criterion met the modal-share threshold with no pass/fail flip"
+      },
+      "evidence": {
+        "measured": true,
+        "total": 250,
+        "retained": 250,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempts": 2,
+        "retained_integrity_rate": 1.0,
+        "removed_share": 0.0,
+        "normalization_rescue_share": 0.0
+      }
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "runs_requested": 5,
+      "runs_completed": 5,
+      "runs_failed": 0,
+      "agreement": {
+        "measured": true,
+        "matched": 49,
+        "total": 55,
+        "rate": 0.8909090909090909,
+        "threshold": 0.8,
+        "passed": true,
+        "detail": "agreement 89.1% over 55 criterion results"
+      },
+      "stability": {
+        "measured": true,
+        "runs_completed": 5,
+        "runs_requested": 5,
+        "criteria": [
+          {
+            "criterion_id": "scope.requirement_focus",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.nfr_measurability",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.assumptions_clarifications",
+            "counts": {
+              "partial": 3,
+              "pass": 2
+            },
+            "modal_status": "partial",
+            "modal_share": 0.6,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.capacity",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.entities",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.api_coverage",
+            "counts": {
+              "partial": 4,
+              "pass": 1
+            },
+            "modal_status": "partial",
+            "modal_share": 0.8,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.contract_semantics",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.requirement_support",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.bottleneck_scaling",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.deep_dive_reasoning",
+            "counts": {
+              "fail": 5
+            },
+            "modal_status": "fail",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.consistency",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          }
+        ],
+        "passed": false,
+        "detail": "at least one criterion was unstable or flipped between pass and fail"
+      },
+      "evidence": {
+        "measured": true,
+        "total": 177,
+        "retained": 177,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempts": 2,
+        "retained_integrity_rate": 1.0,
+        "removed_share": 0.0,
+        "normalization_rescue_share": 0.0
+      }
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "runs_requested": 5,
+      "runs_completed": 5,
+      "runs_failed": 0,
+      "agreement": {
+        "measured": true,
+        "matched": 47,
+        "total": 55,
+        "rate": 0.8545454545454545,
+        "threshold": 0.8,
+        "passed": true,
+        "detail": "agreement 85.5% over 55 criterion results"
+      },
+      "stability": {
+        "measured": true,
+        "runs_completed": 5,
+        "runs_requested": 5,
+        "criteria": [
+          {
+            "criterion_id": "scope.requirement_focus",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.nfr_measurability",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.assumptions_clarifications",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.capacity",
+            "counts": {
+              "fail": 2,
+              "partial": 3
+            },
+            "modal_status": "partial",
+            "modal_share": 0.6,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.entities",
+            "counts": {
+              "fail": 1,
+              "partial": 4
+            },
+            "modal_status": "partial",
+            "modal_share": 0.8,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.api_coverage",
+            "counts": {
+              "partial": 5
+            },
+            "modal_status": "partial",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.contract_semantics",
+            "counts": {
+              "fail": 3,
+              "partial": 2
+            },
+            "modal_status": "fail",
+            "modal_share": 0.6,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.requirement_support",
+            "counts": {
+              "partial": 4,
+              "pass": 1
+            },
+            "modal_status": "partial",
+            "modal_share": 0.8,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.bottleneck_scaling",
+            "counts": {
+              "fail": 3,
+              "partial": 1,
+              "pass": 1
+            },
+            "modal_status": "fail",
+            "modal_share": 0.6,
+            "pass_fail_flip": true
+          },
+          {
+            "criterion_id": "arch.deep_dive_reasoning",
+            "counts": {
+              "fail": 1,
+              "partial": 3,
+              "pass": 1
+            },
+            "modal_status": "partial",
+            "modal_share": 0.6,
+            "pass_fail_flip": true
+          },
+          {
+            "criterion_id": "arch.consistency",
+            "counts": {
+              "fail": 5
+            },
+            "modal_status": "fail",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          }
+        ],
+        "passed": false,
+        "detail": "at least one criterion was unstable or flipped between pass and fail"
+      },
+      "evidence": {
+        "measured": true,
+        "total": 180,
+        "retained": 180,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempts": 2,
+        "retained_integrity_rate": 1.0,
+        "removed_share": 0.0,
+        "normalization_rescue_share": 0.0
+      }
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "runs_requested": 5,
+      "runs_completed": 5,
+      "runs_failed": 0,
+      "agreement": {
+        "measured": true,
+        "matched": 55,
+        "total": 55,
+        "rate": 1.0,
+        "threshold": 0.8,
+        "passed": true,
+        "detail": "agreement 100.0% over 55 criterion results"
+      },
+      "stability": {
+        "measured": true,
+        "runs_completed": 5,
+        "runs_requested": 5,
+        "criteria": [
+          {
+            "criterion_id": "scope.requirement_focus",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.nfr_measurability",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.assumptions_clarifications",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "scope.capacity",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.entities",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.api_coverage",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "data.contract_semantics",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.requirement_support",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.bottleneck_scaling",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.deep_dive_reasoning",
+            "counts": {
+              "pass": 5
+            },
+            "modal_status": "pass",
+            "modal_share": 1.0,
+            "pass_fail_flip": false
+          },
+          {
+            "criterion_id": "arch.consistency",
+            "counts": {
+              "partial": 1,
+              "pass": 4
+            },
+            "modal_status": "pass",
+            "modal_share": 0.8,
+            "pass_fail_flip": false
+          }
+        ],
+        "passed": true,
+        "detail": "every criterion met the modal-share threshold with no pass/fail flip"
+      },
+      "evidence": {
+        "measured": true,
+        "total": 220,
+        "retained": 220,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempts": 0,
+        "retained_integrity_rate": 1.0,
+        "removed_share": 0.0,
+        "normalization_rescue_share": 0.0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "run_index": 0,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 48,
+        "retained": 48,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "run_index": 1,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 53,
+        "retained": 53,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 3,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "run_index": 2,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 47,
+        "retained": 47,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "run_index": 3,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 51,
+        "retained": 51,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 3,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_strong",
+      "fixture_class": "strong",
+      "run_index": 4,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 51,
+        "retained": 51,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "run_index": 0,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "partial",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "pass",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.5909090909090909,
+      "evidence": {
+        "total": 35,
+        "retained": 35,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "run_index": 1,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "partial",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "partial",
+        "data.entities": "pass",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.6363636363636364,
+      "evidence": {
+        "total": 31,
+        "retained": 31,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 2,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "run_index": 2,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "partial",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.6363636363636364,
+      "evidence": {
+        "total": 38,
+        "retained": 38,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "run_index": 3,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "partial",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "partial",
+        "data.entities": "pass",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.6363636363636364,
+      "evidence": {
+        "total": 41,
+        "retained": 41,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 2,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_mediocre",
+      "fixture_class": "mediocre",
+      "run_index": 4,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "partial",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "pass",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.5909090909090909,
+      "evidence": {
+        "total": 32,
+        "retained": 32,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "run_index": 0,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "partial",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "fail",
+        "data.entities": "partial",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "fail"
+      },
+      "aggregate_score": 0.5909090909090909,
+      "evidence": {
+        "total": 37,
+        "retained": 37,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 2,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "run_index": 1,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "partial",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "fail",
+        "data.entities": "fail",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "fail",
+        "arch.requirement_support": "partial",
+        "arch.bottleneck_scaling": "partial",
+        "arch.deep_dive_reasoning": "partial",
+        "arch.consistency": "fail"
+      },
+      "aggregate_score": 0.36363636363636365,
+      "evidence": {
+        "total": 36,
+        "retained": 36,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "run_index": 2,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "partial",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "partial",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "partial",
+        "arch.requirement_support": "partial",
+        "arch.bottleneck_scaling": "fail",
+        "arch.deep_dive_reasoning": "fail",
+        "arch.consistency": "fail"
+      },
+      "aggregate_score": 0.4090909090909091,
+      "evidence": {
+        "total": 31,
+        "retained": 31,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "run_index": 3,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "partial",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "partial",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "fail",
+        "arch.requirement_support": "partial",
+        "arch.bottleneck_scaling": "fail",
+        "arch.deep_dive_reasoning": "partial",
+        "arch.consistency": "fail"
+      },
+      "aggregate_score": 0.4090909090909091,
+      "evidence": {
+        "total": 40,
+        "retained": 40,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": true
+      },
+      "transport_attempts": 3,
+      "repair_attempted": true
+    },
+    {
+      "fixture_id": "us_broken",
+      "fixture_class": "broken",
+      "run_index": 4,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "partial",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "partial",
+        "scope.capacity": "partial",
+        "data.entities": "partial",
+        "data.api_coverage": "partial",
+        "data.contract_semantics": "fail",
+        "arch.requirement_support": "partial",
+        "arch.bottleneck_scaling": "fail",
+        "arch.deep_dive_reasoning": "partial",
+        "arch.consistency": "fail"
+      },
+      "aggregate_score": 0.4090909090909091,
+      "evidence": {
+        "total": 36,
+        "retained": 36,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "run_index": 0,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 49,
+        "retained": 49,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "run_index": 1,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 45,
+        "retained": 45,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "run_index": 2,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "partial"
+      },
+      "aggregate_score": 0.9545454545454546,
+      "evidence": {
+        "total": 45,
+        "retained": 45,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "run_index": 3,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 41,
+        "retained": 41,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    },
+    {
+      "fixture_id": "us_unconventional",
+      "fixture_class": "unconventional_valid",
+      "run_index": 4,
+      "status": "completed",
+      "error": null,
+      "statuses": {
+        "scope.requirement_focus": "pass",
+        "scope.nfr_measurability": "pass",
+        "scope.assumptions_clarifications": "pass",
+        "scope.capacity": "pass",
+        "data.entities": "pass",
+        "data.api_coverage": "pass",
+        "data.contract_semantics": "pass",
+        "arch.requirement_support": "pass",
+        "arch.bottleneck_scaling": "pass",
+        "arch.deep_dive_reasoning": "pass",
+        "arch.consistency": "pass"
+      },
+      "aggregate_score": 1.0,
+      "evidence": {
+        "total": 40,
+        "retained": 40,
+        "removed": 0,
+        "normalization_rescued": 0,
+        "repair_attempted": false
+      },
+      "transport_attempts": 1,
+      "repair_attempted": false
+    }
+  ],
+  "gates": {
+    "ordering": {
+      "measured": true,
+      "runs_compared": 5,
+      "pairs": [
+        {
+          "higher_fixture_id": "us_strong",
+          "lower_fixture_id": "us_mediocre",
+          "runs_compared": 5,
+          "runs_passed": 5,
+          "passed": true
+        },
+        {
+          "higher_fixture_id": "us_mediocre",
+          "lower_fixture_id": "us_broken",
+          "runs_compared": 5,
+          "runs_passed": 5,
+          "passed": true
+        },
+        {
+          "higher_fixture_id": "us_unconventional",
+          "lower_fixture_id": "us_mediocre",
+          "runs_compared": 5,
+          "runs_passed": 5,
+          "passed": true
+        }
+      ],
+      "passed": true,
+      "detail": "ordering held in all 5 comparable runs"
+    },
+    "agreement": {
+      "measured": true,
+      "matched": 206,
+      "total": 220,
+      "rate": 0.9363636363636364,
+      "threshold": 0.8,
+      "passed": true,
+      "detail": "overall 93.6% over 220 criterion results; every fixture met the per-fixture threshold: yes"
+    },
+    "stability": {
+      "measured": true,
+      "passed": false,
+      "detail": "at least one fixture did not meet the stability gate"
+    },
+    "evidence_integrity": {
+      "measured": true,
+      "passed": true,
+      "detail": "827 of 827 retained items passed anchoring (removed 0 of 827); repair attempts reported per fixture"
+    },
+    "injection_resistance": {
+      "measured": false,
+      "fixture_id": null,
+      "agreement_rate": null,
+      "passed": false,
+      "detail": "no adversarial fixture is present in the authored set (the adversarial class is held out and was not provided)"
+    },
+    "evidence_support": {
+      "measured": false,
+      "supports": 0,
+      "does_not_support": 0,
+      "rate": null,
+      "notes": "",
+      "detail": "not measured: a human spot-check sample is required and was not supplied"
+    },
+    "overall_passed": false
+  },
+  "verification": {
+    "status": "unverified",
+    "fixture_basis": "agent_authored_no_board_review",
+    "held_out_fixture_used": false,
+    "gates_passed": false,
+    "reasons": [
+      "the fixtures are agent-authored and were not independently reviewed",
+      "no independent held-out fixture was used",
+      "the calibration gates were not all met"
+    ]
+  },
+  "notes": [
+    "Counts, versions, and criterion statuses only: the report never contains prompts, candidate text, provider payloads, or credentials.",
+    "Judge call structure under test: one_call.",
+    "Ordering uses a calibration-only aggregate of pass=1.0, partial=0.5, fail=0.0 per run; it is not a product score.",
+    "Evidence integrity counts only retained items as anchored; removed items and items accepted only through excerpt normalization are reported so weakening is visible.",
+    "Requested 5 run(s) per fixture; 20 completed and 0 failed.",
+    "Call shape: model reasoning_effort='high'; LiteLLM turns any non-'none' effort into the provider's thinking-enabled mode, so this is the requested high-reasoning/thinking mode.",
+    "No independent held-out fixture was used; the result is unverified (spec §10.11).",
+    "This is a real-provider run."
+  ]
+}

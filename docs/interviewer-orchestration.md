@@ -68,3 +68,33 @@ profile is versioned application configuration in
 `DeepDiveService.load_history` exposes the persisted probes and turns in the
 frozen contract shapes for a submitted snapshot, so the future submission and
 judge slices read the same records the interviewer produced.
+
+## Model and call shape
+
+The interviewer uses the active provider/model from settings. Since the
+`deepseek-flash` migration it is the default model; `deepseek-chat` stays
+selectable as a legacy entry. Every interviewer operation sends temperature 0
+and its per-operation completion budget (`MAX_ANSWER_TOKENS` 512,
+`MAX_PROBE_TOKENS` 1024, `MAX_FOLLOW_UP_TOKENS` 768) and **does not send
+`reasoning_effort`**, so the provider default applies. The judge is the only
+operation that sends the model's registry effort (`docs/llm-gateway.md`,
+`docs/judge-calibration.md`).
+
+That decision comes from the real-provider conformance run on
+`deepseek/deepseek-flash` (report
+`calibration/reports/conformance-url-shortener-20261210T020335Z.json`). The
+product call shape produced zero tier-1 rejections, zero tier-2 false positives,
+zero tier-2 false negatives, and a raw tier-2 rejection rate of 33.3% — both
+rejections were `tier2.question_count`, i.e. compound questions. A
+calibration-only comparison at `reasoning_effort=high` with the model's
+32,768-token budget (report
+`calibration/reports/conformance-url-shortener-20261210T020553Z.json`) produced
+the same zero FP/FN with a 0% tier-2 rejection rate. Sending the effort for the
+interviewer therefore needs the interviewer budgets raised to the reasoning
+budget, which is a separate product change; this migration keeps the smaller
+interactive budgets and the no-effort shape, and records the compound-question
+result for the full Milestone 3 conformance suite.
+
+The runner records the effective effort and a call-shape note in its report.
+`make conformance ARGS="--reasoning-effort high"` repeats the comparison; the
+flag is calibration-only and does not change the product call shape.

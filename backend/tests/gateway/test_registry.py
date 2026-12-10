@@ -47,6 +47,14 @@ def test_deepseek_flash_is_registered_at_tier_b() -> None:
     assert deepseek.capability_tier("deepseek-flash") is CapabilityTier.B
 
 
+def test_deepseek_flash_is_the_suggested_model() -> None:
+    deepseek = get_registry().get("deepseek")
+    suggested = [model.model_id for model in deepseek.models if model.suggested]
+    assert suggested == ["deepseek-flash"]
+    # deepseek-chat remains a selectable legacy entry until it is removed.
+    assert "deepseek-chat" in {model.model_id for model in deepseek.models}
+
+
 def test_reasoning_capability_data_is_read_per_model() -> None:
     deepseek = get_registry().get("deepseek")
 
