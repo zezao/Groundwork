@@ -13,7 +13,7 @@
   <a href="https://github.com/zezao/Groundwork/actions/workflows/ci.yml"><img src="https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg" alt="Continuous integration status"></a>
 </p>
 
-> **Status: pre-alpha.** The URL Shortener slice runs locally: scoping, entities and API, the architecture canvas, a bounded Deep Dive, submission review, and an evidence-linked scorecard. The wider catalog and settings arrive in later milestones.
+> **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Judge calibration is in progress; evaluations are labeled `verified` or `unverified`.
 
 <p align="center">
   <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a Browser node, then a Service and a Database are added and connected with two edges, the Selection Inspector opens on the Service, and the architecture gate at the bottom reports satisfied.">
@@ -115,7 +115,7 @@ Every pull request, and every push to `main`, runs the GitHub Actions workflow i
 
 | Path | What it is |
 | --- | --- |
-| `docs/spec/spec.md` | The product and engineering specification (v3.11) |
+| `docs/spec/spec.md` | The product and engineering specification (v3.12) |
 | `docs/design/` | Design system and Stitch reference screens (light and dark) |
 | `docs/media/` | Real captures of the running app and their manifest, used by this README |
 | `docs/readme/` | README design assets: the light and dark Node-Graph G mark |
