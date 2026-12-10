@@ -21,7 +21,8 @@ captures are three genuinely different candidate designs for that problem.
 | `inspector-node.png` | Selection Inspector with the Redirect API node selected, including role, technology, annotations, and connections. | Light | 1440 × 900 | 2880 × 1800 @2× |
 | `inspector-edge.png` | Selection Inspector with an asynchronous Kafka connection selected, showing interaction pattern, protocol, and purpose. | Dark | 1440 × 900 | 2880 × 1800 @2× |
 | `deep-dive.png` | Active Deep Dive with a hypothetical hot-key probe, the saved candidate answer, canvas highlights, and the response composer. | Light | 1440 × 900 | 2880 × 1800 @2× |
-| `scorecard.png` | Evidence-linked scorecard for an immutable revision, with rubric criteria, PASS/PARTIAL counts, cited artifact evidence, and the evaluator's unverified label. | Light | 1440 × 900 | 2880 × 3722 @2× |
+| `scorecard.png` | Full evidence-linked scorecard for an immutable revision, with rubric criteria, PASS/PARTIAL counts, cited artifact evidence, and the evaluator's unverified label. | Light | 1440 × 900 | 2880 × 7444 @2× |
+| `scorecard-crop.png` | 8:5 README derivative of the same scorecard state: sticky header, PASS/PARTIAL counts, and two evidence-linked criteria. Real 8:5 viewport capture at a small scroll offset, not composited; a literal top crop cuts the second evidence block. | Light | 1440 × 900 | 2880 × 1800 @2× |
 | `hero.gif` | ~11 s looping interaction: add two components, connect two edges, open the inspector, and watch the architecture gate flip to satisfied. | Light | 1280 × 800 | 960 × 600, 10 fps, 160 colors |
 
 The newline-separated files are deterministic given the pinned toolchain:
