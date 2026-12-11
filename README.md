@@ -16,10 +16,10 @@
 > **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Judge calibration is in progress; evaluations are labeled `verified` or `unverified`.
 
 <p align="center">
-  <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a Browser node, then a Service and a Database are added and connected with two edges, the Selection Inspector opens on the Service, and the architecture gate at the bottom reports satisfied.">
+  <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a five-node cached URL Shortener design is extended with a Click Events Queue, an Analytics Worker added through the role-first component picker, and a Click Aggregates store; three labeled connections are drawn, two of them asynchronous, and the full eight-node architecture ends with the Selection Inspector open on the Redirect API.">
 </p>
 
-<p align="center"><sub>Add a Service and a Database, connect Browser → Service and Service → Database, and watch the architecture gate turn satisfied. The inspector opens on the new service. Loops in about 11 seconds.</sub></p>
+<p align="center"><sub>Grow a cached redirect design into the full eight-node URL Shortener architecture: add an event queue, a worker, and an aggregate store, then connect the asynchronous analytics branch. Loops in about 11 seconds.</sub></p>
 
 ---
 

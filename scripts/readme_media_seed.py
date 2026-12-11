@@ -565,6 +565,21 @@ ARTIFACTS: dict[str, Any] = {
     },
 }
 
+# The hero capture starts from the cached synchronous core of the read-optimized
+# design. The capture then adds the asynchronous analytics branch, so the GIF
+# ends on the full eight-node architecture the gallery and Deep Dive use.
+GIF_BASE: dict[str, Any] = {
+    "node_ids": ("client", "edge_cache", "redirect_api", "hot_cache", "link_store"),
+    "edge_ids": ("client_edge", "edge_api", "api_cache", "api_store"),
+    "positions": {
+        "client": {"x": -300, "y": 0},
+        "edge_cache": {"x": -70, "y": 0},
+        "redirect_api": {"x": 160, "y": 0},
+        "hot_cache": {"x": 390, "y": 0},
+        "link_store": {"x": 390, "y": 140},
+    },
+}
+
 PROBE = {
     "concern_id": "hot_link_read_concentration",
     "category": "Traffic concentration & caching",
@@ -911,21 +926,22 @@ async def seed(workdir: Path) -> dict[str, Any]:
 
         gif = await _new_session(client)
         await _save_artifacts(client, gif["id"])
+        read_optimized = ARCHITECTURES["read-optimized"]
         await _save_graph(
             client,
             gif["id"],
             {
                 "nodes": [
-                    {
-                        "id": "browser",
-                        "role": "client",
-                        "label": "Browser",
-                        "subtitle": "Anonymous visitor",
-                        "annotations": [],
-                    }
+                    node
+                    for node in read_optimized["nodes"]
+                    if node["id"] in GIF_BASE["node_ids"]
                 ],
-                "edges": [],
-                "positions": {"browser": {"x": 160, "y": 120}},
+                "edges": [
+                    edge
+                    for edge in read_optimized["edges"]
+                    if edge["id"] in GIF_BASE["edge_ids"]
+                ],
+                "positions": GIF_BASE["positions"],
             },
         )
         await _update_phase(client, gif["id"], 3)

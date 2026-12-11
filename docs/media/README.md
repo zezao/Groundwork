@@ -23,20 +23,28 @@ captures are three genuinely different candidate designs for that problem.
 | `deep-dive.png` | Active Deep Dive with a hypothetical hot-key probe, the saved candidate answer, canvas highlights, and the response composer. | Light | 1440 × 900 | 2880 × 1800 @2× |
 | `scorecard.png` | Full evidence-linked scorecard for an immutable revision, with rubric criteria, PASS/PARTIAL counts, cited artifact evidence, and the evaluator's unverified label. | Light | 1440 × 900 | 2880 × 7444 @2× |
 | `scorecard-crop.png` | 8:5 README derivative of the same scorecard state: sticky header, PASS/PARTIAL counts, and two evidence-linked criteria. Real 8:5 viewport capture at a small scroll offset, not composited; a literal top crop cuts the second evidence block. | Light | 1440 × 900 | 2880 × 1800 @2× |
-| `hero.gif` | 8–12 s looping interaction trimmed to the first add: add Service and Database from the role palette, fit all three components in view, connect Browser → Service and Service → Database by dragging the handles (the gate flips to satisfied), then open the Selection Inspector and hold on the final state. | Light | 1280 × 800 | 1280 × 800, 10 fps, 128 colors |
+| `hero.gif` | 8–12 s looping interaction: start from the cached synchronous core of the read-optimized design (five nodes, four labeled edges), add a Click Events Queue and Click Aggregates from the role palette and an Analytics Worker through the role-first picker, fit the growing graph after each add, then drag and label the three analytics connections, marking the first two asynchronous. Ends on the full eight-node design with the inspector open on the Redirect API. Captured at 1600 × 1000 and downscaled for the README. | Light | 1600 × 1000 | 960 × 600, 10 fps, 128 colors |
 
 The newline-separated files are deterministic given the pinned toolchain:
 Playwright 1.65.2 with its bundled Chromium revision, screenshots at 2× device
 scale, and GIF assembly through ffmpeg's `palettegen`/`paletteuse`.
 
-`hero.gif` is trimmed to the interaction, not to the tail of the recording: the
-capture timestamps the first add and the end of the final inspector hold, then
-cuts from a short lead-in before that first add through the final hold. The
-script logs both measured offsets and fails if the adds and connects no longer
-fit in 8–12 s or the rendered GIF is shorter than the interaction window. After
-each add it clicks React Flow's Fit View control so the new components stay in
-frame, and it connects the nodes by dragging their handles rather than a
-dropdown that can be clipped by the inspector.
+`hero.gif` is recorded at 1600 × 1000 so the wider canvas leaves room for the
+Selection Inspector to stay open while the design grows; the frames are
+downscaled to 960 × 600 so the README renders quickly. It starts from the cached
+synchronous core of the read-optimized design and extends it with the
+asynchronous analytics branch: Click Events Queue and Click Aggregates from the
+role palette, an Analytics Worker through the role-first picker, and three
+labeled connections, the first two asynchronous. The clip is trimmed to the
+interaction, not to the tail of the recording: the capture timestamps when the
+workbench finishes loading and the end of the final inspector hold, then cuts
+from just after the loaded workbench appears through the final hold. The script
+logs the measured offsets and fails if the adds, metadata edits, and connections
+no longer fit in 8–12 s or the rendered GIF is shorter than the interaction
+window. After each add it clicks React Flow's Fit View control so the new
+component is in frame, and it connects the nodes by dragging their handles
+rather than a dropdown that can be clipped by the inspector. Because the capture
+is wider, the inspector stays open from the first add through the final state.
 
 ## Regenerating
 
@@ -69,6 +77,10 @@ The seed database and video are disposable and gitignored under
 already occupied), set `README_MEDIA_BACKEND_PORT` and `README_MEDIA_VITE_PORT`
 for the capture step; the Vite proxy follows `README_MEDIA_BACKEND_PORT` through
 `scripts/readme_media.mjs`.
+
+To regenerate only `hero.gif` after seeding, start the backend and Vite against
+the seeded workdir and run `node scripts/readme_media.mjs --skip-servers
+--gif-only`.
 
 ## What the architectures exercise
 
