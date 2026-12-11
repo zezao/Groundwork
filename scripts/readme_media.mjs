@@ -8,7 +8,8 @@
 //
 // Usage:
 //   make readme-media
-//   node scripts/readme_media.mjs [--workdir DIR] [--base-url URL] [--skip-servers]
+//   node scripts/readme_media.mjs [--workdir DIR] [--base-url URL]
+//     [--skip-servers] [--gif-only]
 //
 // Requires ffmpeg on PATH for the GIF assembly.
 
@@ -24,18 +25,24 @@ const MEDIA_DIR = path.join(REPO_ROOT, 'docs', 'media');
 
 const VIEWPORT = { width: 1440, height: 900 };
 const DEVICE_SCALE_FACTOR = 2;
-const GIF_VIEWPORT = { width: 1280, height: 800 };
-const GIF_OUTPUT_WIDTH = 1280;
+// Record the GIF at 1600 x 1000 so the wider canvas leaves room for the
+// selection inspector to stay open while components are added and connected.
+// The frames are downscaled to 960 px for the README.
+const GIF_VIEWPORT = { width: 1600, height: 1000 };
+const GIF_OUTPUT_WIDTH = 960;
 const GIF_MAX_SECONDS = 12;
 const GIF_MIN_SECONDS = 8;
-// Idle lead-in before the first interaction so the loop lets the canvas settle
-// before the first add. It also absorbs any offset between the wall-clock
+// Idle hold on the loaded workbench before the first interaction. The clip
+// starts just after the workbench renders, so this hold is what the loop shows
+// before the first add; it also absorbs any offset between the wall-clock
 // timestamp and the first frame Chromium writes.
-const GIF_LEAD_IN_SECONDS = 2;
+const GIF_LEAD_IN_SECONDS = 1.2;
 // Extra recording after the final beat. The clip is trimmed back to the
 // interaction end, but this padding guarantees the last beat is present even
 // when the video's real start drifts past the measured origin.
 const GIF_TAIL_SECONDS = 1.5;
+// Resting hold on the final state so the loop ends on a readable composition.
+const GIF_FINAL_HOLD_MS = 1200;
 const SETTLE_MS = 500;
 
 const ARCHITECTURES = [
@@ -73,6 +80,7 @@ function parseArgs(argv) {
     workdir: path.join(REPO_ROOT, '.readme-media'),
     baseUrl: null,
     skipServers: false,
+    gifOnly: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -82,10 +90,12 @@ function parseArgs(argv) {
       options.baseUrl = argv[++index];
     } else if (arg === '--skip-servers') {
       options.skipServers = true;
+    } else if (arg === '--gif-only') {
+      options.gifOnly = true;
     } else if (arg === '--help' || arg === '-h') {
       console.log(
         'Usage: node scripts/readme_media.mjs [--workdir DIR] ' +
-          '[--base-url URL] [--skip-servers]',
+          '[--base-url URL] [--skip-servers] [--gif-only]',
       );
       process.exit(0);
     } else {
@@ -165,13 +175,13 @@ async function newPage(browser, sessionId, theme, baseUrl, { viewport, deviceSca
   return { context, page };
 }
 
-async function waitForNodeCount(page, count) {
+async function waitForNodeCount(page, count, settleMs = SETTLE_MS) {
   await page.waitForFunction(
     (expected) => document.querySelectorAll('.react-flow__node').length === expected,
     count,
     { timeout: 20_000 },
   );
-  await page.waitForTimeout(SETTLE_MS);
+  await page.waitForTimeout(settleMs);
 }
 
 async function screenshot(page, filename) {
@@ -350,15 +360,37 @@ async function addCursor(page) {
   });
 }
 
-async function moveAndClick(page, locator, settleMs = 340) {
+async function setNodeDetails(page, { label, technology, subtitle }) {
+  if (label !== undefined) {
+    await page.getByLabel('Label', { exact: true }).fill(label);
+  }
+  if (technology !== undefined) {
+    await page.getByLabel(/^Technology/).fill(technology);
+  }
+  if (subtitle !== undefined) {
+    await page.getByLabel(/^Subtitle \/ capacity/).fill(subtitle);
+  }
+  await page.waitForTimeout(100);
+}
+
+async function setEdgeDetails(page, label, pattern) {
+  await page.getByLabel(/^Edge label/).fill(label);
+  await page
+    .getByRole('group', { name: 'Interaction pattern' })
+    .getByRole('button', { name: new RegExp(`^${pattern}`) })
+    .click();
+  await page.waitForTimeout(100);
+}
+
+async function moveAndClick(page, locator, settleMs = 280) {
   const box = await locator.boundingBox();
   if (!box) throw new Error('element has no bounding box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
-    steps: 8,
+    steps: 6,
   });
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(80);
   await page.mouse.down();
-  await page.waitForTimeout(60);
+  await page.waitForTimeout(50);
   await page.mouse.up();
   await page.waitForTimeout(settleMs);
 }
@@ -375,15 +407,15 @@ async function dragBetween(page, fromLocator, toLocator) {
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, {
     steps: 6,
   });
-  await page.waitForTimeout(120);
+  await page.waitForTimeout(80);
   await page.mouse.down();
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(60);
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
-    steps: 14,
+    steps: 12,
   });
-  await page.waitForTimeout(160);
+  await page.waitForTimeout(100);
   await page.mouse.up();
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(300);
 }
 
 // Click React Flow's Fit View control so every added component stays on screen;
@@ -393,7 +425,7 @@ async function fitCanvas(page) {
   if ((await fitView.count()) === 0) {
     throw new Error('React Flow Fit View control is missing');
   }
-  await moveAndClick(page, fitView, 450);
+  await moveAndClick(page, fitView, 300);
 }
 
 async function requireGifTools() {
@@ -439,63 +471,100 @@ async function captureGif(browser, seed, baseUrl, workdir) {
     await page.evaluate(() =>
       document.fonts ? document.fonts.ready.then(() => true) : true,
     );
-    await waitForNodeCount(page, 1);
+    await waitForNodeCount(page, 5);
     await addCursor(page);
+    await fitCanvas(page);
+    await page.mouse.move(800, 500, { steps: 4 });
+    await page.waitForTimeout(200);
 
     const palette = page.locator('section[aria-label="Component palette"]');
-    const closeInspector = page.getByRole('button', {
-      name: 'Close selection inspector',
-    });
 
-    await page.waitForTimeout(400);
+    // The workbench is loaded from here on: hold on the real complex canvas so
+    // the loop never starts on the "Loading the workbench..." placeholder.
+    const loadedAtMs = Date.now();
+    await page.waitForTimeout(GIF_LEAD_IN_SECONDS * 1000);
 
-    // First interactive beat. Page load and the settle above are setup, not
-    // storyboard, so the clip starts just before this point.
+    // First interactive beat.
     interactionStartMs = Date.now();
     trimStartSeconds = Math.max(
       0,
-      (interactionStartMs - recordingStartedAt) / 1000 - GIF_LEAD_IN_SECONDS,
+      (loadedAtMs - recordingStartedAt) / 1000 + 0.15,
     );
 
-    // Add two components from the role palette.
-    await moveAndClick(
-      page,
-      palette.getByRole('button', { name: 'Service', exact: true }),
-    );
-    await moveAndClick(page, closeInspector);
+    // Extend the cached synchronous core with an asynchronous analytics branch.
+    // The inspector stays open throughout; the role palette is wide enough at
+    // this capture size, so there is no close-add-close rhythm. Fit after each
+    // add so the growing architecture stays in frame.
     await moveAndClick(
       page,
       palette.getByRole('button', { name: 'Database', exact: true }),
     );
-    await moveAndClick(page, closeInspector);
-
-    // The session loads fitted to its single Browser node, which zooms past the
-    // new nodes. Fit all three before connecting so the whole architecture is
-    // in frame.
+    await waitForNodeCount(page, 6, 150);
+    await setNodeDetails(page, {
+      label: 'Click Aggregates',
+      technology: 'ClickHouse',
+      subtitle: 'Columnar · append-only',
+    });
     await fitCanvas(page);
 
-    // Connect Browser -> Service by dragging the handles. The gate flips from
-    // incomplete to satisfied as soon as this edge exists.
-    await dragBetween(
+    await moveAndClick(
       page,
-      page.locator('[aria-label="Browser output"]'),
-      page.locator('[aria-label="Service input"]'),
+      palette.getByRole('button', { name: 'Event broker', exact: true }),
     );
-    await moveAndClick(page, closeInspector);
-
-    // Connect Service -> Database.
-    await dragBetween(
-      page,
-      page.locator('[aria-label="Service output"]'),
-      page.locator('[aria-label="Database input"]'),
-    );
-    await moveAndClick(page, closeInspector);
-
-    // Open the inspector on the Service node, fit the reduced canvas, and hold
-    // on the final state.
-    await moveAndClick(page, page.locator('[data-testid="gw-node-node_2"]'));
+    await waitForNodeCount(page, 7, 150);
+    await setNodeDetails(page, {
+      label: 'Click Events Queue',
+      technology: 'Kafka',
+      subtitle: '6 partitions · RF=3',
+    });
     await fitCanvas(page);
-    await page.waitForTimeout(1000);
+
+    // The compact palette does not include Worker, so add it through the
+    // role-first component picker with the analytics-specific metadata.
+    await moveAndClick(
+      page,
+      palette.getByRole('button', { name: 'All roles / custom' }),
+    );
+    const picker = page.getByRole('dialog', {
+      name: 'Role-first component picker',
+    });
+    await picker.waitFor();
+    await moveAndClick(page, picker.getByText('Worker', { exact: true }));
+    await picker.getByLabel('Display name').fill('Analytics Worker');
+    await picker.getByLabel(/^Technology/).fill('Go consumers');
+    await picker.getByLabel(/^Subtitle \/ capacity/).fill('Autoscaled · lag SLO 5m');
+    await moveAndClick(page, picker.getByRole('button', { name: 'Add to canvas' }));
+    await waitForNodeCount(page, 8, 150);
+    await fitCanvas(page);
+
+    // Connect the async analytics path. The inspector only changes content,
+    // not width, so the canvas does not resize between steps.
+    await dragBetween(
+      page,
+      page.locator('[aria-label="Redirect API output"]'),
+      page.locator('[aria-label="Click Events Queue input"]'),
+    );
+    await setEdgeDetails(page, 'publish click event', 'Async');
+
+    await dragBetween(
+      page,
+      page.locator('[aria-label="Click Events Queue output"]'),
+      page.locator('[aria-label="Analytics Worker input"]'),
+    );
+    await setEdgeDetails(page, 'consume events', 'Async');
+
+    await dragBetween(
+      page,
+      page.locator('[aria-label="Analytics Worker output"]'),
+      page.locator('[aria-label="Click Aggregates input"]'),
+    );
+    await setEdgeDetails(page, 'upsert daily counts', 'Sync');
+
+    // Reselect the Redirect API, fit the canvas with the inspector open, and
+    // hold on the final eight-node state.
+    await moveAndClick(page, page.locator('[data-testid="gw-node-redirect_api"]'));
+    await fitCanvas(page);
+    await page.waitForTimeout(GIF_FINAL_HOLD_MS);
 
     const gatePassed = await page
       .getByRole('status', { name: 'Architecture gate: satisfied' })
@@ -520,22 +589,24 @@ async function captureGif(browser, seed, baseUrl, workdir) {
     const inspectorText = await page
       .locator('aside[aria-label="Selection inspector"]')
       .innerText();
-    const serviceSeesDatabase = inspectorText.includes('Database');
-    const serviceSeesBrowser = inspectorText.includes('Browser');
+    const apiSeesCache = inspectorText.includes('Hot Code Cache');
+    const apiSeesStore = inspectorText.includes('Link Store');
+    const apiSeesQueue = inspectorText.includes('Click Events Queue');
     if (
       gatePassed !== 1 ||
-      edgeCount !== 2 ||
-      nodeCount !== 3 ||
+      edgeCount !== 7 ||
+      nodeCount !== 8 ||
       !allNodesVisible ||
-      !serviceSeesDatabase ||
-      !serviceSeesBrowser
+      !apiSeesCache ||
+      !apiSeesStore ||
+      !apiSeesQueue
     ) {
       fail(
         `GIF interaction did not reach the expected state ` +
           `(gate=${gatePassed}, edges=${edgeCount}, nodes=${nodeCount}, ` +
           `all_nodes_visible=${allNodesVisible}, ` +
-          `service->database=${serviceSeesDatabase}, ` +
-          `browser->service=${serviceSeesBrowser})`,
+          `api->cache=${apiSeesCache}, api->store=${apiSeesStore}, ` +
+          `api->queue=${apiSeesQueue})`,
       );
     }
 
@@ -753,7 +824,9 @@ async function main() {
     const { chromium } = loadPlaywright();
     const browser = await chromium.launch();
     try {
-      await captureStills(browser, seed, baseUrl);
+      if (!options.gifOnly) {
+        await captureStills(browser, seed, baseUrl);
+      }
       await captureGif(browser, seed, baseUrl, options.workdir);
     } finally {
       await browser.close();

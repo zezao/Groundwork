@@ -7,7 +7,7 @@
 
 ## 0. Decisions at a glance
 
-- **Hero.** Centered vertical lockup: the existing Node-Graph G mark at 48 px, the `# Groundwork` heading, the one-line pitch, one CI badge, the pre-alpha status, then the real 11.2 s `hero.gif` at 880 px wide.
+- **Hero.** Centered vertical lockup: the existing Node-Graph G mark at 48 px, the `# Groundwork` heading, the one-line pitch, one CI badge, the pre-alpha status, then the real 11.5 s `hero.gif` at 880 px wide.
 - **Gallery.** The three URL Shortener architectures, in order **minimal → read-optimized → sharded**, each full width at 880 px, each light/dark-paired through `<picture>`.
 - **Supporting media.** One full-width Selection Inspector capture, one full-width Deep Dive capture, and the scorecard in a collapsed `<details>` until a real 16:10 crop exists.
 - **Themes.** Only the six workbench stills are light/dark pairs. The GIF and the inspector, Deep Dive, and scorecard captures are single-theme and stay single-theme; no dark asset is fabricated.
@@ -49,7 +49,7 @@ All paths are repository-relative. Dimensions are the committed pixels; CSS size
 
 | Slot | File(s) | Theme | Pixels | CSS | Ratio | README display |
 |---|---|---|---|---|---|---|
-| Hero motion | `docs/media/hero.gif` | Light | 960 × 600, 11.2 s, 10 fps | 960 × 600 | 8:5 | 880 × 550 |
+| Hero motion | `docs/media/hero.gif` | Light | 960 × 600, 11.5 s, 10 fps | 960 × 600 | 8:5 | 880 × 550 |
 | Architecture 1 | `docs/media/workbench-url-shortener-minimal-light.png` / `-dark.png` | Light / dark pair | 2880 × 1800 each | 1440 × 900 | 8:5 | 880 × 550 |
 | Architecture 2 | `docs/media/workbench-url-shortener-read-optimized-light.png` / `-dark.png` | Light / dark pair | 2880 × 1800 each | 1440 × 900 | 8:5 | 880 × 550 |
 | Architecture 3 | `docs/media/workbench-url-shortener-sharded-light.png` / `-dark.png` | Light / dark pair | 2880 × 1800 each | 1440 × 900 | 8:5 | 880 × 550 |
@@ -146,10 +146,10 @@ Exact markup:
 > **Status: pre-alpha.** The URL Shortener slice runs locally: scoping, entities and API, the architecture canvas, a bounded Deep Dive, submission review, and an evidence-linked scorecard. The wider catalog and settings arrive in later milestones.
 
 <p align="center">
-  <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a Browser node, then a Service and a Database are added and connected with two edges, the Selection Inspector opens on the Service, and the architecture gate at the bottom reports satisfied.">
+  <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a five-node cached URL Shortener design is extended with a Click Events Queue, an Analytics Worker added through the role-first component picker, and a Click Aggregates store; three labeled connections are drawn, two of them asynchronous, and the full eight-node architecture ends with the Selection Inspector open on the Redirect API.">
 </p>
 
-<p align="center"><sub>Add a Service and a Database, connect Browser → Service and Service → Database, and watch the architecture gate turn satisfied. The inspector opens on the new service. Loops in about 11 seconds.</sub></p>
+<p align="center"><sub>Grow a cached redirect design into the full eight-node URL Shortener architecture: add an event queue, a worker, and an aggregate store, then connect the asynchronous analytics branch. Loops in about 11 seconds.</sub></p>
 ```
 
 Notes:
@@ -344,9 +344,9 @@ Geometry is copied exactly from `frontend/src/components/Wordmark.tsx`: 40 × 40
 
 ### 7.1 What the asset is
 
-- `docs/media/hero.gif`, 960 × 600, 8:5, 11.2 s, 10 fps, 112 frames, 160 colors, about 5.7 MB, light theme.
-- Captured at a 1280 × 800 viewport at 1×, then downscaled to 960 px; the source is the real app, driven by Playwright.
-- It is a real interaction: add two components, connect two edges, open the inspector, gate turns satisfied. It is not a mockup and must never be presented as one.
+- `docs/media/hero.gif`, 960 × 600, 8:5, 11.5 s, 10 fps, 115 frames, 128 colors, about 3.9 MB, light theme.
+- Captured at a 1600 × 1000 viewport at 1×, then downscaled to 960 px; the source is the real app, driven by Playwright.
+- It is a real interaction: start from a cached synchronous core, add three components through the role palette and the role-first picker, connect three labeled edges with the inspector open, and end on the full eight-node design. It is not a mockup and must never be presented as one.
 
 ### 7.2 Framing and sizing
 
@@ -361,21 +361,22 @@ Timings are approximate and derived from the interaction script in `scripts/read
 
 | Time | Beat | What must read on GitHub |
 |---|---|---|
-| 0.0–0.7 s | Idle at the 1280 × 800 light workbench, one Browser node, empty canvas, gate incomplete. | A real app, not a title card. |
-| 0.7–2.6 s | Add **Service** from the role palette and close the inspector. | The role-first palette is visible; the new node lands on the canvas. |
-| 2.6–4.3 s | Add **Database** and close the inspector. | Three nodes; the canvas still has room. |
-| 4.3–6.4 s | Select Browser → **Connect to** → Service → **Add connection**; the architecture gate flips to satisfied. | The gate change is the payoff of the first half. |
-| 6.4–8.5 s | Select the Service → **Connect to** → Database → **Add connection**. | The second edge completes the topology. |
-| 8.5–11.2 s | Re-open the inspector on the Service and hold on the final state. | The inspector, the two edges, and the satisfied gate are all visible at rest. |
+| 0.0–1.1 s | Idle on the five-node cached synchronous core at 1600 × 1000: Browser → Edge Cache → Redirect API, with the Hot Code Cache and Link Store. | A real complex design, not a blank canvas or title card. |
+| 1.1–2.8 s | Add **Click Aggregates** from the role palette, set its ClickHouse metadata, and Fit View. | The data sink of the analytics branch is visible. |
+| 2.8–4.3 s | Add **Click Events Queue** from the palette, set its Kafka metadata, and Fit View. | The queue lands below the API with the inspector still open. |
+| 4.3–6.2 s | Open the role-first picker and add **Analytics Worker**, then Fit View. | The picker shows where non-compact roles come from. |
+| 6.2–8.0 s | Drag Redirect API → Click Events Queue, label it **publish click event**, and set **Async**. | The first dashed edge starts the asynchronous path. |
+| 8.0–9.7 s | Drag Click Events Queue → Analytics Worker, label it **consume events**, and set **Async**. | The queue-to-worker handoff reads as a real pipeline. |
+| 9.7–11.5 s | Drag Analytics Worker → Click Aggregates, label it **upsert daily counts**, set **Sync**, reselect Redirect API, Fit View, and hold. | Eight nodes, seven labeled edges, the inspector open on the central service, and the satisfied gate all rest together. |
 
-Because the GIF loops, the final frame must be a clean resting composition. It is: three nodes, two edges, inspector open, gate satisfied.
+Because the GIF loops, the final frame must be a clean resting composition. It is: eight nodes, seven labeled edges, inspector open on the Redirect API, gate satisfied.
 
 ### 7.4 Caption and fallback
 
 - Caption: the two-sentence `<sub>` in §5.1. It names the action and the payoff, not the pixels.
 - Alt text: the animated description in §5.1. Start with "Animated recording" so assistive technology users know not to expect a still.
 - Fallback: if the GIF fails to load, the alt text still communicates the interaction, and the read-optimized light still is the next image on the page. Do not add a second "poster" image above the gallery.
-- Weight: about 5.7 MB is under GitHub's 10 MB per-file limit but heavy for the first screen. If the board wants a faster page, ask the Frontend Engineer to re-encode at 8 fps or 800 × 500, keeping 8–12 s and the cursor legible. Do not edit the committed GIF in this task.
+- Weight: about 3.9 MB is under GitHub's 10 MB per-file limit and already downscaled from the 1600 px capture. If the first screen still needs to be lighter, re-encode at 8 fps or 800 × 500, keeping 8–12 s and the cursor legible.
 
 ## 8. Typography and imagery rhythm
 
@@ -415,7 +416,7 @@ Use these strings verbatim. Light and dark variants share the same caption and a
 
 | File(s) | Caption | Alt text |
 |---|---|---|
-| `hero.gif` | Add a Service and a Database, connect Browser → Service and Service → Database, and watch the architecture gate turn satisfied. The inspector opens on the new service. Loops in about 11 seconds. | Animated recording of the Groundwork workbench: a Browser node, then a Service and a Database are added and connected with two edges, the Selection Inspector opens on the Service, and the architecture gate at the bottom reports satisfied. |
+| `hero.gif` | Grow a cached redirect design into the full eight-node URL Shortener architecture: add an event queue, a worker, and an aggregate store, then connect the asynchronous analytics branch. Loops in about 11 seconds. | Animated recording of the Groundwork workbench: a five-node cached URL Shortener design is extended with a Click Events Queue, an Analytics Worker added through the role-first component picker, and a Click Aggregates store; three labeled connections are drawn, two of them asynchronous, and the full eight-node architecture ends with the Selection Inspector open on the Redirect API. |
 | `workbench-url-shortener-minimal-{light,dark}.png` | Minimal: the synchronous baseline. Browser → Short Link API → Link Store, with no cache or asynchronous work. | Groundwork workbench for the URL Shortener problem: a Browser client connects to a Short Link API built with FastAPI, which reads and writes a PostgreSQL Link Store. The Spec Drawer shows the problem artifacts on the left and the gate strip runs along the bottom. |
 | `workbench-url-shortener-read-optimized-{light,dark}.png` | Read-optimized: an edge cache and Redis keep hot codes off the link store, while Kafka carries click events away from the redirect path. | Groundwork workbench with a read-optimized URL Shortener design: a Web and Mobile Client goes through an Edge Cache to a Go Redirect API, which uses a replicated Redis Hot Code Cache and a PostgreSQL Link Store, while a Kafka click-events path runs asynchronously through an Analytics Worker into ClickHouse click aggregates. |
 | `workbench-url-shortener-sharded-{light,dark}.png` | Sharded: hash-range routing across two link shards, with an edge rate limiter and an isolated clickstream. | Groundwork workbench with a sharded URL Shortener design: an Envoy API Gateway consults an edge rate limiter and routes through a Go Shard Router, which serves a shard cache and two PostgreSQL link shards by hash range, while a Kafka Clickstream Bus feeds a Flink Stream Processor and a read-only Live Ops Console over SSE. |
@@ -458,7 +459,7 @@ Caption versus alt: the caption adds editorial context; the alt describes the ca
 | `scorecard.png` is 2880 × 7444, too tall for a full-width README band. | Without a crop, the page must use a collapsed full image. | Produce `docs/media/scorecard-crop.png`: a real 2880 × 1800 (8:5) top crop of `scorecard.png` showing the header, PASS/PARTIAL counts, and at least two criteria with evidence. No synthetic content. | Frontend Engineer (GRO-48) |
 | `docs/media/README.md` says the scorecard is 2880 × 3722; the file is 2880 × 7444. | A dimension error misleads anyone laying out the README. | Correct that row to `2880 × 7444 @2×` (CSS 1440 × 3722) in the media README; leave the image untouched. | Frontend Engineer / Technical Lead |
 | Deep Dive and scorecard have no dark captures; the GIF is light-only. | Dark-mode readers see three single-theme images. | Accept it: only the architecture trio is paired, and pairing is not faked. If the board wants full pairing, request `deep-dive-dark.png`, `scorecard-dark.png`, and a dark GIF. | Board decision / Frontend Engineer |
-| `hero.gif` is about 5.7 MB. | First-screen weight on GitHub. | Optional re-encode at 8 fps or 800 × 500 if README weight matters; keep the loop and cursor legible. | Frontend Engineer |
+| `hero.gif` is about 3.9 MB after downscaling to 960 × 600. | First-screen weight on GitHub. | No action; the complex cut is already scaled for the README. Optional re-encode at 8 fps or 800 × 500 if weight still matters. | Frontend Engineer |
 | The hero wordmark renders in GitHub's heading face, not Space Grotesk. | The wordmark is not pixel-identical to the in-app brand lockup. | Keep the text H1 for accessibility and platform fit; the mark carries the identity. If the board wants the exact lockup, export a horizontal SVG lockup from `Wordmark.tsx` as a design asset and use it in place of the H1 + mark. | Board decision / Designer |
 
 ### 10.4 Definition of done for the README integration
