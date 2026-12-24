@@ -33,3 +33,21 @@ vite_pid=$!
 while kill -0 "$python_pid" 2>/dev/null && kill -0 "$vite_pid" 2>/dev/null; do
   sleep 1
 done
+
+# `while` returns the status of its last body command (sleep), not the child
+# that exited. Reap any finished child explicitly so startup/runtime failures
+# remain visible to `make dev`; cleanup stops and waits for any survivor.
+exit_status=0
+for pid in "$python_pid" "$vite_pid"; do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    if wait "$pid"; then
+      :
+    else
+      status=$?
+      if [ "$exit_status" -eq 0 ]; then
+        exit_status=$status
+      fi
+    fi
+  fi
+done
+exit "$exit_status"
