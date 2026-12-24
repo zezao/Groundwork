@@ -244,7 +244,9 @@ async def test_prompt_contains_only_public_prompt_and_answerable_facts(
     for fact in profile.facts:
         if fact.answerable:
             assert fact.id in system
-    assert profile.reference_solution.storage not in combined
+    assert profile.reference_solution.requirements_restated not in combined
+    for section in profile.reference_solution.sections:
+        assert section.content not in combined
     assert profile.rubric_criteria[0].description not in combined
     assert profile.concerns[0].expected_considerations[0] not in combined
     assert CANARY_KEY not in combined

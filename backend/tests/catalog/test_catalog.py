@@ -10,12 +10,20 @@ from httpx import AsyncClient
 from pydantic import ValidationError
 
 from groundwork.catalog.profile import (
+    PROFILE_SCHEMA_VERSION,
     CatalogValidationError,
     parse_problem_profile,
 )
 from groundwork.catalog.service import DATA_DIR, get_problem
 
 PAYLOAD_PATH = DATA_DIR / "url_shortener.json"
+DRAFT_PATH = (
+    Path(__file__).resolve().parents[3]
+    / "docs"
+    / "problem-authoring"
+    / "drafts"
+    / "real_time_chat.json"
+)
 
 
 def _payload() -> dict[str, object]:
@@ -46,9 +54,121 @@ def test_profile_rejects_a_stress_scenario_below_its_multiplier() -> None:
     assert "does not exceed baseline" in str(error.value)
 
 
+def test_bundled_profile_uses_schema_v2_reference_sections() -> None:
+    profile = get_problem("url-shortener")
+    assert PROFILE_SCHEMA_VERSION == 2
+    assert profile.schema_version == PROFILE_SCHEMA_VERSION
+    sections = profile.reference_solution.sections
+    assert [section.key for section in sections] == [
+        "key_generation",
+        "storage",
+        "write_path",
+        "redirect_path",
+        "analytics_path",
+        "availability_and_failure_handling",
+        "capacity",
+    ]
+    assert sections[0].title == "Key generation"
+    assert "base62" in sections[0].content
+
+    payload = _payload()
+    assert set(payload["reference_solution"]) == {
+        "requirements_restated",
+        "sections",
+        "alternatives",
+        "strong_deep_dive",
+    }
+
+
+def test_real_time_chat_draft_validates_with_generic_reference_sections() -> None:
+    payload = json.loads(DRAFT_PATH.read_text(encoding="utf-8"))
+    profile = parse_problem_profile(payload)
+
+    assert profile.problem_id == "real-time-chat"
+    assert profile.schema_version == PROFILE_SCHEMA_VERSION
+    assert [section.key for section in profile.reference_solution.sections] == [
+        "identifiers_and_ordering",
+        "storage_and_retention",
+        "send_path",
+        "delivery_path",
+        "presence_and_history",
+        "availability_and_failure_handling",
+        "capacity",
+    ]
+    contents = "\n".join(
+        section.content for section in profile.reference_solution.sections
+    )
+    assert "Field note" not in contents
+    assert "URL Shortener" not in contents
+    assert set(payload["reference_solution"]) == {
+        "requirements_restated",
+        "sections",
+        "alternatives",
+        "strong_deep_dive",
+    }
+    assert "real_time_chat.json" not in {
+        path.name for path in DATA_DIR.glob("*.json")
+    }
+
+
 def test_profile_rejects_unknown_fields() -> None:
     payload = _payload()
     payload["unexpected_field"] = True
+
+    with pytest.raises(ValidationError):
+        parse_problem_profile(payload)
+
+
+def test_profile_rejects_unknown_reference_section_fields() -> None:
+    payload = _payload()
+    sections = payload["reference_solution"]["sections"]
+    assert isinstance(sections, list)
+    sections[0]["unexpected_field"] = True
+
+    with pytest.raises(ValidationError):
+        parse_problem_profile(payload)
+
+
+def test_profile_rejects_directory_specific_reference_fields() -> None:
+    payload = _payload()
+    payload["reference_solution"]["redirect_path"] = "Legacy field"
+
+    with pytest.raises(ValidationError):
+        parse_problem_profile(payload)
+
+
+@pytest.mark.parametrize("version", [1, 3])
+def test_profile_rejects_unsupported_schema_versions(version: int) -> None:
+    payload = _payload()
+    payload["schema_version"] = version
+
+    with pytest.raises(ValidationError) as error:
+        parse_problem_profile(payload)
+    assert "unsupported problem profile schema_version" in str(error.value)
+
+
+def test_profile_defaults_to_the_current_schema_version() -> None:
+    payload = _payload()
+    del payload["schema_version"]
+
+    profile = parse_problem_profile(payload)
+    assert profile.schema_version == PROFILE_SCHEMA_VERSION
+
+
+def test_profile_rejects_duplicate_reference_section_keys() -> None:
+    payload = _payload()
+    sections = payload["reference_solution"]["sections"]
+    assert isinstance(sections, list)
+    sections.append(dict(sections[0]))
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "duplicate reference solution section key" in str(error.value)
+
+
+def test_profile_requires_at_least_one_reference_section() -> None:
+    payload = _payload()
+    payload["reference_solution"]["sections"] = []
 
     with pytest.raises(ValidationError):
         parse_problem_profile(payload)

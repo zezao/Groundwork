@@ -133,7 +133,9 @@ def test_prompt_contains_bounded_context_and_no_hidden_content() -> None:
     assert "SS_HOT_LINK" in system
     assert "untrusted" in system.casefold()
     assert "Redirect Cache" in system
-    assert profile.reference_solution.storage not in combined
+    assert profile.reference_solution.requirements_restated not in combined
+    for section in profile.reference_solution.sections:
+        assert section.content not in combined
     assert profile.rubric_criteria[0].description not in combined
     assert "rationale" not in json.dumps(projection.model_dump(mode="json"))
     assert "sk-" not in combined

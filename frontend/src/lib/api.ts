@@ -477,15 +477,15 @@ export interface ReferenceAlternative {
   trade_off: string;
 }
 
+export interface ReferenceSection {
+  key: string;
+  title: string;
+  content: string;
+}
+
 export interface ReferenceSolution {
   requirements_restated: string;
-  key_generation: string;
-  storage: string;
-  write_path: string;
-  redirect_path: string;
-  analytics_path: string;
-  availability_and_failure_handling: string;
-  capacity: string;
+  sections: ReferenceSection[];
   alternatives: ReferenceAlternative[];
   strong_deep_dive: string[];
 }

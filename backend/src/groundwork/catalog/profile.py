@@ -17,11 +17,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from groundwork.contracts.base import Identifier, ShortText, Text
 
-PROFILE_SCHEMA_VERSION = 1
+PROFILE_SCHEMA_VERSION = 2
+SUPPORTED_PROFILE_SCHEMA_VERSIONS = frozenset({PROFILE_SCHEMA_VERSION})
 
 
 class CatalogValidationError(ValueError):
@@ -122,15 +123,23 @@ class ReferenceAlternative(ProfileModel):
     trade_off: Text
 
 
+class ReferenceSection(ProfileModel):
+    """One ordered, problem-specific section of an educational reference solution.
+
+    Section keys are stable identifiers local to the reference solution and are
+    rendered in list order. Titles are candidate-facing labels, so a problem
+    author names its own design areas instead of reusing another problem's
+    field names.
+    """
+
+    key: Identifier
+    title: ShortText
+    content: Text
+
+
 class ReferenceSolution(ProfileModel):
     requirements_restated: Text
-    key_generation: Text
-    storage: Text
-    write_path: Text
-    redirect_path: Text
-    analytics_path: Text
-    availability_and_failure_handling: Text
-    capacity: Text
+    sections: list[ReferenceSection] = Field(min_length=1)
     alternatives: list[ReferenceAlternative] = Field(default_factory=list)
     strong_deep_dive: list[Text] = Field(default_factory=list)
 
@@ -180,6 +189,16 @@ class ProblemProfile(ProfileModel):
 
     source_draft: ShortText | None = None
 
+    @field_validator("schema_version")
+    @classmethod
+    def _supported_schema_version(cls, value: int) -> int:
+        if value not in SUPPORTED_PROFILE_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"unsupported problem profile schema_version {value}; "
+                f"expected {PROFILE_SCHEMA_VERSION}"
+            )
+        return value
+
     def answerable_fact_ids(self) -> list[str]:
         return [fact.id for fact in self.facts if fact.answerable]
 
@@ -214,6 +233,15 @@ def validate_problem_profile(profile: ProblemProfile) -> None:
         duplicates = _duplicates(ids)
         if duplicates:
             problems.append(f"duplicate {label} id(s): {', '.join(sorted(duplicates))}")
+
+    duplicate_section_keys = _duplicates(
+        [section.key for section in profile.reference_solution.sections]
+    )
+    if duplicate_section_keys:
+        problems.append(
+            "duplicate reference solution section key(s): "
+            f"{', '.join(sorted(duplicate_section_keys))}"
+        )
 
     facts = {fact.id: fact for fact in profile.facts}
     concerns = {concern.id: concern for concern in profile.concerns}

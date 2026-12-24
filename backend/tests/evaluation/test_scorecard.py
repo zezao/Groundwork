@@ -111,7 +111,25 @@ async def test_scorecard_names_the_real_evaluator_and_is_unverified(
         "Architecture, Deep Dives & Trade-offs",
     }
     assert scorecard["reference_solution_unlocked"] is True
-    assert scorecard["reference_solution"] is not None
+    reference = scorecard["reference_solution"]
+    assert reference is not None
+    assert reference["requirements_restated"]
+    assert all(
+        set(section) == {"key", "title", "content"}
+        for section in reference["sections"]
+    )
+    assert [section["key"] for section in reference["sections"]] == [
+        "key_generation",
+        "storage",
+        "write_path",
+        "redirect_path",
+        "analytics_path",
+        "availability_and_failure_handling",
+        "capacity",
+    ]
+    assert "key_generation" not in reference
+    assert "redirect_path" not in reference
+    assert "analytics_path" not in reference
 
 
 async def test_every_evidence_item_anchors_to_the_revision(
