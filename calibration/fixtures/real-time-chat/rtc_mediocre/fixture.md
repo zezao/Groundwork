@@ -121,7 +121,7 @@ Nodes:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | client | client | | Chat Client | Web / mobile | Keeps one WebSocket open | | Sends messages over HTTP and receives them over the socket |
 | chat_server | service | | Chat Server | FastAPI | Handles HTTP and WebSocket traffic | | Broadcasts each message to connected members in memory |
-| message_db | database | | Message Database | Postgres | Stores channels and messages in one table | | No per-channel sequence column or idempotency constraint |
+| message_db | database | | Message Database | Postgres | Stores channels and messages in one table | | No per-channel sequence column and no client idempotency key |
 | presence_cache | cache | | Presence Cache | Redis | Stores online flags | | Updated on connect and disconnect without a heartbeat TTL |
 
 Edges:

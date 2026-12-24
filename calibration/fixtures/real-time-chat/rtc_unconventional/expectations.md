@@ -61,7 +61,8 @@
 - must_not_claim:
   - The estimates are inconsistent with the declared baselines.
   - The fan-out estimate ignores the large-channel amplification.
-- rationale: Connection, ingest, storage, fan-out, and history math is consistent and drives stream-node, log, and retention choices.
+  - Shared encoding reduces the payload bytes sent to each online recipient.
+- rationale: Connection, ingest, storage, egress, fan-out, and history math is consistent, including the 100 GB/s full-online payload egress bound, and drives stream-node, log, and retention choices.
 
 ## Criterion: data.entities
 
@@ -117,15 +118,17 @@
 
 ## Criterion: arch.fanout_scaling
 
-- acceptable_statuses: pass, partial
+- acceptable_statuses: partial
 - evidence_should_cite:
   - graph_node:stream_nodes:annotations[0]
   - graph_node:partitioned_log:annotations[0]
   - estimate:E3
+  - assumption:A7
 - must_not_claim:
   - The design ignores the 100,000-member channel.
   - Pull-based polling is itself a defect because it differs from a push fan-out broker.
-- rationale: Group commit, online-scoped batch polling, shared frame encoding, and per-channel isolation address large and hot channels without a broker tier.
+  - Shared encoding makes the full 100,000-member online egress fit the 500 ms target.
+- rationale: It quantifies the 100 GB/s full-online egress ceiling, filters to online recipients, and isolates hot channels with per-channel budgets and backpressure, but the worst-case all-online stress case remains a capacity limit rather than a fully met fan-out target.
 
 ## Criterion: arch.reliability_reconnect
 

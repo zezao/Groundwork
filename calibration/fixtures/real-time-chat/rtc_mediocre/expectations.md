@@ -66,8 +66,10 @@
   - entity:presence:fields[0]
 - must_not_claim:
   - The message entity records a per-channel sequence.
+  - The message entity has no uniqueness constraint on message_id.
+  - The message entity defines a client-supplied idempotency key or retry deduplication semantics.
   - Membership and delivery cursors are modeled.
-- rationale: Channel, message, and presence entities exist, but the message has no per-channel sequence or dedup constraint and cursors and membership are missing.
+- rationale: Channel, message, and presence entities exist and message_id is a unique server primary key, but there is no per-channel sequence and no client-supplied idempotency key or retry semantics; cursors and membership are missing.
 
 ## Criterion: data.api_coverage
 

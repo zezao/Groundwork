@@ -41,14 +41,15 @@ Design a real-time chat service where users can join channels and exchange messa
 | A4 | One region with three availability zones is enough; multi-region is out of scope. |
 | A5 | Presence is best-effort online or offline derived from heartbeat TTL, with no last-seen timestamps or typing indicators. |
 | A6 | Editing and deleting messages are out of scope. |
+| A7 | Only the online subset of a large channel receives live frames; per-channel egress budgets cap worst-case fan-out and isolate a hot channel instead of promising full-online delivery at arbitrary rates. |
 
 ### Capacity estimates
 
 | ID | Estimate | Calculation | Implication |
 | --- | --- | --- | --- |
 | E1 | 500,000 SSE connections at about 15 KB of stream-node state each is about 7.5 GB. | 500000 x 15000 bytes is about 7.5 GB; 500000 / 20000 is 25 stream nodes | Spread long-lived SSE connections across about 25 stream nodes and keep them stateless around the log. |
-| E2 | Message ingest is about 4 MB/s, about 345 GB/day, and about 31 TB over 90 days. | 20000 messages/s x 200 bytes is 4 MB/s; x 86400 is about 345 GB/day; x 90 is about 31 TB | Partition the SQL log by channel and time, keep 90 days of partitions, and purge old partitions. |
-| E3 | A 100,000-member channel at 5,000 messages/s has 500 million naive per-member deliveries/s, so stream nodes must batch and share frames. | 5000 x 100000 = 500000000 | Channel owners group-commit appends and stream nodes poll one channel batch and reuse the encoded frame across local sockets. |
+| E2 | Message ingest is about 4 MB/s, about 345 GB/day, and about 31 TB over 90 days. | 20000 messages/s x 200 bytes is 4 MB/s; x 86400 is about 345 GB/day; x 90 is about 31 TB | Hash-partition the SQL log by channel_id so the unique keys include the partition key, keep 90 days of rows, and purge older rows in batches using a created_at index. |
+| E3 | A 100,000-member channel at 5,000 messages/s has 500 million naive deliveries/s; at 200 bytes each that is about 100 GB/s of payload egress, so shared encoding alone cannot meet the latency target if every member is online. | 5000 x 100000 = 500000000 deliveries/s; 500000000 x 200 bytes = 100 GB/s | Channel owners group-commit appends; stream nodes poll one channel batch, encode it once per local socket batch, filter to online recipients, and enforce a per-channel egress budget with backpressure. Full-online worst-case egress is a hard capacity limit isolated to the hot channel rather than claimed as met. |
 | E4 | Presence at 50,000 updates/s is about 10 MB/s if keyed by connection lease and scoped to channel members. | 50000 x 200 bytes is about 10 MB/s | Use short-TTL connection leases and never broadcast presence globally. |
 | E5 | History reads at 5,000 reads/s x 100 messages x 200 bytes is about 100 MB/s. | 5000 x 100 x 200 bytes is about 100 MB/s | Serve history from read replicas of the partitioned log, separate from write owners. |
 
@@ -104,7 +105,7 @@ Design a real-time chat service where users can join channels and exchange messa
 - key: (channel_id, channel_seq)
 - relationship: channel, many-to-one, each message belongs to one channel
 - relationship: user, many-to-one, each message has one sender
-- lifecycle: Assigned channel_seq by the channel owner, immutable after durable append, retained 90 days, and deduplicated on (channel_id, message_id).
+- lifecycle: Assigned channel_seq by the channel owner, immutable after durable append, retained 90 days, and deduplicated on (channel_id, message_id). Rows are hash-partitioned by channel_id so both unique keys include the partition key.
 
 **stream_cursor**
 - id: stream_cursor
@@ -188,11 +189,11 @@ Design a real-time chat service where users can join channels and exchange messa
 
 | Step ID | Description |
 | --- | --- |
-| DF1 | The write API validates membership and text, routes to the channel owner shard, which assigns the next channel_seq and group-commits the append into the partitioned log under the unique constraints, then returns an acknowledgement. |
-| DF2 | Each stream node tracks local SSE connections and their channel cursors, batch-polls the partitioned log for new channel_seq values on channels with local subscribers, and reuses one encoded frame across local sockets. |
+| DF1 | The write API validates membership and text, routes to the channel owner shard, which assigns the next channel_seq and group-commits the append into the channel's hash partition under the unique constraints, then returns an acknowledgement. |
+| DF2 | Each stream node tracks local SSE connections and their channel cursors, batch-polls the partitioned log for new channel_seq values on channels with local subscribers, reuses one encoded frame across local sockets, filters to online recipients, and enforces a per-channel egress budget. |
 | DF3 | On reconnect the client sends Last-Event-ID or cursors; the stream node replays missed channel_seq values from the log in order and the client deduplicates by message_id. |
 | DF4 | Stream nodes renew short-TTL presence leases on heartbeat and propagate presence deltas only to channel members through the same stream path. |
-| DF5 | History reads query replicas of the partitioned log by channel_id and channel_seq; partitions older than 90 days are purged. |
+| DF5 | History reads query replicas of the channel-hash-partitioned log by channel_id and channel_seq; a batched retention job deletes rows older than 90 days using a created_at index. |
 
 ## Phase 3 — Architecture
 
@@ -205,9 +206,9 @@ Nodes:
 | identity | external_system | | Identity Service | Existing SSO | Issues signed user tokens | | Account creation and password management are out of scope |
 | write_api | service | | Write API | Go | Stateless send, history, and presence API | | Validates membership and 4096-character text limit; Routes appends to the channel owner shard |
 | channel_owners | service | | Channel Owners | Go | Sharded single-writer sequencers with leases | | Consistent-hash shard owns channel sequencing and group-commits appends; Leases carry fencing tokens so a stale owner cannot append |
-| partitioned_log | database | | Partitioned Message Log | Postgres | Partitioned by channel_id and time with replicas | | Unique (channel_id, message_id) and (channel_id, channel_seq) enforce dedupe and order; Durable group commit precedes acknowledgement and partitions purge after 90 days |
+| partitioned_log | database | | Partitioned Message Log | Postgres | Hash-partitioned by channel_id with replicas and retention index | | Hash-partitioned by channel_id so unique (channel_id, message_id) and (channel_id, channel_seq) include the partition key; Durable group commit precedes acknowledgement and a created_at-indexed batched purge removes rows older than 90 days |
 | directory_store | database | | Directory Store | Postgres | Channels and memberships | | Membership lookups are cached at the edge and API |
-| stream_nodes | service | | Stream Nodes | Go | Stateless SSE endpoints that pull batches | | Polls new channel_seq batches only for channels with local subscribers; Writes one shared frame to local sockets and tracks per-connection cursors |
+| stream_nodes | service | | Stream Nodes | Go | Stateless SSE endpoints that pull batches | | Polls new channel_seq batches only for channels with local subscribers; Writes one shared encoded frame per local socket batch, filters to online recipients, enforces a per-channel egress budget, and tracks per-connection cursors |
 | presence_store | cache | | Presence Leases | Redis Cluster | Connection heartbeat leases with TTL | | Heartbeat renews lease TTL and expired leases mark offline; Presence deltas are scoped to channel members |
 
 Edges:
@@ -241,7 +242,7 @@ Edges:
 
 > **INTERVIEWER:** One channel grows to 100,000 members and runs at 5,000 messages/s. There is no Kafka broker or fan-out worker tier. Walk me through how delivery stays within the latency target.
 >
-> **CANDIDATE:** The write owner for that channel group-commits 5,000 appends/s into one partition and assigns channel_seq there, so ingest is a single sequential append path, not a per-member fan-out. Each stream node only polls channels that have local subscribers, and it polls a batch of new channel_seq rows once per 100 ms; the batch is encoded once as a frame and written to every local socket subscribed to that channel. That means the 100,000 members are served by repeated shared-buffer writes across stream nodes rather than a broker pushing one message per member. Each large channel gets its own poll budget and worker so a hot channel cannot consume the polling loop for small channels. If a socket is slow, its cursor stops advancing and it catches up from the log or reconnects; there is no unbounded push queue to exhaust. The 500 ms budget is the 100 ms poll cadence plus query and write time, and I would alert on per-channel lag before it approaches that.
+> **CANDIDATE:** The write owner for that channel group-commits 5,000 appends/s into one hash partition and assigns channel_seq there, so ingest is a single sequential append path, not a per-member fan-out. The first thing I would check is the physical bound: if all 100,000 members are online and each receives a 200-byte message 5,000 times per second, that is 100 GB/s of payload egress. Shared encoding saves serialization CPU, not the bytes sent to recipients, so I would not claim the 500 ms target for that impossible all-online ceiling. Instead I scope the target to the online recipients and each channel's egress budget: stream nodes only poll channels that have local subscribers, poll a batch of new channel_seq rows once per 100 ms, encode the batch once, and write it to local sockets subscribed to that channel. That keeps log reads and serialization independent of total member count, while per-channel egress budgets and backpressure cap outbound bytes: if a hot channel saturates its budget or stream nodes, we slow or shed only that channel and let slow clients catch up from cursors rather than degrade small channels. If the product truly required all 100,000 members online at 5,000 messages/s under 500 ms, it would need either a much larger egress budget or a lower per-channel message rate, and I would surface that capacity limit explicitly rather than hide it behind batching.
 >
 > **INTERVIEWER:** Why choose polling instead of a push fan-out broker?
 >
