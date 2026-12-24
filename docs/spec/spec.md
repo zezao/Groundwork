@@ -3,8 +3,8 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.12
-**Last updated:** December 6, 2026
+**Revision:** v3.13
+**Last updated:** December 24, 2026
 
 ---
 
@@ -944,7 +944,7 @@ A versioned catalog record containing:
 - Critical engineering concerns with stable concern IDs, categories, relevance rationale, concept-level probe seeds, expected considerations, related requirement/NFR areas, and rubric criterion IDs.
 - Clarification policy and allowed fact references.
 - Problem-specific rubric and criterion definitions.
-- Reference solution and alternative-design notes.
+- An educational reference solution with restated requirements, ordered problem-authored sections, alternatives/trade-offs, and strong Deep Dive coverage.
 - Problem, knowledge-profile, and rubric version identifiers.
 
 A concern's probe seed is a topic or engineering concept, not a fixed question that must be asked verbatim. V1 does not require a database of complete prewritten interviewer questions.
@@ -1407,8 +1407,10 @@ Each problem definition must include:
 - Areas deliberately unspecified so the candidate can make and defend assumptions.
 - Architecture evaluation criteria.
 - Rubric version and evaluator guidance.
-- One educational reference solution with alternatives/trade-offs.
+- One educational reference solution with restated requirements, ordered problem-authored sections, alternatives/trade-offs, and strong Deep Dive coverage.
 - A calibration fixture manifest listing the problem's fixtures and their classes (§10.11). The fixtures themselves are authored separately.
+
+A reference solution is educational material, not a canonical answer. Its problem-specific narrative is an ordered list of sections with a stable local `key`, a candidate-facing `title`, and `content`. Authors choose keys and titles that fit the problem, and the scorecard renders the sections in order using their authored titles rather than hardcoding another problem's field names. Restated requirements, alternatives with trade-offs, and strong Deep Dive coverage remain structured fields.
 
 The knowledge profile is **not a question bank**. Probe seeds describe concepts (for example, `large_channel_fanout`), not fixed wording. The LLM selects and formulates questions using the candidate's actual current artifacts and architecture.
 
@@ -1446,6 +1448,8 @@ Problem profiles keep declared facts and stress scenarios in separate structures
 
 A session pins the problem definition, knowledge profile, rubric, and interviewer profile versions used at session creation or first use, according to a documented pinning policy. An existing session must not silently change behavior because a bundled profile is edited in a later application release. Immutable revisions retain the exact versions used during the attempt.
 
+Checked-in problem profiles carry an explicit `schema_version`. The parser accepts only supported versions and rejects unsupported versions, unknown fields, and duplicate reference-solution section keys; an incompatible change to the profile shape bumps `schema_version` instead of silently reinterpreting existing data. Version 1 profile shapes are not supported. Sessions pin only version references and evaluations do not persist the profile document, so a profile schema change updates checked-in profiles and drafts without a database migration.
+
 ### 14.3 Authoring a new problem
 
 Problem authoring is human work. It produces the versioned definition and knowledge profile described in §14 and §9; it does **not** produce a fixed list of Deep Dive questions, and the interviewer remains free to select and phrase probes from the profile's concepts (§4, Probe generation).
@@ -1456,10 +1460,11 @@ For each new problem, the author writes:
 - Stress scenarios, each referencing a `baseline_fact_id` and exceeding it by its declared `min_multiplier` (§9, §14). The deterministic profile validator defined in §15 and §9 rejects a scenario that does not exceed its baseline; run it before the problem is enabled.
 - Critical engineering concerns with stable IDs and categories, and per concern: relevance rationale, design signals, concept-level probe seeds, expected considerations, related requirement/NFR areas, and rubric criterion IDs.
 - The deliberately unspecified areas that clarification must answer "not specified" for.
-- The rubric criteria, evaluator guidance, the educational reference solution with alternatives, and the calibration fixture manifest (§10.11).
+- The rubric criteria, evaluator guidance, the educational reference solution with restated requirements, ordered problem-authored sections (`key`, `title`, `content`), alternatives/trade-offs, strong Deep Dive coverage, and the calibration fixture manifest (§10.11).
 
 Authoring guidance:
 
+- **Reference solutions are problem-shaped.** Use the ordered `sections` list to name the design areas that matter for this problem; do not reuse another problem's field names. Keep section keys stable and unique within the solution, and write titles as candidate-facing labels. The scorecard renders sections in order without problem-specific hardcoded labels (§14).
 - **Expected considerations are load-bearing twice.** They guide the interviewer prompt and they are the comparison set for the tier-2 near-verbatim overlap lint (§10.10). Keep each one a short phrase. Paragraph-length considerations over-constrain the interviewer and raise the false-positive rejection rate; measure the effect in the conformance suite rather than guessing.
 - **No fixed question text is authored or stored.** If a concern cannot be described as a concept plus signals, it is not ready to ship.
 - Reuse criterion shapes across problems where practical so calibration intuition transfers, while keeping each problem's rubric wording specific to that problem.
@@ -1879,6 +1884,8 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 ---
 
 ## Revision history
+
+- **v3.13 — December 24, 2026:** Generalized problem-profile reference solutions. A `ReferenceSolution` now carries restated requirements, an ordered list of problem-authored sections (`key`, `title`, `content`), alternatives/trade-offs, and strong Deep Dive coverage; the scorecard renders authored section titles generically instead of URL Shortener-specific labels. Profile `schema_version` is 2: the parser accepts only supported versions and rejects unsupported versions, unknown fields, and duplicate section keys, and version 1 profiles are not supported. No database migration is needed because sessions pin only version references and evaluations do not persist the profile document. Updated §9, §14, §14.2, and §14.3. Unchanged: reference solutions remain educational and unlock only after evaluation; calibration, judge/interviewer separation, and everything else in v3.12.
 
 - **v3.12 — December 6, 2026:** Allowed the technical lead or implementing agents to draft calibration fixtures under a board-owned acceptance path (§10.11). Drafts stay non-authoritative until the board records either a review, which preserves the `verified` path, or unreviewed acceptance, which caps the set at `unverified` and is recorded in the calibration report and verified-model registry notes; the judge model never generates fixtures. A set without a board-authored held-out fixture must report that no independent held-out fixture was used and `unverified`, and agent-drafted fixtures must be labeled `unverified` in the scorecard text. Allowed the board to waive the early workload probe by recording the waiver in `docs/walkthrough/workload-probe.md`, with the §6.8 defaults set from the walkthrough example and revisited at Checkpoint B; no agent runs the probe in the board's place (§16.1, §17.3). Updated the Milestone 0/2 fixture and probe references for consistency. Unchanged: the calibration gates and metrics, the held-out exclusion from the repository and agent workspaces, the graph contract and validation tiers, and everything else in v3.11.
 
