@@ -359,7 +359,7 @@ by the scorecard, not hardcoded for URL Shortener.
 
 The scorecard is produced by the real `evaluate_revision` gateway operation over
 the immutable revision (spec §10.7-§10.10). The judge sees the public problem,
-the URL Shortener rubric mapped from the catalog profile, a citable artifact
+the problem's rubric mapped from the catalog profile, a citable artifact
 inventory, the deterministic static findings, and the design through the shared
 `DesignContextProjection`. The gateway validates the `JudgeOutput` schema and
 allows one constrained repair on malformed output; the evaluation service then
