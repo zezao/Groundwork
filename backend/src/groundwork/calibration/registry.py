@@ -3,8 +3,8 @@
 An evaluation is ``verified`` only when its exact
 ``(provider, model, judge-prompt version, rubric id, rubric version)``
 combination is listed here as verified. Everything else, including every
-Custom entry and every combination measured only against the agent-authored,
-non-held-out URL Shortener fixtures, resolves to ``unverified``.
+Custom entry and every combination measured only against agent-authored,
+non-held-out fixtures, resolves to ``unverified``.
 
 The registry is plain application data, loaded once per process. A verified
 entry must also have been measured against a board-reviewed fixture set that

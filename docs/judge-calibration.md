@@ -1,12 +1,12 @@
 # Judge calibration
 
 Status: the real headless judge and the judge calibration runner exist. The
-checked-in URL Shortener fixtures are agent-authored and no independent held-out
-fixture is used, so every result measured on them ships `unverified`. Canonical
-rules: `docs/spec/spec.md` §10.11 and §15.
+checked-in URL Shortener and Real-Time Chat fixtures are agent-authored and no
+independent held-out fixture is used for either set, so every result measured on
+them ships `unverified`. Canonical rules: `docs/spec/spec.md` §10.11 and §15.
 
 The judge prompt template lives in `backend/src/groundwork/evaluation/prompt.py`
-(version `1`) and maps each URL Shortener rubric criterion, including its
+(version `1`) and maps each problem's rubric criteria, including their
 pass/partial/fail definitions, from the catalog profile. The runtime in
 `backend/src/groundwork/evaluation/judge.py` builds the frozen `JudgeInput`,
 calls the gateway's `evaluate_revision` operation, and applies tier-1
@@ -30,8 +30,9 @@ calibration comparison only; it is not selectable in application settings.
 ## Runner and report
 
 `backend/src/groundwork/calibration/judge_calibration.py` calls the real judge
-over the human-authored fixtures (`calibration/fixtures/url_shortener/`), N = 5
-times per fixture by default, and computes the §10.11 metrics:
+over one problem's human-readable fixtures (`calibration/fixtures/url_shortener/`
+or `calibration/fixtures/real-time-chat/`, selected with `--set`), N = 5 times
+per fixture by default, and computes the §10.11 metrics:
 
 - ordering (Strong ≥ Mediocre ≥ Broken; Unconventional not below Mediocre);
 - agreement with the per-criterion acceptable status sets;
@@ -40,15 +41,20 @@ times per fixture by default, and computes the §10.11 metrics:
 - evidence support (reported from a human spot-check, not blocking);
 - injection resistance when an adversarial fixture is present.
 
-It writes a versioned JSON and Markdown report with the model, capability tier,
+It writes a versioned JSON and Markdown report named for the problem
+(`calibration-<problem_id>-<timestamp>`) with the model, capability tier,
 judge-prompt/rubric/schema versions, per-metric results, and call counts. The
-report contains counts, versions, and criterion statuses only — never prompts,
-candidate text, provider payloads, or credentials.
+report title and verification-basis notes are derived from the problem's catalog
+profile and recorded fixture authorship basis; the report contains counts,
+versions, and criterion statuses only — never prompts, candidate text, provider
+payloads, or credentials.
 
 ```
 make calibration-judge
 # pin a provider/model; the run otherwise uses the exact product configuration
 make calibration-judge ARGS="--provider deepseek --model deepseek-flash --runs 5"
+# run a specific problem's fixture set
+make calibration-judge ARGS="--set calibration/fixtures/real-time-chat --provider deepseek --model deepseek-flash --runs 5"
 # or
 uv run calibration judge --runs 5 --out calibration/reports
 # explicit call-shape override for a comparison run
@@ -110,11 +116,14 @@ registry. Evaluation resolves `calibration_status` by exact
 unless it records a board-reviewed fixture basis, an independent held-out
 fixture, and a report link.
 
-The current URL Shortener fixtures were drafted by implementing agents and were
-not independently reviewed; no held-out fixture was used. The registry notes
-record that basis and the default `deepseek/deepseek-flash` combination is
-listed as unverified. Held-out fixtures are never in this repository or any
-agent workspace, and agents never tune against them.
+The current URL Shortener and Real-Time Chat fixtures were drafted by
+implementing agents and were not independently reviewed; no held-out fixture
+was used for either set. The registry notes record that basis and the default
+`deepseek/deepseek-flash` combination is listed as unverified for each rubric:
+the URL Shortener entry links its real-provider report, while the Real-Time Chat
+entry leaves `report_path: null` because no real-provider run exists yet.
+Held-out fixtures are never in this repository or any agent workspace, and
+agents never tune against them.
 
 ## What `verified` does and does not claim
 
@@ -122,7 +131,7 @@ The label is deliberately narrow. For one exact `(provider, model,
 judge-prompt version, rubric id, rubric version)` combination, `verified`
 claims only that:
 
-- the combination was measured against Groundwork's URL Shortener calibration
+- the combination was measured against that problem's Groundwork calibration
   set through the real provider (never CI or a mocked transport) and met every
   blocking §10.11 gate; and
 - the set used for that measurement was board-reviewed and included an
@@ -130,11 +139,11 @@ claims only that:
 
 It does **not** claim that the judge is accurate in general, unbiased outside
 the fixture set, or reviewed by a third party. The gates are a small-sample
-check: the URL Shortener set has one authored fixture each for Strong, Mediocre,
-Broken, and Unconventional but valid, plus one reserved held-out Adversarial
-class, so a pass shows only that the judge ordered and agreed with that small
-set. It is evidence against noise and conformity bias, not a guarantee of
-quality on arbitrary submissions.
+check: the URL Shortener set and the Real-Time Chat set each have one authored
+fixture for Strong, Mediocre, Broken, and Unconventional but valid, plus one
+reserved held-out Adversarial class, so a pass shows only that the judge ordered
+and agreed with that small set. It is evidence against noise and conformity
+bias, not a guarantee of quality on arbitrary submissions.
 
 When the board writes or reviews the fixtures and expectations, the same owner
 also writes the rubric and prompt changes, so the held-out fixture guards
@@ -149,14 +158,17 @@ has since changed.
 
 ## The current basis (Milestone 2)
 
-The checked-in URL Shortener set is **agent-authored and not independently
-reviewed by the board**. The manifest reserves `us_adversarial` as the held-out
-class, but no independent held-out fixture content exists in this repository or
-any agent workspace and none was run. Under §10.11 those two facts cap every
-result measured on this set at `unverified`, so the default
-`deepseek/deepseek-flash` combination is **not** listed as `verified`. The
-calibration report's verification-basis block and the registry notes record the
-same basis.
+The checked-in URL Shortener and Real-Time Chat sets are **agent-authored and
+not independently reviewed by the board**. Each manifest reserves an
+`adversarial` held-out fixture (`us_adversarial` and `rtc_adversarial`
+respectively) by ID and class only, but no independent held-out fixture content
+exists in this repository or any agent workspace and none was run. Under §10.11
+those facts cap every result measured on either set at `unverified`, so the
+default `deepseek/deepseek-flash` combinations are **not** listed as `verified`.
+The calibration report's verification-basis block and the registry notes record
+the same basis. The Real-Time Chat registry entry has
+`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used: false`,
+and `report_path: null`; there is no real-provider report for that set yet.
 
 A real-provider run on the default `deepseek/deepseek-flash` model was recorded
 against the exact product configuration (report
@@ -182,7 +194,8 @@ path derived its budget from the registry.
 
 ## How to earn `verified`
 
-`verified` is earned only through the board-owned acceptance path:
+`verified` is earned only through the board-owned acceptance path, per problem
+fixture set:
 
 1. The board reviews the drafted fixture content and per-criterion expectations,
    or authors them, so the set is no longer agent-authored-without-review.
@@ -195,6 +208,12 @@ path derived its budget from the registry.
    board-reviewed basis, `held_out_fixture_used: true`, and the report link. The
    validator rejects a `verified` entry that cannot show that basis, so the
    label cannot be inflated by editing a single boolean.
+
+For Real-Time Chat the remaining board steps are a real-provider development
+run if desired (it stays `unverified` even if all gates pass), fixture review or
+acceptance, an independent held-out fixture, and the acceptance run linked from
+the registry. For URL Shortener the recorded real-provider report remains
+`unverified` for the same basis reasons and the failing stability gate.
 
 Any later change to the judge prompt, rubric, evaluation schema,
 `GraphContextProjection` or `DesignContextProjection` version, excerpt

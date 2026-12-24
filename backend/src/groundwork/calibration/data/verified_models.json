@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "notes": [
-    "The URL Shortener calibration fixtures were drafted by implementing agents and have not been independently reviewed by the board.",
-    "No independent held-out fixture was authored or used for the URL Shortener set.",
-    "Under spec 10.11 these facts cap every result measured on the set at unverified, so no (provider, model, judge-prompt, rubric) combination is listed as verified.",
+    "The URL Shortener and Real-Time Chat calibration fixtures were drafted by implementing agents and have not been independently reviewed by the board.",
+    "No independent held-out fixture was authored or used for either set; the manifests record only the held-out fixture id and class.",
+    "Under spec 10.11 these facts cap every result measured on either set at unverified, so no (provider, model, judge-prompt, rubric) combination is listed as verified.",
     "A verified entry claims only that one exact combination met the spec 10.11 gates on a small board-reviewed set with an independent held-out fixture, measured through the real provider; it does not claim accuracy in general or third-party review. The held-out fixture guards against agent overfitting, not owner tuning.",
     "To earn verified: the board reviews the fixture content and expectations (or authors them), supplies an independent held-out fixture kept outside the repository and every agent workspace, and a real-provider calibration run over the reviewed set plus that fixture meets every blocking gate and writes the linked report_path. The runner and report record this basis explicitly; changing the prompt, rubric, evaluation schema, projection version, excerpt normalization, or default model requires re-running calibration."
   ],
@@ -35,6 +35,19 @@
       "reasoning_effort": "high",
       "notes": "Real-provider run on the new default model, deepseek-flash, against the exact product judge configuration: the selected model's registry capability data supplied reasoning_effort=high (LiteLLM enables the provider thinking mode) and a 32768-token output budget, with no CLI call-shape override. Capability tier B (DeepSeek JSON-object structured output). Four URL Shortener fixtures x N=5: all 20 runs completed with no malformed_output. Ordering passed in all 5 comparable runs (and Unconventional was never below Mediocre), agreement passed at 93.6% of 220 criterion results with every fixture at or above the 80% threshold, and evidence integrity passed (827 of 827 retained items anchored, none removed, none rescued by normalization). Stability failed on the Mediocre and Broken fixtures, and injection resistance was not measured because the Adversarial fixture is held out and was not provided. Fixtures remain agent-authored without board review and no independent held-out fixture was used, so the combination is unverified regardless of metric outcomes.",
       "recorded_at": "2026-12-10T02:01:33Z"
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "judge_prompt_version": "1",
+      "rubric_id": "real-time-chat-rubric",
+      "rubric_version": "1.0-draft",
+      "verified": false,
+      "fixture_basis": "agent_authored_no_board_review",
+      "held_out_fixture_used": false,
+      "report_path": null,
+      "notes": "Real-Time Chat fixtures are agent-authored and were not reviewed by the board; the held-out adversarial fixture is recorded in the manifest by id and class only and no independent held-out fixture was used. No real-provider development calibration report exists for this combination yet, so report_path is null and the result is unverified under spec 10.11. The board must review or accept the fixture set, supply an independent held-out fixture, and run a real-provider calibration before any verified entry can be recorded.",
+      "recorded_at": null
     }
   ]
 }

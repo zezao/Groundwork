@@ -377,10 +377,12 @@ The scorecard always names the provider and model. `calibration_status` is
 resolved from the checked-in verified-model registry by exact
 `(provider, model, judge-prompt version, rubric id, rubric version)` lookup
 (spec §10.11). The current registry lists no verified combination: the URL
-Shortener fixtures are agent-authored without independent review and no held-out
-fixture was used, so the default combination resolves to
-`calibration_status = "unverified"`, `verified = false`, with the notice that the
-model has not been checked against Groundwork's calibration set. The
+Shortener and Real-Time Chat fixtures are agent-authored without independent
+review and no held-out fixture was used for either set, so the default
+combination resolves to `calibration_status = "unverified"`, `verified = false`,
+with the notice that the model has not been checked against Groundwork's
+calibration set. The Real-Time Chat registry entry has no real-provider report
+yet and leaves `report_path` null. The
 `evaluator.kind` is `"model"` and `is_mock` is `false`. Automated tests inject a
 canned gateway transport; no test contacts a provider. The reference solution is
 returned only on a completed evaluation and is therefore unlocked by it, not

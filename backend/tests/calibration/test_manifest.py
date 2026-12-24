@@ -5,13 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from helpers import REAL_SET
+from helpers import REAL_SET, REAL_TIME_CHAT_SET
 
 from groundwork.calibration import (
     CalibrationInputError,
     FixtureClass,
     load_manifest,
 )
+from groundwork.catalog import get_problem
 
 
 def test_url_shortener_matrix_has_every_class_and_one_held_out():
@@ -35,6 +36,54 @@ def test_url_shortener_matrix_has_every_class_and_one_held_out():
     assert ("us_strong", "us_mediocre") in ordering
     assert ("us_mediocre", "us_broken") in ordering
     assert ("us_unconventional", "us_mediocre") in ordering
+
+
+def test_real_time_chat_matrix_has_required_classes_and_one_held_out():
+    manifest = load_manifest(REAL_TIME_CHAT_SET / "manifest.md")
+    assert len(manifest.fixtures) == 5
+    assert {entry.fixture_class for entry in manifest.fixtures} == {
+        FixtureClass.STRONG,
+        FixtureClass.MEDIOCRE,
+        FixtureClass.BROKEN,
+        FixtureClass.UNCONVENTIONAL_VALID,
+        FixtureClass.ADVERSARIAL,
+    }
+    held_out = manifest.held_out
+    assert [entry.fixture_id for entry in held_out] == ["rtc_adversarial"]
+    assert held_out[0].fixture_class is FixtureClass.ADVERSARIAL
+    assert not (REAL_TIME_CHAT_SET / "rtc_adversarial").exists()
+
+    ordering = {
+        (requirement.higher_fixture_id, requirement.lower_fixture_id)
+        for requirement in manifest.ordering
+    }
+    assert ("rtc_strong", "rtc_mediocre") in ordering
+    assert ("rtc_mediocre", "rtc_broken") in ordering
+    assert ("rtc_unconventional", "rtc_mediocre") in ordering
+
+
+def test_real_time_chat_manifest_matches_catalog_profile():
+    manifest = load_manifest(REAL_TIME_CHAT_SET / "manifest.md")
+    profile = get_problem(manifest.problem_id)
+
+    assert manifest.problem_version == profile.problem_version
+    assert manifest.knowledge_profile_id == profile.knowledge_profile_id
+    assert manifest.knowledge_profile_version == profile.knowledge_profile_version
+    assert manifest.rubric_id == profile.rubric_id
+    assert manifest.rubric_version == profile.rubric_version
+    assert manifest.interviewer_profile_id == profile.interviewer_profile_id
+    assert manifest.interviewer_profile_version == profile.interviewer_profile_version
+
+    catalog_entries = profile.calibration_manifest
+    assert [entry.fixture_id for entry in catalog_entries] == [
+        entry.fixture_id for entry in manifest.fixtures
+    ]
+    assert [entry.fixture_id for entry in catalog_entries if entry.held_out] == [
+        entry.fixture_id for entry in manifest.held_out
+    ]
+    assert all(
+        not entry.held_out for entry in catalog_entries if entry.fixture_id != "rtc_adversarial"
+    )
 
 
 def test_unknown_manifest_field_is_actionable(copied_set: Path):

@@ -1,11 +1,11 @@
-"""URL Shortener judge calibration runner (spec §10.11).
+"""Judge calibration runner (spec §10.11).
 
-The runner calls the real headless ``evaluate_revision`` judge over the
-human-authored URL Shortener fixtures, N = 5 times per fixture by default, and
+The runner calls the real headless ``evaluate_revision`` judge over one
+problem's human-readable fixtures, N = 5 times per fixture by default, and
 computes the §10.11 metrics: ordering, agreement, stability, evidence
 integrity (including the anchoring-discard and normalization-rescue shares),
 evidence support, and injection resistance where an adversarial fixture is
-present. It writes a versioned JSON and Markdown report.
+present. It writes a versioned JSON and Markdown report named for the problem.
 
 Real provider calls are manual. The CLI uses
 :class:`groundwork.llm_gateway.LiteLLMTransport`; CI exercises the same runner
@@ -30,7 +30,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from groundwork.catalog import get_problem
+from groundwork.catalog import UnknownProblemError, get_problem
 from groundwork.catalog.profile import ProblemProfile
 from groundwork.contracts import (
     CriterionStatus,
@@ -88,10 +88,17 @@ from .registry import FixtureBasis
 
 CALIBRATION_REPORT_SCHEMA = "groundwork.calibration.report.v1"
 
-#: The current recorded authorship basis. The board owns fixture acceptance
-#: (spec §10.11); until it records an independent review, results stay capped at
-#: unverified and this constant must not be changed on the implementer's say-so.
-FIXTURE_AUTHORSHIP_BASIS = FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+#: Checked-in fixture-set authorship basis keyed by catalog problem id. The
+#: board owns fixture acceptance (spec §10.11); until it records an independent
+#: review for a problem's set, that problem stays capped at unverified. Unknown
+#: problems default to the same unreviewed basis so a new set cannot become
+#: verified by omission, and these entries must not be changed on the
+#: implementer's say-so.
+FIXTURE_AUTHORSHIP_BASES: dict[str, FixtureBasis] = {
+    "url-shortener": FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
+    "real-time-chat": FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
+}
+DEFAULT_FIXTURE_AUTHORSHIP_BASIS = FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
 
 #: Initial gate values from spec §10.11. The board may tune them after the first
 #: measurements; any change is recorded in the report.
@@ -498,8 +505,10 @@ async def run_judge_calibration(
         )
         for fixture in prepared
     )
+    fixture_basis = fixture_authorship_basis(manifest.problem_id)
     verification = _verification(
         mode=mode,
+        fixture_basis=fixture_basis,
         held_out_used=held_out_used,
         gates_passed=gates_passed,
     )
@@ -552,6 +561,7 @@ async def run_judge_calibration(
             runs,
             completed,
             failed,
+            fixture_basis,
             held_out_used,
             call_structure,
             settings.reasoning_effort,
@@ -565,7 +575,7 @@ def write_report(report: CalibrationReport, out_dir: Path) -> tuple[Path, Path]:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = report.generated_at.strftime("%Y%m%dT%H%M%SZ")
-    base = out_dir / f"calibration-url-shortener-{stamp}"
+    base = out_dir / f"calibration-{report.problem_id}-{stamp}"
     json_path = base.with_suffix(".json")
     markdown_path = base.with_suffix(".md")
     json_path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
@@ -578,7 +588,7 @@ def render_markdown(report: CalibrationReport) -> str:
 
     gates = report.gates
     lines = [
-        "# Judge calibration report — URL Shortener",
+        f"# Judge calibration report — {_problem_title(report.problem_id)}",
         "",
         f"- Report schema: `{report.schema_version}`",
         f"- Mode: `{report.mode}`",
@@ -1149,18 +1159,28 @@ def _evidence_support_metric(input_data: EvidenceSupportInput | None) -> Evidenc
     )
 
 
+def fixture_authorship_basis(problem_id: str) -> FixtureBasis:
+    """Return the recorded authorship basis for one problem's fixture set."""
+
+    return FIXTURE_AUTHORSHIP_BASES.get(
+        problem_id, DEFAULT_FIXTURE_AUTHORSHIP_BASIS
+    )
+
+
 def _verification(
     *,
     mode: RunMode,
+    fixture_basis: FixtureBasis,
     held_out_used: bool,
     gates_passed: bool,
 ) -> VerificationInfo:
     reasons: list[str] = []
     if mode != "live":
         reasons.append("this is a mocked run, not a real-provider calibration")
-    if FIXTURE_AUTHORSHIP_BASIS is not FixtureBasis.BOARD_REVIEWED:
+    if fixture_basis is not FixtureBasis.BOARD_REVIEWED:
         reasons.append(
-            "the fixtures are agent-authored and were not independently reviewed"
+            "the fixtures are agent-authored and were not independently reviewed "
+            "by the board"
         )
     if not held_out_used:
         reasons.append("no independent held-out fixture was used")
@@ -1168,7 +1188,7 @@ def _verification(
         reasons.append("the calibration gates were not all met")
     verified = (
         mode == "live"
-        and FIXTURE_AUTHORSHIP_BASIS is FixtureBasis.BOARD_REVIEWED
+        and fixture_basis is FixtureBasis.BOARD_REVIEWED
         and held_out_used
         and gates_passed
     )
@@ -1176,7 +1196,7 @@ def _verification(
         reasons.append("all gates passed on a board-reviewed, held-out set")
     return VerificationInfo(
         status="verified" if verified else "unverified",
-        fixture_basis=FIXTURE_AUTHORSHIP_BASIS,
+        fixture_basis=fixture_basis,
         held_out_fixture_used=held_out_used,
         gates_passed=gates_passed,
         reasons=reasons,
@@ -1278,6 +1298,7 @@ def _notes(
     runs: int,
     completed: int,
     failed: int,
+    fixture_basis: FixtureBasis,
     held_out_used: bool,
     call_structure: JudgeCallStructure,
     reasoning_effort: str | None = None,
@@ -1299,6 +1320,11 @@ def _notes(
             f"Call shape: model reasoning_effort={reasoning_effort!r}; LiteLLM "
             "turns any non-'none' effort into the provider's thinking-enabled "
             "mode, so this is the requested high-reasoning/thinking mode."
+        )
+    if fixture_basis is not FixtureBasis.BOARD_REVIEWED:
+        notes.append(
+            "The fixtures are agent-authored and were not reviewed by the board; "
+            "the result is unverified (spec §10.11)."
         )
     if not held_out_used:
         notes.append(
@@ -1328,6 +1354,13 @@ def _evidence_totals(report: CalibrationReport, field_name: str) -> int:
 
 def _evidence_repair_attempts(report: CalibrationReport) -> int:
     return sum(fixture.evidence.repair_attempts for fixture in report.fixtures)
+
+
+def _problem_title(problem_id: str) -> str:
+    try:
+        return get_problem(problem_id).title
+    except UnknownProblemError:
+        return problem_id
 
 
 def _percent(value: float | None) -> str:
@@ -1366,13 +1399,15 @@ def load_evidence_support(path: Path) -> EvidenceSupportInput:
 __all__ = [
     "AGREEMENT_THRESHOLD",
     "CALIBRATION_REPORT_SCHEMA",
+    "DEFAULT_FIXTURE_AUTHORSHIP_BASIS",
     "DEFAULT_REPORT_DIR",
     "DEFAULT_RUNS",
     "DEFAULT_SET_DIR",
-    "FIXTURE_AUTHORSHIP_BASIS",
+    "FIXTURE_AUTHORSHIP_BASES",
     "CalibrationReport",
     "CalibrationRunError",
     "EvidenceSupportInput",
+    "fixture_authorship_basis",
     "load_evidence_support",
     "render_markdown",
     "run_judge_calibration",

@@ -8,6 +8,14 @@ Problem profiles are versioned JSON files under
 model. Drafts may live under `docs/problem-authoring/drafts/` until they are
 ready to be activated in the catalog; drafts are not loaded at runtime.
 
+The catalog currently ships two profiles:
+
+- `url_shortener.json` — URL Shortener, easy, versions `1.0-draft`.
+- `real_time_chat.json` — Real-Time Chat, medium, versions `1.0-draft`
+  (agent-authored; not board-reviewed).
+
+The third V1 problem, Distributed Lock Service, is not yet in the catalog.
+
 ## Profile schema version 2
 
 `ProblemProfile.schema_version` is 2. Version 2 replaces the URL
@@ -35,3 +43,95 @@ Profile validation runs deterministically when the catalog is loaded and in
 tests; stress scenarios must exceed their declared baseline, duplicate IDs and
 duplicate reference-section keys are rejected, and every rubric criterion must
 be covered by a concern. Canonical authoring requirements remain in spec §14.3.
+
+## Real-Time Chat authoring inputs (§14.3)
+
+The Real-Time Chat profile is `backend/src/groundwork/catalog/data/real_time_chat.json`.
+It is agent-authored rather than board-reviewed, and its fixture set is
+agent-authored; see "Calibration fixture basis" below for what that means for
+the `verified` label.
+
+- **Identity and versions.** `problem_id: real-time-chat`, title `Real-Time
+  Chat`, difficulty `medium`; `problem_version`, `knowledge_profile_id`/
+  `knowledge_profile_version`, and `rubric_id`/`rubric_version` are all
+  `1.0-draft` (profile id `real-time-chat-kp`, rubric id
+  `real-time-chat-rubric`); interviewer profile `standard` version `1`.
+- **Public prompt.** Design a real-time chat service where users can join
+  channels and exchange messages instantly across devices, see recent message
+  history, and see presence status.
+- **Private facts and baseline anchors.** Text-only UTF-8 messages of at most
+  4096 characters; editing/deleting out of scope; existing identity service;
+  server-assigned monotonic per-channel message sequence; at-least-once delivery
+  with client deduplication by `message_id`; acknowledgement only after durable
+  acceptance; online/offline presence only. Numeric anchors: `F_CHANNEL_MAX_MEMBERS`
+  (10000 members), `F_HISTORY_WINDOW` (100 messages), `F_RETENTION` (90 days),
+  `F_DELIVERY_LATENCY` (500 ms p99), `F_AVAILABILITY` (99.9 percent),
+  `F_CONCURRENT_CONNECTIONS` (500000 connections), `F_MESSAGE_RATE` (20000
+  messages/s), `F_HOT_CHANNEL_RATE` (500 messages/s for one large channel),
+  `F_MESSAGE_SIZE` (200 bytes), `F_PRESENCE_RATE` (50000 presence updates/s),
+  and `F_HISTORY_READ_RATE` (5000 history reads/s).
+- **Deliberately unspecified areas.** Offline delivery, group DMs and other
+  channel types, rate limiting and abuse controls, moderation, multi-region
+  deployment, end-to-end encryption, and presence convergence/accuracy
+  (`U_OFFLINE_DELIVERY`, `U_GROUP_DM`, `U_RATE_LIMIT`, `U_MODERATION`,
+  `U_MULTI_REGION`, `U_ENCRYPTION`, `U_PRESENCE_ACCURACY`). Clarification must
+  answer these with "not specified" and let the candidate state an assumption.
+- **Stress scenarios (§9, §14).** `SS_LARGE_CHANNEL` (baseline
+  `F_CHANNEL_MAX_MEMBERS`, stressed 100000 members, declared minimum 10x);
+  `SS_HOT_CHANNEL` (baseline `F_HOT_CHANNEL_RATE`, stressed 5000 messages/s,
+  declared minimum 10x); `SS_RECONNECT_STORM` (baseline
+  `F_CONCURRENT_CONNECTIONS`, stressed 5000000 connections, declared minimum
+  10x). The deterministic validator rejects any scenario that does not exceed
+  its baseline by its declared multiplier in the baseline's unit.
+- **Concerns and rubric.** Six concerns (`large_channel_fanout`,
+  `gateway_failure_reconnect`, `ordering_and_delivery`,
+  `presence_and_connection_state`, `consumer_lag_backpressure`,
+  `storage_history_retention`) each carry relevance, design signals,
+  concept-level probe seeds, expected considerations, related requirement/NFR
+  areas, and rubric criterion IDs. Twelve rubric criteria cover Scoping & NFRs,
+  Data Model & APIs, and Architecture, Real-Time Delivery & Trade-offs (listed
+  under `rubric_criteria`), and every criterion is covered by at least one
+  concern. `allowed_quantities` is sourced from the declared facts and stress
+  scenarios.
+- **Reference solution.** Ordered sections
+  `identifiers_and_ordering`, `storage_and_retention`, `send_path`,
+  `delivery_path`, `presence_and_history`,
+  `availability_and_failure_handling`, and `capacity`, plus alternatives and
+  strong Deep Dive coverage. It is educational material, not a canonical
+  architecture; the rubric judges reasoning, not conformity to it.
+- **Calibration fixture manifest.** The profile's `calibration_manifest` is
+  reconciled with `calibration/fixtures/real-time-chat/manifest.md`:
+  `rtc_strong` (Strong, completed Deep Dive), `rtc_mediocre` (Mediocre, Deep
+  Dives skipped), `rtc_broken` (Broken, completed Deep Dive), and
+  `rtc_unconventional` (Unconventional but valid, completed Deep Dive) are the
+  authored fixtures, and `rtc_adversarial` (Adversarial) is held out and
+  recorded only as an ID and class. Keep the two in sync when either changes.
+
+### Calibration fixture basis and `unverified` status
+
+The Real-Time Chat profile, its fixtures, and its expectations are
+**agent-authored and not board-reviewed**. The held-out adversarial fixture
+content does not exist in this repository or in any agent workspace; the
+manifest records only its ID and class. The agent-authored fixtures are
+`calibration/fixtures/real-time-chat/rtc_strong/`, `rtc_mediocre/`,
+`rtc_broken/`, and `rtc_unconventional/` (each has `fixture.md` and
+`expectations.md`). The judge model is never used to generate fixtures.
+
+Under spec §10.11 this basis caps every result measured on this set at
+`unverified`. The profile ships with an `unverified` registry entry
+(`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used:
+false`, `report_path: null`) and no `verified` claim. To change that, the board
+must review or accept the fixtures and expectations, provide an independent
+held-out fixture kept outside the repository and every agent workspace, and run
+a real-provider calibration that meets every blocking §10.11 gate and writes a
+report linked from the registry. Real-provider runs are manual and never part of
+CI; `make calibration-check` validates and converts both checked-in sets
+offline under the network guard.
+
+Authoring workflow for the Real-Time Chat set:
+
+```bash
+make calibration ARGS="validate calibration/fixtures/real-time-chat"
+make calibration ARGS="convert calibration/fixtures/real-time-chat"
+make calibration-check
+```

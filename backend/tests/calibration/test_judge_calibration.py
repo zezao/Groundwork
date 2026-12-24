@@ -28,6 +28,7 @@ from groundwork.calibration.judge_calibration import (
     CalibrationReport,
     CalibrationRunError,
     EvidenceSupportInput,
+    fixture_authorship_basis,
     render_markdown,
     run_judge_calibration,
     write_report,
@@ -57,6 +58,7 @@ CANARY_KEY = "sk-canary-calibration-0123456789-do-not-log"
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURE_ROOT = REPO_ROOT / "calibration" / "fixtures" / "url_shortener"
+RTC_FIXTURE_ROOT = REPO_ROOT / "calibration" / "fixtures" / "real-time-chat"
 
 
 class FakeTransport:
@@ -212,16 +214,17 @@ def _payload(
 def _responses(
     runs: int,
     *,
+    fixture_root: Path = FIXTURE_ROOT,
     status_overrides: Mapping[tuple[str, int, str], str] | None = None,
     extra_for_first_strong: list[str] | None = None,
 ) -> list[str]:
-    manifest = load_manifest(FIXTURE_ROOT / "manifest.md")
+    manifest = load_manifest(fixture_root / "manifest.md")
     overrides = status_overrides or {}
     responses: list[str] = []
     for entry in manifest.authorable:
-        document = load_fixture_document(FIXTURE_ROOT / entry.fixture_id / "fixture.md")
+        document = load_fixture_document(fixture_root / entry.fixture_id / "fixture.md")
         expectations = load_expectations(
-            FIXTURE_ROOT / entry.fixture_id / "expectations.md"
+            fixture_root / entry.fixture_id / "expectations.md"
         )
         snapshot = build_snapshot(document, manifest, entry)
         projection = build_projection(snapshot)
@@ -244,7 +247,9 @@ def _responses(
     return responses
 
 
-def _per_dimension_responses(runs: int) -> list[str]:
+def _per_dimension_responses(
+    runs: int, *, fixture_root: Path = FIXTURE_ROOT
+) -> list[str]:
     """Canned outputs in the runner's per-dimension call order.
 
     The judge groups rubric criteria by their top-level dimension in profile
@@ -252,7 +257,7 @@ def _per_dimension_responses(runs: int) -> list[str]:
     dimension's criteria.
     """
 
-    manifest = load_manifest(FIXTURE_ROOT / "manifest.md")
+    manifest = load_manifest(fixture_root / "manifest.md")
     profile = get_problem(manifest.problem_id)
     dimension_order: list[str] = []
     criteria_by_dimension: dict[str, set[str]] = {}
@@ -264,9 +269,9 @@ def _per_dimension_responses(runs: int) -> list[str]:
 
     responses: list[str] = []
     for entry in manifest.authorable:
-        document = load_fixture_document(FIXTURE_ROOT / entry.fixture_id / "fixture.md")
+        document = load_fixture_document(fixture_root / entry.fixture_id / "fixture.md")
         expectations = load_expectations(
-            FIXTURE_ROOT / entry.fixture_id / "expectations.md"
+            fixture_root / entry.fixture_id / "expectations.md"
         )
         snapshot = build_snapshot(document, manifest, entry)
         projection = build_projection(snapshot)
@@ -323,6 +328,109 @@ async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> Non
     assert len(report.fixtures) == 4
 
 
+async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
+    tmp_path: Path,
+) -> None:
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(2, fixture_root=RTC_FIXTURE_ROOT)),
+        registry=_registry(),
+        set_dir=RTC_FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+    )
+
+    assert report.problem_id == "real-time-chat"
+    assert report.fixture_set == "real-time-chat"
+    assert report.versions.rubric_id == "real-time-chat-rubric"
+    assert report.versions.rubric_version == "1.0-draft"
+    assert report.call_counts.judge_calls == 4 * 2
+    assert report.call_counts.evaluation_runs_completed == 8
+    assert report.call_counts.evaluation_runs_failed == 0
+    assert len(report.fixtures) == 4
+    assert {fixture.fixture_id for fixture in report.fixtures} == {
+        "rtc_strong",
+        "rtc_mediocre",
+        "rtc_broken",
+        "rtc_unconventional",
+    }
+    assert all(len(run.statuses) == 12 for run in report.runs if run.status == "completed")
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is True
+    assert report.gates.agreement.passed is True
+    assert report.gates.stability.passed is True
+    assert report.gates.evidence_integrity.passed is True
+    assert report.gates.injection_resistance.measured is False
+    assert report.gates.overall_passed is False
+
+    assert report.verification.status == "unverified"
+    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.held_out_fixture_used is False
+    assert any(
+        "not independently reviewed by the board" in reason
+        for reason in report.verification.reasons
+    )
+    assert any(
+        "agent-authored" in note and "not reviewed by the board" in note
+        for note in report.notes
+    )
+    assert any(
+        "No independent held-out fixture was used" in note
+        and "unverified" in note
+        for note in report.notes
+    )
+
+    json_path, markdown_path = write_report(report, tmp_path)
+    assert json_path.name.startswith("calibration-real-time-chat-")
+    assert markdown_path.name.startswith("calibration-real-time-chat-")
+    saved = CalibrationReport.model_validate_json(
+        json_path.read_text(encoding="utf-8")
+    )
+    assert saved.problem_id == "real-time-chat"
+    markdown = markdown_path.read_text(encoding="utf-8")
+    assert markdown.startswith("# Judge calibration report — Real-Time Chat")
+    assert "Status: **unverified**" in markdown
+    assert "Fixture authorship basis: `agent_authored_no_board_review`" in markdown
+    assert "not reviewed by the board" in markdown
+    assert "No independent held-out fixture was used" in markdown
+
+
+async def test_mocked_real_time_chat_per_dimension_merges_all_criteria() -> None:
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(
+            _per_dimension_responses(1, fixture_root=RTC_FIXTURE_ROOT)
+        ),
+        registry=_registry(),
+        set_dir=RTC_FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+        call_structure=JudgeCallStructure.PER_DIMENSION,
+    )
+
+    assert report.call_structure is JudgeCallStructure.PER_DIMENSION
+    assert report.call_counts.judge_calls == 4 * 1 * 3
+    assert report.call_counts.evaluation_runs_completed == 4
+    for run in report.runs:
+        assert run.status == "completed"
+        assert len(run.statuses) == 12
+
+
+def test_fixture_authorship_basis_defaults_to_unreviewed() -> None:
+    assert (
+        fixture_authorship_basis("url-shortener")
+        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    )
+    assert (
+        fixture_authorship_basis("real-time-chat")
+        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    )
+    assert (
+        fixture_authorship_basis("not-yet-authored")
+        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    )
+
+
 async def test_mocked_per_dimension_run_merges_and_counts_each_call() -> None:
     report = await run_judge_calibration(
         target=_target(),
@@ -364,6 +472,8 @@ async def test_report_writes_versioned_json_and_sanitized_markdown(
         mode="mocked",
     )
     json_path, markdown_path = write_report(report, tmp_path)
+    assert json_path.name.startswith("calibration-url-shortener-")
+    assert markdown_path.name.startswith("calibration-url-shortener-")
     saved = CalibrationReport.model_validate_json(
         json_path.read_text(encoding="utf-8")
     )
@@ -371,7 +481,7 @@ async def test_report_writes_versioned_json_and_sanitized_markdown(
     assert saved.verification.status == "unverified"
 
     markdown = render_markdown(report)
-    assert "Judge calibration report" in markdown
+    assert markdown.startswith("# Judge calibration report — URL Shortener")
     assert "Verification basis" in markdown
     assert "Ordering" in markdown
     assert "Evidence integrity" in markdown
@@ -663,6 +773,35 @@ def test_checked_in_registry_records_deepseek_flash_as_unverified() -> None:
     assert entry.reasoning_effort == "high"
     assert entry.report_path is not None
     assert entry.report_path.endswith(".json")
+
+
+def test_checked_in_registry_records_real_time_chat_as_unverified() -> None:
+    registry = load_registry()
+    status = resolve_calibration_status(
+        provider="deepseek",
+        model="deepseek-flash",
+        judge_prompt_version="1",
+        rubric_id="real-time-chat-rubric",
+        rubric_version="1.0-draft",
+        registry=registry,
+    )
+    assert status == "unverified"
+    entry = registry.lookup(
+        provider="deepseek",
+        model="deepseek-flash",
+        judge_prompt_version="1",
+        rubric_id="real-time-chat-rubric",
+        rubric_version="1.0-draft",
+    )
+    assert entry is not None
+    assert entry.verified is False
+    assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert entry.held_out_fixture_used is False
+    assert entry.report_path is None
+    assert "agent-authored" in entry.notes
+    assert "not reviewed by the board" in entry.notes
+    assert "held-out" in entry.notes
+    assert "unverified" in entry.notes
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:
