@@ -351,6 +351,12 @@ carries a numerical aggregate score. Static findings are facts (`finding_id`,
 dotted `kind`, `artifact_refs`, neutral `fact_text`), never criteria and never
 statused.
 
+When unlocked, `reference_solution` carries `requirements_restated`, an ordered
+`sections` list of `{key, title, content}` authored by the problem profile,
+`alternatives` (`{decision, option_a, option_b, trade_off}`), and
+`strong_deep_dive`. Section titles are problem-authored and rendered generically
+by the scorecard, not hardcoded for URL Shortener.
+
 The scorecard is produced by the real `evaluate_revision` gateway operation over
 the immutable revision (spec §10.7-§10.10). The judge sees the public problem,
 the URL Shortener rubric mapped from the catalog profile, a citable artifact

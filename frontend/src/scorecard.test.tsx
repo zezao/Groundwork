@@ -2,8 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
+import { ScorecardView } from "./components/submission/ScorecardView";
 import type { GraphDocument } from "./contracts";
-import { installFakeApi, makeModelEvaluator, makeSession } from "./test/fakeApi";
+import {
+  installFakeApi,
+  makeModelEvaluator,
+  makeScorecard,
+  makeSession,
+} from "./test/fakeApi";
 
 const SESSION_KEY = "groundwork-session-id";
 
@@ -172,9 +178,62 @@ describe("submission review and scorecard", () => {
 
     expect(screen.getByText("Reference solution")).toBeInTheDocument();
     expect(screen.getByText("UNLOCKED")).toBeInTheDocument();
+    expect(screen.getByText("KEY GENERATION")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Generate a short base62 key/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/does not reduce the result to a single aggregate score/),
     ).toBeInTheDocument();
+  });
+
+  it("renders ordered reference sections authored for a different problem", () => {
+    const session = populatedSession();
+    const scorecard = {
+      ...makeScorecard(session),
+      reference_solution: {
+        requirements_restated: "Chat requirements are restated here.",
+        sections: [
+          {
+            key: "delivery_path",
+            title: "Real-time delivery path",
+            content: "Fan-out workers route messages by channel partition.",
+          },
+          {
+            key: "presence_and_history",
+            title: "Presence and history",
+            content: "Connection gateways track presence with heartbeats.",
+          },
+        ],
+        alternatives: [],
+        strong_deep_dive: [],
+      },
+    };
+    render(
+      <ScorecardView
+        scorecard={scorecard}
+        problemTitle="Real-Time Chat"
+        onBack={() => undefined}
+        onResubmit={() => undefined}
+      />,
+    );
+
+    const delivery = screen.getByText("REAL-TIME DELIVERY PATH");
+    const presence = screen.getByText("PRESENCE AND HISTORY");
+    expect(delivery).toBeInTheDocument();
+    expect(presence).toBeInTheDocument();
+    expect(
+      delivery.compareDocumentPosition(presence) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      screen.getByText(/Fan-out workers route messages by channel partition/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Connection gateways track presence with heartbeats/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("REDIRECT PATH")).toBeNull();
+    expect(screen.queryByText("ANALYTICS PATH")).toBeNull();
   });
 
   it("refreshes the review and retries when the submission revision conflicts", async () => {

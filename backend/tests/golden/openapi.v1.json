@@ -2509,6 +2509,37 @@
         "title": "ReferenceAlternative",
         "type": "object"
       },
+      "ReferenceSection": {
+        "additionalProperties": false,
+        "description": "One ordered, problem-specific section of an educational reference solution.\n\nSection keys are stable identifiers local to the reference solution and are\nrendered in list order. Titles are candidate-facing labels, so a problem\nauthor names its own design areas instead of reusing another problem's\nfield names.",
+        "properties": {
+          "content": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "content"
+        ],
+        "title": "ReferenceSection",
+        "type": "object"
+      },
       "ReferenceSolution": {
         "additionalProperties": false,
         "properties": {
@@ -2519,47 +2550,19 @@
             "title": "Alternatives",
             "type": "array"
           },
-          "analytics_path": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Analytics Path",
-            "type": "string"
-          },
-          "availability_and_failure_handling": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Availability And Failure Handling",
-            "type": "string"
-          },
-          "capacity": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Capacity",
-            "type": "string"
-          },
-          "key_generation": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Key Generation",
-            "type": "string"
-          },
-          "redirect_path": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Redirect Path",
-            "type": "string"
-          },
           "requirements_restated": {
             "maxLength": 20000,
             "minLength": 1,
             "title": "Requirements Restated",
             "type": "string"
           },
-          "storage": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Storage",
-            "type": "string"
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSection"
+            },
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
           },
           "strong_deep_dive": {
             "items": {
@@ -2569,23 +2572,11 @@
             },
             "title": "Strong Deep Dive",
             "type": "array"
-          },
-          "write_path": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Write Path",
-            "type": "string"
           }
         },
         "required": [
           "requirements_restated",
-          "key_generation",
-          "storage",
-          "write_path",
-          "redirect_path",
-          "analytics_path",
-          "availability_and_failure_handling",
-          "capacity"
+          "sections"
         ],
         "title": "ReferenceSolution",
         "type": "object"

@@ -455,37 +455,13 @@ export function ScorecardView({
                     label="Requirements restated"
                     value={scorecard.reference_solution.requirements_restated}
                   />
-                  <ReferenceText
-                    label="Key generation"
-                    value={scorecard.reference_solution.key_generation}
-                  />
-                  <ReferenceText
-                    label="Storage"
-                    value={scorecard.reference_solution.storage}
-                  />
-                  <ReferenceText
-                    label="Write path"
-                    value={scorecard.reference_solution.write_path}
-                  />
-                  <ReferenceText
-                    label="Redirect path"
-                    value={scorecard.reference_solution.redirect_path}
-                  />
-                  <ReferenceText
-                    label="Analytics path"
-                    value={scorecard.reference_solution.analytics_path}
-                  />
-                  <ReferenceText
-                    label="Availability & failure handling"
-                    value={
-                      scorecard.reference_solution
-                        .availability_and_failure_handling
-                    }
-                  />
-                  <ReferenceText
-                    label="Capacity"
-                    value={scorecard.reference_solution.capacity}
-                  />
+                  {scorecard.reference_solution.sections.map((section) => (
+                    <ReferenceText
+                      key={section.key}
+                      label={section.title}
+                      value={section.content}
+                    />
+                  ))}
 
                   {scorecard.reference_solution.alternatives.length > 0 ? (
                     <div className="flex flex-col gap-1">

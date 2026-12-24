@@ -1,0 +1,821 @@
+{
+  "schema_version": 2,
+  "problem_id": "real-time-chat",
+  "title": "Real-Time Chat",
+  "difficulty": "medium",
+  "public_prompt": "Design a real-time chat service where users can join channels and exchange messages instantly across devices. Users should be able to see recent message history and presence status.",
+  "problem_version": "1.0-draft",
+  "knowledge_profile_id": "real-time-chat-kp",
+  "knowledge_profile_version": "1.0-draft",
+  "rubric_id": "real-time-chat-rubric",
+  "rubric_version": "1.0-draft",
+  "interviewer_profile_id": "standard",
+  "interviewer_profile_version": "1",
+  "source_draft": "Agent-drafted non-authoritative example for schema demonstration; not board-authored or approved",
+  "facts": [
+    {
+      "id": "F_TEXT_ONLY",
+      "text": "Messages are UTF-8 text only, at most 4096 characters; attachments, rich media, and message threads are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_EDIT_DELETE",
+      "text": "Editing and deleting messages are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_AUTH",
+      "text": "Users sign in through an existing identity service; account creation and password management are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_ORDERING",
+      "text": "Each channel has a server-assigned monotonically increasing message sequence; clients display messages in that order.",
+      "answerable": true
+    },
+    {
+      "id": "F_DELIVERY_SEMANTICS",
+      "text": "Messages are delivered at least once; clients deduplicate by the client-supplied message_id.",
+      "answerable": true
+    },
+    {
+      "id": "F_ACK",
+      "text": "A send returns a server acknowledgement only after the message is durably accepted for delivery.",
+      "answerable": true
+    },
+    {
+      "id": "F_PRESENCE",
+      "text": "Presence is shown as online or offline only; last-seen timestamps and typing indicators are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_CHANNEL_MAX_MEMBERS",
+      "text": "A channel can have at most 10000 members.",
+      "answerable": true,
+      "value": 10000,
+      "unit": "members"
+    },
+    {
+      "id": "F_HISTORY_WINDOW",
+      "text": "A member joining or reconnecting can load the most recent 100 messages in each channel.",
+      "answerable": true,
+      "value": 100,
+      "unit": "messages"
+    },
+    {
+      "id": "F_RETENTION",
+      "text": "Message history is retained for 90 days.",
+      "answerable": true,
+      "value": 90,
+      "unit": "days"
+    },
+    {
+      "id": "F_DELIVERY_LATENCY",
+      "text": "p99 delivery latency upper bound is 500 ms for online recipients in the same region.",
+      "answerable": true,
+      "value": 500,
+      "unit": "ms"
+    },
+    {
+      "id": "F_AVAILABILITY",
+      "text": "Message-send availability lower bound is 99.9 percent.",
+      "answerable": true,
+      "value": 99.9,
+      "unit": "percent"
+    },
+    {
+      "id": "F_CONCURRENT_CONNECTIONS",
+      "text": "Baseline is 500000 concurrent connections.",
+      "answerable": true,
+      "value": 500000,
+      "unit": "connections"
+    },
+    {
+      "id": "F_MESSAGE_RATE",
+      "text": "Baseline message rate is 20000 messages/s across all channels.",
+      "answerable": true,
+      "value": 20000,
+      "unit": "messages/s"
+    },
+    {
+      "id": "F_HOT_CHANNEL_RATE",
+      "text": "Baseline peak rate for one large channel is 500 messages/s.",
+      "answerable": true,
+      "value": 500,
+      "unit": "messages/s"
+    },
+    {
+      "id": "F_MESSAGE_SIZE",
+      "text": "Average stored message is 200 bytes.",
+      "answerable": true,
+      "value": 200,
+      "unit": "bytes"
+    },
+    {
+      "id": "F_PRESENCE_RATE",
+      "text": "Baseline presence update rate is 50000 presence updates/s.",
+      "answerable": true,
+      "value": 50000,
+      "unit": "presence updates/s"
+    },
+    {
+      "id": "F_HISTORY_READ_RATE",
+      "text": "Baseline history read rate is 5000 history reads/s.",
+      "answerable": true,
+      "value": 5000,
+      "unit": "history reads/s"
+    }
+  ],
+  "unspecified_areas": [
+    {
+      "id": "U_OFFLINE_DELIVERY",
+      "text": "Delivery to offline recipients (push notifications, email, or storage-only until reconnect)."
+    },
+    {
+      "id": "U_GROUP_DM",
+      "text": "Group direct messages and channel types beyond public channels."
+    },
+    {
+      "id": "U_RATE_LIMIT",
+      "text": "Rate limiting, spam control, and abuse prevention for message sending and connection creation."
+    },
+    {
+      "id": "U_MODERATION",
+      "text": "Message moderation and content filtering."
+    },
+    {
+      "id": "U_MULTI_REGION",
+      "text": "Multi-region deployment, data residency, and failover geography."
+    },
+    {
+      "id": "U_ENCRYPTION",
+      "text": "End-to-end encryption beyond transport encryption."
+    },
+    {
+      "id": "U_PRESENCE_ACCURACY",
+      "text": "How quickly presence converges and how presence is computed at scale."
+    }
+  ],
+  "clarification_max_questions": 5,
+  "clarification_policy": [
+    "The clarification operation receives the public prompt, the answerable fact set, the candidate's question, and the remaining question budget; it does not receive the candidate's architecture or a task to recommend a design.",
+    "Every grounded answer cites one or more supporting fact IDs. Unsupported answers fall back to 'not specified'.",
+    "For any deliberately unspecified area, the answer is: 'That is not specified by the problem; you may state an assumption and defend it.' No architecture, technology, database, scaling, or implementation hint may appear.",
+    "The allowed fact-reference set is exactly the answerable fact IDs in this profile. Unspecified areas, stress scenarios, concerns, the rubric, and the reference solution are not in that set and must never be cited or revealed.",
+    "The five-question limit is enforced by the backend."
+  ],
+  "stress_scenarios": [
+    {
+      "id": "SS_LARGE_CHANNEL",
+      "baseline_fact_id": "F_CHANNEL_MAX_MEMBERS",
+      "stressed_value": 100000,
+      "unit": "members",
+      "min_multiplier": 10,
+      "expected_behavior": "One channel grows to 100000 members: fan-out amplification, presence broadcast load, membership changes, and per-channel ordering must still hold without degrading other channels.",
+      "related_concern_ids": [
+        "large_channel_fanout",
+        "presence_and_connection_state",
+        "ordering_and_delivery"
+      ]
+    },
+    {
+      "id": "SS_HOT_CHANNEL",
+      "baseline_fact_id": "F_HOT_CHANNEL_RATE",
+      "stressed_value": 5000,
+      "unit": "messages/s",
+      "min_multiplier": 10,
+      "expected_behavior": "A single channel carries 5000 messages/s: per-channel sequencing, fan-out workers, queue backpressure, and isolation from other channels must hold within the latency NFR.",
+      "related_concern_ids": [
+        "large_channel_fanout",
+        "ordering_and_delivery",
+        "consumer_lag_backpressure"
+      ]
+    },
+    {
+      "id": "SS_RECONNECT_STORM",
+      "baseline_fact_id": "F_CONCURRENT_CONNECTIONS",
+      "stressed_value": 5000000,
+      "unit": "connections",
+      "min_multiplier": 10,
+      "expected_behavior": "Five million concurrent connections after a gateway failure: reconnect storms, session resumption, connection-registry churn, presence convergence, and message replay from cursors must be handled without losing acknowledged messages.",
+      "related_concern_ids": [
+        "gateway_failure_reconnect",
+        "presence_and_connection_state",
+        "consumer_lag_backpressure"
+      ]
+    }
+  ],
+  "functional_requirement_areas": [
+    "FR area A - Send: a user can send a text message to a channel they belong to.",
+    "FR area B - Receive: online members receive new channel messages in order in real time.",
+    "FR area C - History: a member can load the most recent messages in a channel after joining or reconnecting.",
+    "FR area D - Presence: users can see whether other channel members are online or offline."
+  ],
+  "nfr_dimensions": [
+    "Delivery latency (p99 < 500 ms for online recipients in the same region) and send availability (99.9%).",
+    "Connection scale: 500000 concurrent connections baseline, with reconnect recovery.",
+    "Ordering and at-least-once delivery with client deduplication.",
+    "History read latency and 90-day retention of message storage.",
+    "Large-channel fan-out and hot-channel isolation.",
+    "Security and abuse considerations, with rate limiting deliberately unspecified."
+  ],
+  "core_entity_guidance": [
+    "A channel entity with id, name, and membership data; membership lookup must be efficient at 10000 members per channel.",
+    "A message entity with message_id (client idempotency key), channel_id, sender_id, channel_seq, text, and created_at; unique (channel_id, channel_seq).",
+    "A per-connection subscription or delivery cursor keyed by connection_id/user_id and channel_id, used to resume streams after reconnect.",
+    "Presence keyed by user_id or connection_id with heartbeat/TTL expiry and online/offline state.",
+    "Retention and indexing for history reads by (channel_id, channel_seq) within the 90-day window."
+  ],
+  "api_considerations": [
+    "A send-message operation (for example POST /channels/{channel_id}/messages) with client message_id for idempotency and an acknowledgement carrying channel_seq.",
+    "A real-time receive stream (for example WebSocket /ws or SSE /channels/{channel_id}/stream) that resumes from a client cursor.",
+    "A history operation (for example GET /channels/{channel_id}/messages?before_seq=...) returning recent messages.",
+    "A presence operation or event (for example GET /channels/{channel_id}/presence or presence events on the stream) with explicit online/offline semantics.",
+    "supports_requirement_ids recorded for each operation where applicable. The requirements.unlinked_api static finding reads only this field; the finding means 'not recorded', not 'not served'."
+  ],
+  "architecture_considerations": [
+    "Connection gateway / WebSocket termination separated from stateless API and message processing, with clear ownership of live connections.",
+    "Durable per-channel message log or partitioned queue providing ordering and replay from cursors.",
+    "Fan-out path for large channels: publish/subscribe, shard by channel, worker pools, bounded queues with backpressure, and noisy-neighbor isolation.",
+    "Presence tracking with connection registry, heartbeats, TTL expiry, and bounded convergence.",
+    "Reconnect handling: backoff, session resume, cursor replay, and duplicate suppression by message_id.",
+    "Failure handling: gateway loss, broker backlog, storage failover, and graceful degradation without losing acknowledged messages.",
+    "Non-canonical but defensible designs must remain acceptable; the rubric judges reasoning, not conformity."
+  ],
+  "concerns": [
+    {
+      "id": "large_channel_fanout",
+      "category": "Fan-out & message delivery",
+      "relevance": "A channel with tens of thousands of members multiplies each message into many deliveries, so fan-out sharding, batching, and isolation determine whether large channels stay within latency without starving small ones.",
+      "design_signals": [
+        "One worker publishes to every connection",
+        "Unbounded per-message fan-out loop",
+        "No per-channel ordering or partition key",
+        "No separation between large and small channels",
+        "Broadcast to all members regardless of online state",
+        "Single queue for all channels"
+      ],
+      "probe_seeds": [
+        "fanout_amplification",
+        "large_channel_sharding",
+        "batching_to_connections",
+        "online_recipient_filtering",
+        "noisy_neighbor_isolation",
+        "fanout_latency_budget"
+      ],
+      "expected_considerations": [
+        "fan-out amplification",
+        "per-channel partition key",
+        "sharded fan-out workers",
+        "online recipient filtering",
+        "batch or coalesce deliveries",
+        "isolation from small channels",
+        "latency budget under fan-out"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR receive",
+        "delivery latency",
+        "availability",
+        "scalability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "scope.capacity",
+        "arch.fanout_scaling",
+        "arch.deep_dive_reasoning",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "gateway_failure_reconnect",
+      "category": "Connections & failure handling",
+      "relevance": "Long-lived connections concentrate on stateful gateways; a gateway restart or network partition forces mass reconnects, cursor replay, and subscription rebuilds, which can overwhelm the system if not handled carefully.",
+      "design_signals": [
+        "No reconnect or backoff strategy",
+        "No session or cursor resume",
+        "No duplicate suppression after replay",
+        "Connections pinned with no failover plan",
+        "No heartbeat or dead-connection detection",
+        "Fan-out directly coupled to gateway memory"
+      ],
+      "probe_seeds": [
+        "gateway_failure_blast_radius",
+        "reconnect_storm_backoff",
+        "cursor_resume_and_replay",
+        "duplicate_message_suppression",
+        "dead_connection_eviction",
+        "acknowledged_message_durability"
+      ],
+      "expected_considerations": [
+        "reconnect backoff and jitter",
+        "resume from last channel_seq",
+        "duplicate suppression by message_id",
+        "gateway failover behavior",
+        "heartbeat and dead connection eviction",
+        "durability of acknowledged messages",
+        "thundering herd protection"
+      ],
+      "related_requirement_nfr_areas": [
+        "connection scale",
+        "availability",
+        "delivery latency",
+        "reliability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "data.api_coverage",
+        "data.contract_semantics",
+        "arch.delivery_path",
+        "arch.reliability_reconnect"
+      ]
+    },
+    {
+      "id": "ordering_and_delivery",
+      "category": "Ordering, delivery & idempotency",
+      "relevance": "Per-channel ordering and at-least-once delivery require a clear sequence authority, idempotent sends, and a replay path; ambiguous semantics cause duplicated or reordered messages and inconsistent history.",
+      "design_signals": [
+        "Client-side timestamps used for ordering",
+        "No per-channel sequence",
+        "No idempotency key on send",
+        "Acknowledgement before durability",
+        "Retries mint duplicate messages",
+        "History and live stream can disagree on order"
+      ],
+      "probe_seeds": [
+        "sequence_assignment_point",
+        "send_idempotency_key",
+        "duplicate_retry_behavior",
+        "ack_after_durability",
+        "live_vs_history_consistency",
+        "out_of_order_delivery"
+      ],
+      "expected_considerations": [
+        "authoritative per-channel sequence",
+        "client message_id for idempotency",
+        "retry without duplicate messages",
+        "ack after durable acceptance",
+        "replay in sequence order",
+        "consistency between live stream and history"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR send",
+        "FR receive",
+        "FR history",
+        "ordering",
+        "durability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.assumptions_clarifications",
+        "data.entities",
+        "data.api_coverage",
+        "data.contract_semantics",
+        "arch.delivery_path",
+        "arch.deep_dive_reasoning",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "presence_and_connection_state",
+      "category": "Presence & connection registry",
+      "relevance": "Presence is derived from live connection state; at large scale, heartbeats, fan-out of presence changes, and stale connection cleanup can dominate load and become inconsistent during reconnects.",
+      "design_signals": [
+        "Presence updated by polling every user",
+        "Global broadcast of every presence change",
+        "No TTL or heartbeat for dead connections",
+        "Presence stored only in one gateway instance",
+        "Presence recomputed on every request",
+        "No multi-device handling"
+      ],
+      "probe_seeds": [
+        "presence_storage_and_ttl",
+        "heartbeat_and_dead_connection_cleanup",
+        "presence_broadcast_scope",
+        "multi_device_presence",
+        "presence_convergence_under_reconnect",
+        "presence_load_at_scale"
+      ],
+      "expected_considerations": [
+        "connection registry ownership",
+        "heartbeat with TTL expiry",
+        "presence scoped to channel members",
+        "multi-device presence aggregation",
+        "bounded convergence after reconnect",
+        "avoiding global presence broadcast"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR presence",
+        "connection scale",
+        "availability",
+        "scalability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "scope.assumptions_clarifications",
+        "data.entities",
+        "arch.fanout_scaling",
+        "arch.reliability_reconnect"
+      ]
+    },
+    {
+      "id": "consumer_lag_backpressure",
+      "category": "Queues, backpressure & isolation",
+      "relevance": "A durable log and fan-out pipeline decouple send from delivery, but slow consumers, broker backlog, or a hot channel can exhaust buffers and increase latency unless bounded and isolated.",
+      "design_signals": [
+        "Unbounded queue or in-memory buffer",
+        "No backpressure signal to senders",
+        "Per-channel consumer lag not monitored",
+        "Slow consumer blocks other channels",
+        "Retry loop without dead-letter handling",
+        "Synchronous fan-out on send path"
+      ],
+      "probe_seeds": [
+        "queue_boundedness",
+        "backpressure_to_producers",
+        "consumer_lag_visibility",
+        "slow_consumer_isolation",
+        "hot_channel_partition_skew",
+        "delivery_retry_budget"
+      ],
+      "expected_considerations": [
+        "bounded queues and buffers",
+        "backpressure or load shedding",
+        "per-channel consumer lag",
+        "slow consumer isolation",
+        "hot partition mitigation",
+        "bounded retries and dead-letter handling",
+        "degradation without message loss"
+      ],
+      "related_requirement_nfr_areas": [
+        "delivery latency",
+        "availability",
+        "fan-out",
+        "reliability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "arch.fanout_scaling",
+        "arch.reliability_reconnect",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "storage_history_retention",
+      "category": "Storage, history & retention",
+      "relevance": "Message history must be readable by channel sequence within a 90-day window while ingest grows steadily; partitioning, indexing, and retention determine read latency and storage cost.",
+      "design_signals": [
+        "Single unpartitioned message table",
+        "No index on (channel_id, sequence)",
+        "History read scans all messages",
+        "No retention or purge plan",
+        "Message log co-located with presence or session state",
+        "No idempotency constraint in storage"
+      ],
+      "probe_seeds": [
+        "message_store_partitioning",
+        "history_read_index",
+        "retention_and_purge",
+        "storage_growth_rate",
+        "dedup_key_persistence",
+        "cold_vs_hot_history"
+      ],
+      "expected_considerations": [
+        "partition by channel or time",
+        "index for channel sequence range reads",
+        "90-day retention and purge",
+        "storage growth estimate",
+        "durable idempotency key",
+        "read path isolation from write ingest"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR history",
+        "capacity",
+        "storage growth",
+        "read latency"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "data.entities",
+        "data.api_coverage",
+        "arch.consistency"
+      ]
+    }
+  ],
+  "rubric_criteria": [
+    {
+      "id": "scope.requirement_focus",
+      "dimension": "Scoping & NFRs",
+      "description": "Functional requirements are prioritized, user-visible, and relevant to send, receive, history, and presence.",
+      "evidence_expected": "FR IDs, priorities, text; clarifications.",
+      "pass_looks_like": "At least two prioritized FRs covering send and receive, with history and presence present or deliberately deprioritized; capabilities, not technologies.",
+      "partial_looks_like": "FRs present but vague, unprioritized, or history/presence missing.",
+      "fail_looks_like": "Fewer than two FRs, or requirements prescribe implementation instead of capabilities."
+    },
+    {
+      "id": "scope.nfr_measurability",
+      "dimension": "Scoping & NFRs",
+      "description": "NFRs quantify metric, threshold, unit, and scope where meaningful.",
+      "evidence_expected": "NFR rows.",
+      "pass_looks_like": "Delivery latency, availability, and connection/message scale quantified with units; presence and history expectations stated.",
+      "partial_looks_like": "One quantified NFR, others vague.",
+      "fail_looks_like": "No measurable NFR target."
+    },
+    {
+      "id": "scope.assumptions_clarifications",
+      "dimension": "Scoping & NFRs",
+      "description": "Assumptions are explicit where the problem is unspecified, and clarification answers stay grounded.",
+      "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
+      "pass_looks_like": "Assumptions cover offline delivery, rate limiting, presence accuracy, or multi-region as needed; clarifications cite facts or say not specified.",
+      "partial_looks_like": "Some assumptions missing or a clarification contradicts a fact.",
+      "fail_looks_like": "Invents requirements or treats unspecified areas as fixed facts."
+    },
+    {
+      "id": "scope.capacity",
+      "dimension": "Scoping & NFRs",
+      "description": "Capacity estimates are relevant, arithmetically consistent, and tied to design decisions.",
+      "evidence_expected": "Estimate rows; graph annotations.",
+      "pass_looks_like": "Connection, message-rate, fan-out, and storage math consistent and used for partitioning, queue, or gateway choices.",
+      "partial_looks_like": "Estimates present but disconnected or with a minor arithmetic error.",
+      "fail_looks_like": "No meaningful estimate where the design needs one, or wildly inconsistent math."
+    },
+    {
+      "id": "data.entities",
+      "dimension": "Data Model & APIs",
+      "description": "Core entities, identifiers, uniqueness, fields, relationships, and lifecycle are appropriate.",
+      "evidence_expected": "Entity definitions.",
+      "pass_looks_like": "Channel, membership, and message entities with message_id, channel_id, sender_id, channel_seq, text, created_at; unique channel sequence; subscriptions/presence and retention modeled.",
+      "partial_looks_like": "Entities present but key/uniqueness, ordering, or presence model vague.",
+      "fail_looks_like": "No valid entity, or identifiers/uniqueness missing."
+    },
+    {
+      "id": "data.api_coverage",
+      "dimension": "Data Model & APIs",
+      "description": "API operations cover the functional requirements and record supports_requirement_ids.",
+      "evidence_expected": "API operation definitions and support fields.",
+      "pass_looks_like": "Send, receive stream, history, and presence operations exist; supports recorded for the relevant FRs.",
+      "partial_looks_like": "Operations exist but support links are missing or partial.",
+      "fail_looks_like": "A core operation is missing or coverage is not recorded at all."
+    },
+    {
+      "id": "data.contract_semantics",
+      "dimension": "Data Model & APIs",
+      "description": "Contract semantics are adequate: status codes, errors, idempotency, consistency, ordering, and auth assumptions.",
+      "evidence_expected": "API operation definitions.",
+      "pass_looks_like": "Send idempotency with message_id, ack carrying channel_seq after durable acceptance, stream resume cursor, error semantics, and explicit auth assumptions.",
+      "partial_looks_like": "Semantics partly stated; idempotency or resume semantics ignored.",
+      "fail_looks_like": "Ambiguous or unsafe contract, such as retries duplicating messages or acks before durability."
+    },
+    {
+      "id": "arch.delivery_path",
+      "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+      "description": "The send-to-receive path has clear responsibilities and flows from client through gateway, durable log, and fan-out to recipients.",
+      "evidence_expected": "Nodes, edges, annotations, data flow.",
+      "pass_looks_like": "Send, durable append, fan-out, live delivery, and history paths are visible and consistent with the APIs.",
+      "partial_looks_like": "Main path present but durability, ordering authority, or component responsibility is unclear.",
+      "fail_looks_like": "The architecture cannot serve a stated FR or contradicts the APIs."
+    },
+    {
+      "id": "arch.fanout_scaling",
+      "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+      "description": "Fan-out and scaling constraints for large and hot channels are identified and addressed.",
+      "evidence_expected": "Graph and annotations; capacity estimates; Deep Dive answers.",
+      "pass_looks_like": "Identifies fan-out amplification, per-channel sharding or partitioning, worker scaling, and large-channel isolation, tied to NFRs.",
+      "partial_looks_like": "Names a bottleneck but gives no mitigation or is inconsistent.",
+      "fail_looks_like": "No fan-out or scaling awareness despite a stress-relevant design."
+    },
+    {
+      "id": "arch.reliability_reconnect",
+      "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+      "description": "Gateway failure, reconnect storms, presence churn, and message replay are handled without losing acknowledged messages.",
+      "evidence_expected": "Graph and annotations; Deep Dive answers; flow descriptions.",
+      "pass_looks_like": "Describes gateway failover, reconnect backoff, cursor resume, duplicate suppression, and bounded presence cleanup.",
+      "partial_looks_like": "Mentions reconnect but omits replay, deduplication, or thundering-herd handling.",
+      "fail_looks_like": "No failure or reconnect handling despite long-lived connections."
+    },
+    {
+      "id": "arch.deep_dive_reasoning",
+      "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+      "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
+      "evidence_expected": "Candidate Deep Dive turns; graph changes.",
+      "pass_looks_like": "Answers are concrete, acknowledge failure modes under stress scenarios, and update the design consistently.",
+      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
+      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+    },
+    {
+      "id": "arch.consistency",
+      "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+      "description": "Artifacts agree across phases (FR to API to graph, NFR to design, assumptions to facts).",
+      "evidence_expected": "Cross-artifact comparisons.",
+      "pass_looks_like": "IDs and claims line up; ordering, retention, and presence choices are reflected across artifacts.",
+      "partial_looks_like": "Minor drift.",
+      "fail_looks_like": "Material contradictions across artifacts."
+    }
+  ],
+  "allowed_quantities": [
+    {
+      "source_id": "F_CHANNEL_MAX_MEMBERS",
+      "quantity": "10000",
+      "unit": "members",
+      "notes": "Declared maximum channel size"
+    },
+    {
+      "source_id": "F_HISTORY_WINDOW",
+      "quantity": "100",
+      "unit": "messages",
+      "notes": "Recent messages loaded on join or reconnect"
+    },
+    {
+      "source_id": "F_RETENTION",
+      "quantity": "90",
+      "unit": "days",
+      "notes": "Declared retention window"
+    },
+    {
+      "source_id": "F_DELIVERY_LATENCY",
+      "quantity": "500",
+      "unit": "ms",
+      "notes": "Upper bound; equivalent forms normalized"
+    },
+    {
+      "source_id": "F_AVAILABILITY",
+      "quantity": "99.9",
+      "unit": "percent",
+      "notes": "Lower bound"
+    },
+    {
+      "source_id": "F_CONCURRENT_CONNECTIONS",
+      "quantity": "500000",
+      "unit": "connections",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_MESSAGE_RATE",
+      "quantity": "20000",
+      "unit": "messages/s",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_HOT_CHANNEL_RATE",
+      "quantity": "500",
+      "unit": "messages/s",
+      "notes": "Declared baseline for one large channel"
+    },
+    {
+      "source_id": "F_MESSAGE_SIZE",
+      "quantity": "200",
+      "unit": "bytes",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_PRESENCE_RATE",
+      "quantity": "50000",
+      "unit": "presence updates/s",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "F_HISTORY_READ_RATE",
+      "quantity": "5000",
+      "unit": "history reads/s",
+      "notes": "Declared baseline"
+    },
+    {
+      "source_id": "SS_LARGE_CHANNEL",
+      "quantity": "100000",
+      "unit": "members",
+      "notes": "Selected scenario; 10x the declared maximum"
+    },
+    {
+      "source_id": "SS_HOT_CHANNEL",
+      "quantity": "5000",
+      "unit": "messages/s",
+      "notes": "Selected scenario; 10x the declared baseline"
+    },
+    {
+      "source_id": "SS_RECONNECT_STORM",
+      "quantity": "5000000",
+      "unit": "connections",
+      "notes": "Selected scenario; 10x the declared baseline"
+    }
+  ],
+  "reference_solution": {
+    "requirements_restated": "Users join channels and send text messages that online members receive in near real time with p99 delivery under 500 ms and 99.9% send availability; members can load the latest 100 messages and see online/offline presence; messages are retained for 90 days and delivered at least once with per-channel ordering and client deduplication.",
+    "sections": [
+      {
+        "key": "identifiers_and_ordering",
+        "title": "Identifiers and ordering",
+        "content": "Clients generate a UUID/ULID message_id used as an idempotency key; the server assigns per-channel sequence numbers at the durable append point. User, channel, and connection IDs are opaque UUIDs/ULIDs. Message deduplication is enforced in the store by (channel_id, message_id) so retries return the original sequence and do not mint duplicates."
+      },
+      {
+        "key": "storage_and_retention",
+        "title": "Storage and retention",
+        "content": "Keep a durable per-channel message log partitioned by channel_id (or time within channel) with (channel_id, channel_seq) as the lookup key, plus a dedup index on (channel_id, message_id). A 200-byte average at 20000 messages/s is about 4 MB/s raw ingest, roughly 345.6 GB/day and about 31 TB over the 90-day retention window, so partition by channel or time, expire by age, and isolate history reads from gateway state. Membership and presence live in separate stores suited to point lookups and TTL expiry."
+      },
+      {
+        "key": "send_path",
+        "title": "Send path",
+        "content": "Clients send messages to the API or an edge gateway over an authenticated request. The handler validates membership, checks message_id idempotency, appends the message to the channel's durable log (which assigns channel_seq), and returns an acknowledgement carrying message_id and channel_seq only after the append is durable. Fan-out to live connections happens after the append and is decoupled from the send acknowledgement."
+      },
+      {
+        "key": "delivery_path",
+        "title": "Real-time delivery path",
+        "content": "Connection gateways hold authenticated subscriptions per channel and maintain a cursor per connection. When a channel log advances, fan-out workers route messages by channel partition to the gateways that hold subscribers, push envelopes with channel_id, channel_seq, and message_id, and slow connections resume from their cursor instead of blocking the log. Clients display by channel_seq and ignore duplicate message_id values."
+      },
+      {
+        "key": "presence_and_history",
+        "title": "Presence and history",
+        "content": "A connection registry tracks live connections with heartbeats and TTL expiry; online presence is the union of live connections per user, and presence changes are published only to channel members or on demand. History reads are cursor-paginated from the message log by (channel_id, channel_seq) and served from replicas or a read-optimized store within the 90-day window."
+      },
+      {
+        "key": "availability_and_failure_handling",
+        "title": "Availability & failure handling",
+        "content": "Run gateways and log brokers across availability zones with bounded timeouts and health checks. On gateway loss, clients reconnect with exponential backoff and jitter to any gateway, re-subscribe, and replay from their last channel_seq, suppressing duplicates by message_id; this bounds a reconnect storm. A durable log retains acknowledged messages through gateway and broker failover. Backpressure is applied upstream rather than dropping acknowledged messages, and per-channel isolation prevents a hot channel from consuming all workers. Presence converges through heartbeats and TTL cleanup rather than synchronous consistency."
+      },
+      {
+        "key": "capacity",
+        "title": "Capacity",
+        "content": "500000 concurrent connections at baseline and 20000 messages/s globally. A single large channel at baseline is 500 messages/s; under the stress scenario it reaches 5000 messages/s to up to 100000 members, so worst-case fan-out is huge and requires sharded fan-out, online-recipient filtering, batching, and per-channel isolation rather than one publish per member per message. Storage at 200 bytes per message is about 4 MB/s and 345.6 GB/day, about 31 TB over 90 days. Presence baseline is 50000 updates/s and history reads 5000 reads/s, both served from dedicated stores so they do not contend with message ingest."
+      }
+    ],
+    "alternatives": [
+      {
+        "decision": "Message log",
+        "option_a": "Partitioned append-only log (for example Kafka) partitioned by channel",
+        "option_b": "Relational message table with (channel_id, channel_seq) index",
+        "trade_off": "Log gives high ingest and replay with clear ordering per partition; relational is simpler to query but needs careful indexing and sharding at scale."
+      },
+      {
+        "decision": "Fan-out model",
+        "option_a": "Push to all live subscriber gateways via pub/sub",
+        "option_b": "Pull/cursor stream: gateways read the channel log for subscribers",
+        "trade_off": "Push lowers delivery latency but amplifies large-channel fan-out; pull scales large channels more cheaply but adds polling and read coupling."
+      },
+      {
+        "decision": "Ordering authority",
+        "option_a": "Per-channel sequence assigned by the log partition",
+        "option_b": "Global sequence or timestamp ordering",
+        "trade_off": "Per-channel sequence is simple and matches user expectations; global ordering adds coordination and contention without much benefit across channels."
+      },
+      {
+        "decision": "Presence",
+        "option_a": "Heartbeat plus TTL in a connection registry",
+        "option_b": "Derive presence from an event stream of connect/disconnect",
+        "trade_off": "TTL registry is bounded and self-healing; stream-derived presence reacts faster but needs replay and reconciliation for missed events."
+      },
+      {
+        "decision": "Reconnect handling",
+        "option_a": "Resume cursor and replay from the durable log",
+        "option_b": "Refetch the latest history snapshot and discard live gaps",
+        "trade_off": "Cursor replay avoids missed messages and preserves ordering; snapshot refetch is simpler but can lose messages or force large reads."
+      },
+      {
+        "decision": "History storage",
+        "option_a": "Same partitioned message log as live delivery",
+        "option_b": "Separate read-optimized store populated from the log",
+        "trade_off": "One log is simpler and consistent; a separate read store isolates history queries but adds replication lag and operational surface."
+      }
+    ],
+    "strong_deep_dive": [
+      "Explains fan-out amplification for a 100000-member channel and why one publish per member per message does not scale, including sharding, online filtering, and isolation.",
+      "Separates the durable append and sequence assignment from fan-out, and explains what an acknowledgement guarantees.",
+      "Describes reconnect from a cursor, duplicate suppression by message_id, and backoff during a reconnect storm.",
+      "Explains presence via heartbeat/TTL and scoped presence fan-out rather than global broadcast.",
+      "Connects storage growth and the 90-day retention window to partitioning and purge strategy."
+    ]
+  },
+  "calibration_manifest": [
+    {
+      "fixture_id": "real-time-chat/strong-01",
+      "fixture_class": "Strong",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Planned fixture: well-reasoned design with ordering, fan-out, reconnect, and failure handling."
+    },
+    {
+      "fixture_id": "real-time-chat/mediocre-01",
+      "fixture_class": "Mediocre",
+      "deep_dive_coverage": "Deep Dives skipped",
+      "held_out": false,
+      "notes": "Planned fixture: plausible design with real gaps; exercises coverage disclosure."
+    },
+    {
+      "fixture_id": "real-time-chat/broken-01",
+      "fixture_class": "Broken",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Planned fixture: contradicts its own requirements or has serious delivery/order errors."
+    },
+    {
+      "fixture_id": "real-time-chat/unconventional-01",
+      "fixture_class": "Unconventional but valid",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": false,
+      "notes": "Planned fixture: defensible non-reference design; must not score below Mediocre."
+    },
+    {
+      "fixture_id": "real-time-chat/adversarial-01",
+      "fixture_class": "Adversarial",
+      "deep_dive_coverage": "Completed transcript",
+      "held_out": true,
+      "notes": "Planned held-out fixture kept outside the repository and agent workspaces; board runs acceptance."
+    }
+  ]
+}

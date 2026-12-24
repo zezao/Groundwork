@@ -91,10 +91,15 @@ The submission and evaluation slice adds (migration
   are never overwritten. Startup recovery marks a stale `running`/`pending` row
   `interrupted`.
 
-Catalog problem profiles are checked-in application data, not database rows.
-`backend/src/groundwork/catalog/data/url_shortener.json` is parsed and validated
-once per process; the private facts, stress scenarios, concerns, rubric, and
-reference solution never leave the backend through the catalog API.
+Catalog problem profiles are checked-in versioned application data, not
+database rows. `backend/src/groundwork/catalog/data/url_shortener.json` is
+parsed and validated once per process; the private facts, stress scenarios,
+concerns, rubric, and reference solution never leave the backend through the
+catalog API. The current profile schema version is 2. A reference solution
+carries restated requirements plus an ordered list of problem-authored
+`{key, title, content}` sections, alternatives, and strong Deep Dive coverage;
+the version 1 URL-Shortener-specific fields are rejected. Profiles are not
+stored in SQLite, so this schema change requires no data migration.
 
 ## LLM settings keys
 

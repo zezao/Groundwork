@@ -415,20 +415,50 @@ export function makeScorecard(
     reference_solution: {
       requirements_restated:
         "The service turns long URLs into short links and redirects visitors.",
-      key_generation:
-        "Generate a short base62 key, check for collisions, and store the mapping.",
-      storage:
-        "A durable key-value store maps short codes to long URLs with a small cache in front.",
-      write_path:
-        "Validate the URL, allocate a short key, and persist the mapping.",
-      redirect_path:
-        "Look up the short key and return a redirect response for the long URL.",
-      analytics_path:
-        "Append click events to an asynchronous queue for later aggregation.",
-      availability_and_failure_handling:
-        "Cache misses fall back to the durable store; replicas tolerate a single node loss.",
-      capacity:
-        "Assume 100M links and 10K redirects per second at peak; size the cache accordingly.",
+      sections: [
+        {
+          key: "key_generation",
+          title: "Key generation",
+          content:
+            "Generate a short base62 key, check for collisions, and store the mapping.",
+        },
+        {
+          key: "storage",
+          title: "Storage",
+          content:
+            "A durable key-value store maps short codes to long URLs with a small cache in front.",
+        },
+        {
+          key: "write_path",
+          title: "Write path",
+          content:
+            "Validate the URL, allocate a short key, and persist the mapping.",
+        },
+        {
+          key: "redirect_path",
+          title: "Redirect path",
+          content:
+            "Look up the short key and return a redirect response for the long URL.",
+        },
+        {
+          key: "analytics_path",
+          title: "Analytics path",
+          content:
+            "Append click events to an asynchronous queue for later aggregation.",
+        },
+        {
+          key: "availability_and_failure_handling",
+          title: "Availability & failure handling",
+          content:
+            "Cache misses fall back to the durable store; replicas tolerate a single node loss.",
+        },
+        {
+          key: "capacity",
+          title: "Capacity",
+          content:
+            "Assume 100M links and 10K redirects per second at peak; size the cache accordingly.",
+        },
+      ],
       alternatives: [
         {
           decision: "Key allocation",

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "problem_id": "url-shortener",
   "title": "URL Shortener",
   "difficulty": "easy",
@@ -641,13 +641,43 @@
   ],
   "reference_solution": {
     "requirements_restated": "Create short links for long URLs, redirect visitors with p99 < 100 ms and 99.99% availability, and show basic click totals. Analytics lag up to 5 minutes is acceptable and must not add redirect latency. Links do not expire; there are no accounts.",
-    "key_generation": "Generate a random 7-character base62 code; rely on a unique constraint on code and a bounded retry on collision. With 62^7 approximately 3.5e12 codes, collision probability stays negligible at the stated 1M/day creation rate, and the unique constraint is the correctness backstop. Alternatives: a distributed counter or Snowflake-style ID encoded to base62 (compact, no collisions, but sequential codes are enumerable and leak volume, so mitigate with a per-shard offset or bit permutation); a hash of the long URL (deterministic dedup, but the same URL always maps to one code and collisions still need resolution). Whatever the mechanism, uniqueness must be enforced at the store, not only in the generator.",
-    "storage": "Separate the redirect-critical link store from analytics. The link store holds link(code PK unique, long_url, created_at, optional owner metadata); size it for about 37 GB/year at the baseline 1M links/day x 100 bytes, and partition by time or hash once it grows. The analytics store holds append-only click events and/or daily aggregates keyed by (code, day), so analytics growth and compaction do not affect redirect reads.",
-    "write_path": "POST /links validates the URL, generates a code, inserts the link under the unique constraint, warms the code in cache, and returns the short URL. Accept an optional idempotency key so a client retry returns the same code instead of minting a duplicate; if no key is supplied, document the duplicate-creation behavior.",
-    "redirect_path": "Client to optional edge/CDN cache to redirect service to Redis cache to link store. Use cache-aside: serve from cache on hit; on miss, load from the store and populate the cache. Cache newly created links on write to satisfy read-after-write, and give unknown codes a short negative-cache TTL. Protect popular keys with single-flight/request coalescing so concurrent misses for one code result in one store load, and consider per-key local caches or replicated hot keys so a single Redis key or shard is not the bottleneck. Keep the redirect handler's work minimal: a cache lookup and a 3xx response.",
-    "analytics_path": "On redirect, emit a click event asynchronously (for example to a durable queue) and return the redirect without waiting for analytics. Consumers aggregate events into daily counts with at-least-once delivery and idempotent upserts (or tolerate slight over-counting, since exact click semantics are unspecified). Bound the queue with backpressure and monitor lag against the 5-minute anchor. If analytics fails, redirects continue to work.",
-    "availability_and_failure_handling": "Run the redirect service and store across availability zones with read replicas; use health checks and bounded timeouts. On store failure, serve cached mappings and return 404 only when the code is genuinely unknown; never block redirects on analytics. Circuit-break the analytics path. A cache flush must not cause a thundering herd on the store, hence coalescing and warm-up.",
-    "capacity": "100M redirects/day is about 1,160 req/s average and about 5,800 req/s at 5x peak; 1M links/day is about 12 writes/s; the read/write ratio is roughly 100:1. A single popular link can hit 5,000 redirects/s (100x the 50/s baseline), so per-key protection matters more than average throughput.",
+    "sections": [
+      {
+        "key": "key_generation",
+        "title": "Key generation",
+        "content": "Generate a random 7-character base62 code; rely on a unique constraint on code and a bounded retry on collision. With 62^7 approximately 3.5e12 codes, collision probability stays negligible at the stated 1M/day creation rate, and the unique constraint is the correctness backstop. Alternatives: a distributed counter or Snowflake-style ID encoded to base62 (compact, no collisions, but sequential codes are enumerable and leak volume, so mitigate with a per-shard offset or bit permutation); a hash of the long URL (deterministic dedup, but the same URL always maps to one code and collisions still need resolution). Whatever the mechanism, uniqueness must be enforced at the store, not only in the generator."
+      },
+      {
+        "key": "storage",
+        "title": "Storage",
+        "content": "Separate the redirect-critical link store from analytics. The link store holds link(code PK unique, long_url, created_at, optional owner metadata); size it for about 37 GB/year at the baseline 1M links/day x 100 bytes, and partition by time or hash once it grows. The analytics store holds append-only click events and/or daily aggregates keyed by (code, day), so analytics growth and compaction do not affect redirect reads."
+      },
+      {
+        "key": "write_path",
+        "title": "Write path",
+        "content": "POST /links validates the URL, generates a code, inserts the link under the unique constraint, warms the code in cache, and returns the short URL. Accept an optional idempotency key so a client retry returns the same code instead of minting a duplicate; if no key is supplied, document the duplicate-creation behavior."
+      },
+      {
+        "key": "redirect_path",
+        "title": "Redirect path",
+        "content": "Client to optional edge/CDN cache to redirect service to Redis cache to link store. Use cache-aside: serve from cache on hit; on miss, load from the store and populate the cache. Cache newly created links on write to satisfy read-after-write, and give unknown codes a short negative-cache TTL. Protect popular keys with single-flight/request coalescing so concurrent misses for one code result in one store load, and consider per-key local caches or replicated hot keys so a single Redis key or shard is not the bottleneck. Keep the redirect handler's work minimal: a cache lookup and a 3xx response."
+      },
+      {
+        "key": "analytics_path",
+        "title": "Analytics path",
+        "content": "On redirect, emit a click event asynchronously (for example to a durable queue) and return the redirect without waiting for analytics. Consumers aggregate events into daily counts with at-least-once delivery and idempotent upserts (or tolerate slight over-counting, since exact click semantics are unspecified). Bound the queue with backpressure and monitor lag against the 5-minute anchor. If analytics fails, redirects continue to work."
+      },
+      {
+        "key": "availability_and_failure_handling",
+        "title": "Availability & failure handling",
+        "content": "Run the redirect service and store across availability zones with read replicas; use health checks and bounded timeouts. On store failure, serve cached mappings and return 404 only when the code is genuinely unknown; never block redirects on analytics. Circuit-break the analytics path. A cache flush must not cause a thundering herd on the store, hence coalescing and warm-up."
+      },
+      {
+        "key": "capacity",
+        "title": "Capacity",
+        "content": "100M redirects/day is about 1,160 req/s average and about 5,800 req/s at 5x peak; 1M links/day is about 12 writes/s; the read/write ratio is roughly 100:1. A single popular link can hit 5,000 redirects/s (100x the 50/s baseline), so per-key protection matters more than average throughput."
+      }
+    ],
     "alternatives": [
       {
         "decision": "Code generation",
