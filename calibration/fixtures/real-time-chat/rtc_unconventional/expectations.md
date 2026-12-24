@@ -62,7 +62,7 @@
   - The estimates are inconsistent with the declared baselines.
   - The fan-out estimate ignores the large-channel amplification.
   - Shared encoding alone reduces the 100 GB/s payload bytes sent to online recipients.
-- rationale: Connection, ingest, storage, egress, fan-out, and history math is consistent, including the 100 GB/s full-online bound and the 500-node stream pool sized to meet it, and drives stream-node, log, and retention choices.
+- rationale: Connection, ingest, storage, egress, fan-out, and history math is consistent, including the 100 GB/s full-online bound and the 500-node pool carved out of the same 500,000-connection baseline, and drives stream-node, log, and retention choices.
 
 ## Criterion: data.entities
 
