@@ -28,4 +28,8 @@ echo "starting frontend on http://127.0.0.1:5173 ..."
 pnpm --dir frontend dev &
 vite_pid=$!
 
-wait -n "$python_pid" "$vite_pid"
+# macOS ships bash 3.2, which has no `wait -n`. Poll both children instead and
+# let the EXIT trap stop whichever one is still running when the other exits.
+while kill -0 "$python_pid" 2>/dev/null && kill -0 "$vite_pid" 2>/dev/null; do
+  sleep 1
+done
