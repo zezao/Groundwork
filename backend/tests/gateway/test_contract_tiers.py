@@ -23,6 +23,7 @@ from groundwork.llm_gateway import (
     GatewayError,
     GatewayErrorCategory,
     LLMGateway,
+    RepairContinuation,
     TransportResponse,
 )
 
@@ -107,25 +108,30 @@ async def test_malformed_payload_gets_exactly_one_repair(
 
 async def test_repair_replays_transient_reasoning_content() -> None:
     reasoning = "private provider reasoning"
+    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
     gateway, transport = _gateway(
         CapabilityTier.C,
         [
-            TransportResponse(content="{not valid json", reasoning_content=reasoning),
+            TransportResponse(
+                content="{not valid json",
+                repair_continuation=continuation,
+            ),
             payload_json(PROBE),
         ],
     )
 
     result = await gateway.generate_deep_dive_probe(make_target(), messages())
 
+    second_request = transport.requests[1]
     assistant_message = next(
-        message
-        for message in transport.requests[1].messages
-        if message.role == "assistant"
+        message for message in second_request.messages if message.role == "assistant"
     )
     assert result.value.concern_id == "concern_cache"
     assert assistant_message.content == "{not valid json"
-    assert assistant_message.reasoning_content == reasoning
-    assert reasoning not in repr(assistant_message)
+    assert second_request.repair_continuation is not None
+    assert reasoning not in repr(second_request)
+    assert reasoning not in repr(second_request.repair_continuation)
+    assert reasoning not in repr(result)
     assert reasoning not in repr(transport.requests[0])
 
 

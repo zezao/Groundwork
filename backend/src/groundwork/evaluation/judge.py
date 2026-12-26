@@ -54,6 +54,7 @@ from groundwork.llm_gateway import (
     OperationMetadata,
     OperationResult,
     ProviderRegistry,
+    RepairContinuation,
 )
 
 EVALUATION_SCHEMA_VERSION = 1
@@ -307,7 +308,6 @@ class JudgeRunner:
                 messages,
                 first.value,
                 [*validation.criterion_violations, *validation.evidence_violations],
-                first.reasoning_content,
             )
             chosen = await self._call(
                 target,
@@ -315,6 +315,7 @@ class JudgeRunner:
                 settings=settings,
                 allow_repair=False,
                 repair_attempted=True,
+                repair_continuation=first.repair_continuation,
             )
             validation = _validate(chosen.value, projection, rubric_ids)
 
@@ -393,7 +394,6 @@ class JudgeRunner:
                         *validation.criterion_violations,
                         *validation.evidence_violations,
                     ],
-                    first.reasoning_content,
                 )
                 chosen = await self._call(
                     target,
@@ -401,6 +401,7 @@ class JudgeRunner:
                     settings=settings,
                     allow_repair=False,
                     repair_attempted=True,
+                    repair_continuation=first.repair_continuation,
                 )
                 validation = _validate(chosen.value, projection, rubric_ids)
 
@@ -468,6 +469,7 @@ class JudgeRunner:
         settings: JudgeGenerationSettings,
         allow_repair: bool,
         repair_attempted: bool = False,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[JudgeOutput]:
         try:
             return await self._gateway.evaluate_revision(
@@ -476,6 +478,7 @@ class JudgeRunner:
                 temperature=0.0,
                 max_tokens=settings.max_output_tokens,
                 allow_repair=allow_repair,
+                repair_continuation=repair_continuation,
             )
         except GatewayError as exc:
             raise EvaluationProviderError(

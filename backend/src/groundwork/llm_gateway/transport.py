@@ -22,8 +22,19 @@ from .errors import RETRYABLE_CATEGORIES, GatewayErrorCategory
 class ModelMessage:
     role: str
     content: str
-    # Provider continuation state: transient only, never persisted or logged.
-    reasoning_content: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class RepairContinuation:
+    """Opaque provider continuation state for replaying an assistant turn.
+
+    Produced by the transport from a provider response and passed back only for
+    the repair request that replays that assistant message. Gateway and domain
+    modules treat it as opaque; its contents are transient and never persisted
+    or logged.
+    """
+
+    _fields: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -44,14 +55,16 @@ class TransportRequest:
     #: (for example ``low``, ``high``, or ``max``).
     reasoning_effort: str | None = None
     timeout_seconds: float = 60.0
+    #: Opaque state used to replay the assistant message in a repair request.
+    repair_continuation: RepairContinuation | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
 class TransportResponse:
     content: str
     model: str | None = None
-    # Provider continuation state: transient only, never persisted or logged.
-    reasoning_content: str | None = field(default=None, repr=False)
+    #: Opaque state for replaying this assistant turn in a repair request.
+    repair_continuation: RepairContinuation | None = field(default=None, repr=False)
 
 
 class TransportError(Exception):
@@ -177,6 +190,26 @@ def _map_exception(exc: BaseException) -> TransportError:
     )
 
 
+def _extract_repair_continuation(response_message: object) -> RepairContinuation | None:
+    """Map provider response fields into opaque repair continuation state.
+
+    The provider-specific field name stays inside the transport. Empty or
+    whitespace-only values are treated as absent so they are not echoed as
+    empty fields to providers that do not expect them.
+    """
+
+    reasoning_content = getattr(response_message, "reasoning_content", None)
+    if not isinstance(reasoning_content, str) or not reasoning_content.strip():
+        provider_specific_fields = getattr(
+            response_message, "provider_specific_fields", None
+        )
+        if isinstance(provider_specific_fields, dict):
+            reasoning_content = provider_specific_fields.get("reasoning_content")
+    if not isinstance(reasoning_content, str) or not reasoning_content.strip():
+        return None
+    return RepairContinuation(_fields=(("reasoning_content", reasoning_content),))
+
+
 class LiteLLMTransport:
     """LiteLLM-backed transport. Imported lazily so the package is optional."""
 
@@ -191,15 +224,16 @@ class LiteLLMTransport:
             "temperature": request.temperature,
             "timeout": request.timeout_seconds,
         }
-        serialized_messages: list[dict[str, str]] = []
-        for message in request.messages:
-            serialized: dict[str, str] = {
-                "role": message.role,
-                "content": message.content,
-            }
-            if message.reasoning_content is not None:
-                serialized["reasoning_content"] = message.reasoning_content
-            serialized_messages.append(serialized)
+        serialized_messages: list[dict[str, str]] = [
+            {"role": message.role, "content": message.content}
+            for message in request.messages
+        ]
+        if request.repair_continuation is not None:
+            replay_fields = dict(request.repair_continuation._fields)
+            for serialized in reversed(serialized_messages):
+                if serialized["role"] == "assistant":
+                    serialized.update(replay_fields)
+                    break
         kwargs["messages"] = serialized_messages
         if request.base_url:
             kwargs["base_url"] = request.base_url
@@ -228,18 +262,9 @@ class LiteLLMTransport:
             raise TransportError(
                 GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
             )
-        reasoning_content = getattr(response_message, "reasoning_content", None)
-        if not isinstance(reasoning_content, str):
-            provider_specific_fields = getattr(
-                response_message, "provider_specific_fields", None
-            )
-            if isinstance(provider_specific_fields, dict):
-                reasoning_content = provider_specific_fields.get("reasoning_content")
-        if not isinstance(reasoning_content, str):
-            reasoning_content = None
         response_model = getattr(response, "model", None)
         return TransportResponse(
             content=content,
             model=response_model if isinstance(response_model, str) else None,
-            reasoning_content=reasoning_content,
+            repair_continuation=_extract_repair_continuation(response_message),
         )

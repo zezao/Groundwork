@@ -519,7 +519,6 @@ class DeepDiveService:
             messages,
             previous,
             [f"{violation.rule_id}: {violation.message}" for violation in violations],
-            first.reasoning_content,
         )
         try:
             repaired = await self._gateway.generate_deep_dive_probe(
@@ -528,6 +527,7 @@ class DeepDiveService:
                 temperature=0.0,
                 max_tokens=MAX_PROBE_TOKENS,
                 allow_repair=False,
+                repair_continuation=first.repair_continuation,
             )
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)
@@ -585,7 +585,6 @@ class DeepDiveService:
             messages,
             previous,
             [f"{violation.rule_id}: {violation.message}" for violation in violations],
-            first.reasoning_content,
         )
         try:
             repaired = await self._gateway.continue_deep_dive(
@@ -594,6 +593,7 @@ class DeepDiveService:
                 temperature=0.0,
                 max_tokens=MAX_FOLLOW_UP_TOKENS,
                 allow_repair=False,
+                repair_continuation=first.repair_continuation,
             )
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)

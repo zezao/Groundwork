@@ -17,6 +17,16 @@ operation and receive a validated Pydantic object plus `OperationMetadata`
 (provider, model, capability tier, whether a repair or normalization was used,
 transport attempts, duration). They never see LiteLLM types or raw payloads.
 
+When a provider needs state from its previous assistant response replayed on a
+repair call (for example DeepSeek thinking-mode `reasoning_content`), the
+transport extracts it into an opaque `RepairContinuation` handle on
+`OperationResult`. Domain modules treat the handle as opaque and pass it back
+only through a named operation's `repair_continuation` argument; the gateway
+and transport own the provider-specific field mapping. The continuation is
+transient: it is excluded from `repr`, never persisted, and never logged. Empty
+or whitespace-only provider continuation values are discarded rather than
+replayed.
+
 | Operation | Result model |
 |---|---|
 | `answer_clarification` | `contracts.ClarificationAnswerResult` |
@@ -146,11 +156,14 @@ the registry effort.
 2. **Parse + validate** against the operation's result model. Unknown fields are
    rejected (contract models are `extra="forbid"`).
 3. **One constrained repair** on a malformed result: resend the conversation
-   with the bad output and a repair instruction containing the JSON Schema, an
-   example shape, and a sanitized failure summary (field locations and error
-   types only — never values or prompt text). A second failure raises
+   with the bad output (and its opaque provider continuation, when present) and
+   a repair instruction containing the JSON Schema, an example shape, and a
+   sanitized failure summary (field locations and error types only — never
+   values or prompt text). A second failure raises
    `GatewayError(MALFORMED_OUTPUT)`. Normalization may run again on the repair
-   output but does not consume the repair attempt.
+   output but does not consume the repair attempt. Domain-level tier-1 repair
+   calls use the same continuation handle so provider thinking state is replayed
+   without leaking provider-specific fields into domain modules.
 
 ## Reliability
 

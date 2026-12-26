@@ -36,6 +36,7 @@ from groundwork.deep_dives import DeepDiveNotConfiguredError
 from groundwork.llm_gateway import (
     GatewayErrorCategory,
     LLMGateway,
+    RepairContinuation,
     TransportError,
     TransportResponse,
 )
@@ -344,6 +345,7 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
     session_id = await create_session(client)
     await seed_design(client, session_id)
     reasoning = "private interviewer reasoning"
+    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
     transport.responses.extend(
         [
             TransportResponse(
@@ -355,7 +357,7 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
                         }
                     ]
                 ),
-                reasoning_content=reasoning,
+                repair_continuation=continuation,
             ),
             probe_payload(),
         ]
@@ -365,13 +367,16 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
 
     assert response.status_code == 201, response.text
     assert len(transport.requests) == 2
+    second_request = transport.requests[1]
     repair_assistant = next(
         message
-        for message in transport.requests[1].messages  # type: ignore[attr-defined]
+        for message in second_request.messages  # type: ignore[attr-defined]
         if message.role == "assistant"
     )
-    assert repair_assistant.reasoning_content == reasoning
+    assert repair_assistant.content
+    assert second_request.repair_continuation is not None  # type: ignore[attr-defined]
     assert reasoning not in repr(repair_assistant)
+    assert reasoning not in repr(second_request)
     assert await _rule_count(
         db_factory, "tier1.artifact_reference_exists"
     ) == 1

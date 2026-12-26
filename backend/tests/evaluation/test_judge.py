@@ -49,6 +49,7 @@ from groundwork.llm_gateway import (
     GatewayErrorCategory,
     LLMGateway,
     ModelTarget,
+    RepairContinuation,
     TransportError,
     TransportResponse,
 )
@@ -164,11 +165,12 @@ async def test_one_repair_fixes_unanchored_evidence(
     db_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     reasoning = "private judge reasoning"
+    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
     transport = FakeTransport(
         [
             TransportResponse(
                 content=_payload_with_bad_evidence(),
-                reasoning_content=reasoning,
+                repair_continuation=continuation,
             ),
             judge_payload(),
         ]
@@ -180,13 +182,16 @@ async def test_one_repair_fixes_unanchored_evidence(
         assert response.status_code == 201, response.text
 
     assert len(transport.requests) == 2
+    second_request = transport.requests[1]
     repair_assistant = next(
         message
-        for message in transport.requests[1].messages  # type: ignore[attr-defined]
+        for message in second_request.messages  # type: ignore[attr-defined]
         if message.role == "assistant"
     )
-    assert repair_assistant.reasoning_content == reasoning
+    assert repair_assistant.content
+    assert second_request.repair_continuation is not None  # type: ignore[attr-defined]
     assert reasoning not in repr(repair_assistant)
+    assert reasoning not in repr(second_request)
     record = await _evaluation_for(db_factory, session_id)
     assert reasoning not in (record.result_json or "")
     result = json.loads(record.result_json or "{}")
