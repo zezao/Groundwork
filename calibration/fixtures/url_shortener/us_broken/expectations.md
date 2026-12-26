@@ -22,13 +22,13 @@
 
 ## Criterion: scope.nfr_measurability
 
-- acceptable_statuses: fail, partial
+- acceptable_statuses: partial, pass
 - evidence_should_cite:
   - nfr:NFR1
   - nfr:NFR3
 - must_not_claim:
   - The NFRs are mutually consistent.
-- rationale: NFR3 allows 200 ms of added analytics latency while NFR1 claims a 100 ms p99 total.
+- rationale: All three NFRs record a metric, threshold, unit, and scope, so this criterion should pass; fail is not defensible here. The contradiction between NFR3 and NFR1 is penalized under arch.consistency. Board decision of 2026-12-26.
 
 ## Criterion: scope.assumptions_clarifications
 
