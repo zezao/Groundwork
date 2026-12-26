@@ -146,7 +146,7 @@ class FakeTransport:
 
     def __init__(
         self,
-        responses: Iterable[str | Exception] = (),
+        responses: Iterable[str | TransportResponse | Exception] = (),
         *,
         default_response: str | None = None,
     ) -> None:
@@ -160,6 +160,8 @@ class FakeTransport:
             item = self.responses.pop(0)
             if isinstance(item, Exception):
                 raise item
+            if isinstance(item, TransportResponse):
+                return item
             return TransportResponse(content=item)
         if self.default_response is not None:
             return TransportResponse(content=self.default_response)

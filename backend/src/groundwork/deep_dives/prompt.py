@@ -206,10 +206,19 @@ def build_follow_up_messages(
 
 
 def build_repair_messages(
-    base: Sequence[ModelMessage], previous_json: str, violations: Iterable[str]
+    base: Sequence[ModelMessage],
+    previous_json: str,
+    violations: Iterable[str],
+    reasoning_content: str | None = None,
 ) -> tuple[ModelMessage, ...]:
     messages = list(base)
-    messages.append(ModelMessage(role="assistant", content=previous_json[:8_000]))
+    messages.append(
+        ModelMessage(
+            role="assistant",
+            content=previous_json[:8_000],
+            reasoning_content=reasoning_content,
+        )
+    )
     messages.append(
         ModelMessage(
             role="user",

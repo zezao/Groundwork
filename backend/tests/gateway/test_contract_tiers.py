@@ -23,11 +23,12 @@ from groundwork.llm_gateway import (
     GatewayError,
     GatewayErrorCategory,
     LLMGateway,
+    TransportResponse,
 )
 
 
 def _gateway(
-    tier: CapabilityTier, responses: list[str | Exception]
+    tier: CapabilityTier, responses: list[str | TransportResponse | Exception]
 ) -> tuple[LLMGateway, FakeTransport]:
     transport = FakeTransport(responses)
     gateway = LLMGateway(
@@ -104,6 +105,30 @@ async def test_malformed_payload_gets_exactly_one_repair(
     assert "JSON Schema" in repair_text
 
 
+async def test_repair_replays_transient_reasoning_content() -> None:
+    reasoning = "private provider reasoning"
+    gateway, transport = _gateway(
+        CapabilityTier.C,
+        [
+            TransportResponse(content="{not valid json", reasoning_content=reasoning),
+            payload_json(PROBE),
+        ],
+    )
+
+    result = await gateway.generate_deep_dive_probe(make_target(), messages())
+
+    assistant_message = next(
+        message
+        for message in transport.requests[1].messages
+        if message.role == "assistant"
+    )
+    assert result.value.concern_id == "concern_cache"
+    assert assistant_message.content == "{not valid json"
+    assert assistant_message.reasoning_content == reasoning
+    assert reasoning not in repr(assistant_message)
+    assert reasoning not in repr(transport.requests[0])
+
+
 @pytest.mark.parametrize("tier", list(CapabilityTier))
 async def test_repair_failure_is_a_recoverable_malformed_error(
     tier: CapabilityTier,
@@ -115,6 +140,7 @@ async def test_repair_failure_is_a_recoverable_malformed_error(
 
     assert raised.value.category is GatewayErrorCategory.MALFORMED_OUTPUT
     assert raised.value.retryable is False
+    assert raised.value.repair_attempted is True
     assert len(transport.requests) == 2
 
 

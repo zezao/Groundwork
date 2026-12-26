@@ -80,15 +80,28 @@ class EvaluationNotConfiguredError(EvaluationError):
 class EvaluationProviderError(EvaluationError):
     """A sanitized provider failure during evaluation (spec §10.9)."""
 
-    def __init__(self, category: GatewayErrorCategory, public_message: str) -> None:
+    def __init__(
+        self,
+        category: GatewayErrorCategory,
+        public_message: str,
+        *,
+        repair_attempted: bool = False,
+    ) -> None:
         self.category = category
         self.public_message = public_message
+        self.repair_attempted = repair_attempted
         super().__init__(public_message)
 
 
 class EvaluationValidationError(EvaluationError):
     """Judge output still failed tier-1 validation after the repair attempt."""
 
-    def __init__(self, rule_ids: Iterable[str]) -> None:
+    def __init__(
+        self,
+        rule_ids: Iterable[str],
+        *,
+        repair_attempted: bool = False,
+    ) -> None:
         self.rule_ids = tuple(sorted(set(rule_ids)))
+        self.repair_attempted = repair_attempted
         super().__init__("the judge returned output that failed tier-1 validation")

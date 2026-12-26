@@ -134,12 +134,19 @@ def build_judge_repair_messages(
     base: Iterable[ModelMessage],
     previous: JudgeOutput,
     violations: Iterable[str],
+    reasoning_content: str | None = None,
 ) -> tuple[ModelMessage, ...]:
     """Build the single constrained repair request after a tier-1 failure."""
 
     previous_json = json.dumps(previous.model_dump(mode="json"), sort_keys=True)
     messages = list(base)
-    messages.append(ModelMessage(role="assistant", content=previous_json[:8_000]))
+    messages.append(
+        ModelMessage(
+            role="assistant",
+            content=previous_json[:8_000],
+            reasoning_content=reasoning_content,
+        )
+    )
     messages.append(
         ModelMessage(
             role="user",

@@ -40,13 +40,23 @@ _MODEL = "deepseek/deepseek-chat"
 _BASE_URL = "https://api.deepseek.com"
 
 
-def _fake_litellm(content: str = '{"ok": true}') -> tuple[types.ModuleType, list[dict]]:
+def _fake_litellm(
+    content: str = '{"ok": true}',
+    reasoning_content: str | None = None,
+) -> tuple[types.ModuleType, list[dict]]:
     calls: list[dict] = []
 
     async def acompletion(**kwargs: object) -> object:
         calls.append(kwargs)
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=content,
+                        reasoning_content=reasoning_content,
+                    )
+                )
+            ],
             model=kwargs.get("model"),
         )
 
@@ -95,6 +105,36 @@ async def test_litellm_transport_forwards_reasoning_effort(
     await LiteLLMTransport().complete(request)
 
     assert calls[0]["reasoning_effort"] == "high"
+
+
+async def test_litellm_transport_preserves_reasoning_content_for_repair_history(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reasoning = "private provider reasoning"
+    module, calls = _fake_litellm(reasoning_content=reasoning)
+    monkeypatch.setitem(sys.modules, "litellm", module)
+    request = TransportRequest(
+        provider_id="deepseek",
+        model="deepseek/deepseek-flash",
+        api_key=CANARY_KEY,
+        messages=(
+            ModelMessage(
+                role="assistant",
+                content='{"partial": true}',
+                reasoning_content=reasoning,
+            ),
+        ),
+        base_url=_BASE_URL,
+        reasoning_effort="high",
+        timeout_seconds=5.0,
+    )
+
+    response = await LiteLLMTransport().complete(request)
+
+    assert calls[0]["messages"][0]["reasoning_content"] == reasoning
+    assert response.reasoning_content == reasoning
+    assert reasoning not in repr(request.messages)
+    assert reasoning not in repr(response)
 
 
 async def test_litellm_transport_omits_reasoning_effort_when_unset(

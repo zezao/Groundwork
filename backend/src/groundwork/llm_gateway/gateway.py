@@ -15,7 +15,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar
 from urllib.parse import urlparse
 
@@ -88,6 +88,8 @@ class OperationMetadata:
 class OperationResult(Generic[ResultT]):  # noqa: UP046 - method-level TypeVar is shared
     value: ResultT
     metadata: OperationMetadata
+    # Transient provider state used only if a caller builds a repair turn.
+    reasoning_content: str | None = field(default=None, repr=False)
 
 
 class LLMGateway:
@@ -294,14 +296,27 @@ class LLMGateway:
         if value is None:
             repair_attempted = True
             repair_messages = self._repair_messages(
-                base_messages, response.content, schema, summary or "invalid output"
+                base_messages,
+                response.content,
+                schema,
+                summary or "invalid output",
+                response.reasoning_content,
             )
-            response, text = await attempt(repair_messages)
+            try:
+                response, text = await attempt(repair_messages)
+            except GatewayError as exc:
+                raise GatewayError(
+                    exc.category,
+                    retryable=exc.retryable,
+                    repair_attempted=True,
+                ) from None
             value, summary = self._validate_payload(text, result_model)
             if value is None:
                 self._log(operation, started, GatewayErrorCategory.MALFORMED_OUTPUT)
                 raise GatewayError(
-                    GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
+                    GatewayErrorCategory.MALFORMED_OUTPUT,
+                    retryable=False,
+                    repair_attempted=True,
                 )
 
         self._log(operation, started)
@@ -315,7 +330,11 @@ class LLMGateway:
             transport_attempts=transport_attempts,
             duration_ms=int((time.perf_counter() - started) * 1_000),
         )
-        return OperationResult(value=value, metadata=metadata)
+        return OperationResult(
+            value=value,
+            metadata=metadata,
+            reasoning_content=response.reasoning_content,
+        )
 
     async def _complete(
         self,
@@ -380,7 +399,9 @@ class LLMGateway:
         instruction = _format_instruction(schema, tier)
         if outgoing and outgoing[0].role == "system":
             outgoing[0] = ModelMessage(
-                role="system", content=f"{outgoing[0].content}\n\n{instruction}"
+                role="system",
+                content=f"{outgoing[0].content}\n\n{instruction}",
+                reasoning_content=outgoing[0].reasoning_content,
             )
         else:
             outgoing.insert(0, ModelMessage(role="system", content=instruction))
@@ -409,6 +430,7 @@ class LLMGateway:
         raw_output: str,
         schema: dict[str, Any],
         summary: str,
+        reasoning_content: str | None = None,
     ) -> tuple[ModelMessage, ...]:
         messages = list(base_messages)
         if raw_output.strip():
@@ -416,6 +438,7 @@ class LLMGateway:
                 ModelMessage(
                     role="assistant",
                     content=raw_output[:_MAX_REPAIRED_OUTPUT_CHARS],
+                    reasoning_content=reasoning_content,
                 )
             )
         messages.append(

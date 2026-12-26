@@ -22,6 +22,8 @@ from .errors import RETRYABLE_CATEGORIES, GatewayErrorCategory
 class ModelMessage:
     role: str
     content: str
+    # Provider continuation state: transient only, never persisted or logged.
+    reasoning_content: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,8 @@ class TransportRequest:
 class TransportResponse:
     content: str
     model: str | None = None
+    # Provider continuation state: transient only, never persisted or logged.
+    reasoning_content: str | None = field(default=None, repr=False)
 
 
 class TransportError(Exception):
@@ -182,14 +186,21 @@ class LiteLLMTransport:
 
         kwargs: dict[str, Any] = {
             "model": request.model,
-            "messages": [
-                {"role": message.role, "content": message.content}
-                for message in request.messages
-            ],
+            "messages": [],
             "api_key": request.api_key,
             "temperature": request.temperature,
             "timeout": request.timeout_seconds,
         }
+        serialized_messages: list[dict[str, str]] = []
+        for message in request.messages:
+            serialized: dict[str, str] = {
+                "role": message.role,
+                "content": message.content,
+            }
+            if message.reasoning_content is not None:
+                serialized["reasoning_content"] = message.reasoning_content
+            serialized_messages.append(serialized)
+        kwargs["messages"] = serialized_messages
         if request.base_url:
             kwargs["base_url"] = request.base_url
         if request.max_tokens is not None:
@@ -205,7 +216,8 @@ class LiteLLMTransport:
             raise _map_exception(exc) from None
 
         try:
-            content = response.choices[0].message.content
+            response_message = response.choices[0].message
+            content = response_message.content
         except Exception:
             raise TransportError(
                 GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
@@ -216,8 +228,18 @@ class LiteLLMTransport:
             raise TransportError(
                 GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
             )
+        reasoning_content = getattr(response_message, "reasoning_content", None)
+        if not isinstance(reasoning_content, str):
+            provider_specific_fields = getattr(
+                response_message, "provider_specific_fields", None
+            )
+            if isinstance(provider_specific_fields, dict):
+                reasoning_content = provider_specific_fields.get("reasoning_content")
+        if not isinstance(reasoning_content, str):
+            reasoning_content = None
         response_model = getattr(response, "model", None)
         return TransportResponse(
             content=content,
             model=response_model if isinstance(response_model, str) else None,
+            reasoning_content=reasoning_content,
         )

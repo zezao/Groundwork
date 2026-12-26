@@ -33,7 +33,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from groundwork.config import AppSettings
 from groundwork.deep_dives import DeepDiveNotConfiguredError
-from groundwork.llm_gateway import GatewayErrorCategory, LLMGateway, TransportError
+from groundwork.llm_gateway import (
+    GatewayErrorCategory,
+    LLMGateway,
+    TransportError,
+    TransportResponse,
+)
 from groundwork.main import create_app
 from groundwork.models import (
     DeepDiveProbeRecord,
@@ -338,12 +343,19 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
     client, transport = client_and_transport
     session_id = await create_session(client)
     await seed_design(client, session_id)
+    reasoning = "private interviewer reasoning"
     transport.responses.extend(
         [
-            probe_payload(
-                references=[
-                    {"artifact_type": "graph_node", "artifact_id": "not_a_real_node"}
-                ]
+            TransportResponse(
+                content=probe_payload(
+                    references=[
+                        {
+                            "artifact_type": "graph_node",
+                            "artifact_id": "not_a_real_node",
+                        }
+                    ]
+                ),
+                reasoning_content=reasoning,
             ),
             probe_payload(),
         ]
@@ -353,6 +365,13 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
 
     assert response.status_code == 201, response.text
     assert len(transport.requests) == 2
+    repair_assistant = next(
+        message
+        for message in transport.requests[1].messages  # type: ignore[attr-defined]
+        if message.role == "assistant"
+    )
+    assert repair_assistant.reasoning_content == reasoning
+    assert reasoning not in repr(repair_assistant)
     assert await _rule_count(
         db_factory, "tier1.artifact_reference_exists"
     ) == 1

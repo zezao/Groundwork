@@ -519,6 +519,7 @@ class DeepDiveService:
             messages,
             previous,
             [f"{violation.rule_id}: {violation.message}" for violation in violations],
+            first.reasoning_content,
         )
         try:
             repaired = await self._gateway.generate_deep_dive_probe(
@@ -584,6 +585,7 @@ class DeepDiveService:
             messages,
             previous,
             [f"{violation.rule_id}: {violation.message}" for violation in violations],
+            first.reasoning_content,
         )
         try:
             repaired = await self._gateway.continue_deep_dive(
