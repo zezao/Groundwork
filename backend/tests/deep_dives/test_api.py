@@ -377,6 +377,13 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
     assert second_request.repair_continuation is not None  # type: ignore[attr-defined]
     assert reasoning not in repr(repair_assistant)
     assert reasoning not in repr(second_request)
+    assert reasoning not in response.text
+    record = await _probe_record(db_factory, session_id)
+    persisted = " ".join(
+        str(getattr(record, column.name)) for column in record.__table__.columns
+    )
+    assert persisted.strip()
+    assert reasoning not in persisted
     assert await _rule_count(
         db_factory, "tier1.artifact_reference_exists"
     ) == 1

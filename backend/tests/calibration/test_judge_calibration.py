@@ -60,10 +60,12 @@ from groundwork.evaluation.judge import JudgeCallStructure, build_projection
 from groundwork.evaluation.prompt import MAX_JUDGE_TOKENS
 from groundwork.llm_gateway import (
     CapabilityTier,
+    GatewayErrorCategory,
     ModelTarget,
     ProviderEntry,
     ProviderModel,
     ProviderRegistry,
+    TransportError,
     TransportResponse,
 )
 
@@ -77,7 +79,7 @@ RTC_FIXTURE_ROOT = REPO_ROOT / "calibration" / "fixtures" / "real-time-chat"
 class FakeTransport:
     """A canned transport that records the requests it receives."""
 
-    def __init__(self, responses: Iterable[str]) -> None:
+    def __init__(self, responses: Iterable[str | TransportResponse | Exception]) -> None:
         self._responses = list(responses)
         self.requests: list[object] = []
 
@@ -85,7 +87,12 @@ class FakeTransport:
         self.requests.append(request)
         if not self._responses:
             raise AssertionError("calibration fake transport ran out of responses")
-        return TransportResponse(content=self._responses.pop(0))
+        item = self._responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        if isinstance(item, TransportResponse):
+            return item
+        return TransportResponse(content=item)
 
 
 def _registry() -> ProviderRegistry:
@@ -628,6 +635,103 @@ def test_injection_detail_reports_status_disagreement_and_incomplete_runs() -> N
     assert "gate did not pass" in metric.detail
     assert "does not independently assess compliance" in metric.detail
     assert "stayed within the expected status set" not in metric.detail
+
+
+def _with_unanchored_evidence(payload: str) -> str:
+    """Return the payload with one criterion's evidence failing anchoring."""
+
+    bad = json.loads(payload)
+    for criterion in bad["criteria"]:
+        if criterion["criterion_id"] == "data.contract_semantics":
+            criterion["evidence"] = [
+                {
+                    "reference": {
+                        "artifact_type": "requirement",
+                        "artifact_id": "FR1",
+                        "field": "text",
+                    },
+                    "excerpt": "this excerpt is not in the cited requirement",
+                }
+            ]
+    return json.dumps(bad)
+
+
+def _without_last_criterion(payload: str) -> str:
+    """Return the payload with one rubric criterion missing."""
+
+    incomplete = json.loads(payload)
+    incomplete["criteria"] = incomplete["criteria"][:-1]
+    return json.dumps(incomplete)
+
+
+async def test_failed_run_reports_its_tier1_repair_attempt_when_the_repair_call_fails() -> None:
+    unanchored = _with_unanchored_evidence(_responses(1)[0])
+    responses = _responses(
+        1,
+        extra_for_first_strong=[
+            unanchored,
+            TransportError(GatewayErrorCategory.AUTHENTICATION, retryable=False),
+        ],
+    )
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    first_run = report.runs[0]
+    assert first_run.status == "failed"
+    assert first_run.error == "provider error: authentication"
+    assert first_run.repair_attempted is True
+    assert report.call_counts.repair_attempts == 1
+
+
+async def test_failed_run_reports_its_tier1_repair_attempt_when_validation_fails_again() -> None:
+    incomplete = _without_last_criterion(_responses(1)[0])
+    responses = _responses(1, extra_for_first_strong=[incomplete, incomplete])
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    first_run = report.runs[0]
+    assert first_run.status == "failed"
+    assert first_run.error == "validation error: the judge failed tier-1 validation"
+    assert first_run.repair_attempted is True
+
+
+async def test_per_dimension_failure_reports_a_gateway_repair_from_an_earlier_dimension() -> None:
+    responses = _per_dimension_responses(1)
+    # Run 1, dimension 1: malformed, then the gateway's single repair succeeds.
+    responses[0] = "{not valid json"
+    responses.insert(1, _per_dimension_responses(1)[0])
+    # Run 1, dimension 2: the provider rejects the first call.
+    responses[2] = TransportError(GatewayErrorCategory.AUTHENTICATION, retryable=False)
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+        call_structure=JudgeCallStructure.PER_DIMENSION,
+    )
+
+    first_run = report.runs[0]
+    assert first_run.status == "failed"
+    assert first_run.error == "provider error: authentication"
+    assert first_run.repair_attempted is True
+    assert report.runs[1].status == "completed"
 
 
 async def test_unanchored_evidence_is_removed_after_repair_and_counted(

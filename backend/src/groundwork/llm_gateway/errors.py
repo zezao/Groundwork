@@ -78,7 +78,8 @@ class GatewayError(Exception):
     def __repr__(self) -> str:  # pragma: no cover - trivial
         return (
             f"GatewayError(category={self.category.value!r}, "
-            f"retryable={self.retryable!r})"
+            f"retryable={self.retryable!r}, "
+            f"repair_attempted={self.repair_attempted!r})"
         )
 
 

@@ -308,10 +308,7 @@ class LLMGateway:
         if value is None:
             repair_attempted = True
             repair_messages = self._repair_messages(
-                base_messages,
-                response.content,
-                schema,
-                summary or "invalid output",
+                base_messages, response.content, schema, summary or "invalid output"
             )
             try:
                 response, text = await attempt(
@@ -415,8 +412,7 @@ class LLMGateway:
         instruction = _format_instruction(schema, tier)
         if outgoing and outgoing[0].role == "system":
             outgoing[0] = ModelMessage(
-                role="system",
-                content=f"{outgoing[0].content}\n\n{instruction}",
+                role="system", content=f"{outgoing[0].content}\n\n{instruction}"
             )
         else:
             outgoing.insert(0, ModelMessage(role="system", content=instruction))

@@ -24,6 +24,7 @@ from groundwork.llm_gateway import (
     GatewayErrorCategory,
     LLMGateway,
     RepairContinuation,
+    TransportError,
     TransportResponse,
 )
 
@@ -148,6 +149,27 @@ async def test_repair_failure_is_a_recoverable_malformed_error(
     assert raised.value.retryable is False
     assert raised.value.repair_attempted is True
     assert len(transport.requests) == 2
+
+
+async def test_transport_failure_during_the_repair_attempt_keeps_both_facts() -> None:
+    # A retryable timeout is retried once (two transport attempts per call).
+    gateway, transport = _gateway(
+        CapabilityTier.C,
+        [
+            "{not valid json",
+            TransportError(GatewayErrorCategory.TIMEOUT),
+            TransportError(GatewayErrorCategory.TIMEOUT),
+        ],
+    )
+
+    with pytest.raises(GatewayError) as raised:
+        await gateway.generate_deep_dive_probe(make_target(), messages())
+
+    assert raised.value.category is GatewayErrorCategory.TIMEOUT
+    assert raised.value.retryable is True
+    assert raised.value.repair_attempted is True
+    assert "repair_attempted=True" in repr(raised.value)
+    assert len(transport.requests) == 3
 
 
 @pytest.mark.parametrize(

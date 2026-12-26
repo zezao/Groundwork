@@ -213,28 +213,36 @@ def _extract_repair_continuation(response_message: object) -> RepairContinuation
 class LiteLLMTransport:
     """LiteLLM-backed transport. Imported lazily so the package is optional."""
 
+    @staticmethod
+    def _serialize_messages(request: TransportRequest) -> list[dict[str, str]]:
+        """Build provider messages, replaying state on the replayed assistant turn.
+
+        The continuation belongs to the assistant response being replayed, which
+        is the last assistant message of a repair request.
+        """
+
+        messages: list[dict[str, str]] = [
+            {"role": message.role, "content": message.content}
+            for message in request.messages
+        ]
+        if request.repair_continuation is not None:
+            for message in reversed(messages):
+                if message["role"] == "assistant":
+                    message.update(dict(request.repair_continuation._fields))
+                    break
+        return messages
+
     async def complete(self, request: TransportRequest) -> TransportResponse:
         litellm = _load_litellm()
         _disable_telemetry(litellm)
 
         kwargs: dict[str, Any] = {
             "model": request.model,
-            "messages": [],
+            "messages": self._serialize_messages(request),
             "api_key": request.api_key,
             "temperature": request.temperature,
             "timeout": request.timeout_seconds,
         }
-        serialized_messages: list[dict[str, str]] = [
-            {"role": message.role, "content": message.content}
-            for message in request.messages
-        ]
-        if request.repair_continuation is not None:
-            replay_fields = dict(request.repair_continuation._fields)
-            for serialized in reversed(serialized_messages):
-                if serialized["role"] == "assistant":
-                    serialized.update(replay_fields)
-                    break
-        kwargs["messages"] = serialized_messages
         if request.base_url:
             kwargs["base_url"] = request.base_url
         if request.max_tokens is not None:

@@ -17,15 +17,30 @@ operation and receive a validated Pydantic object plus `OperationMetadata`
 (provider, model, capability tier, whether a repair or normalization was used,
 transport attempts, duration). They never see LiteLLM types or raw payloads.
 
-When a provider needs state from its previous assistant response replayed on a
-repair call (for example DeepSeek thinking-mode `reasoning_content`), the
-transport extracts it into an opaque `RepairContinuation` handle on
-`OperationResult`. Domain modules treat the handle as opaque and pass it back
-only through a named operation's `repair_continuation` argument; the gateway
-and transport own the provider-specific field mapping. The continuation is
-transient: it is excluded from `repr`, never persisted, and never logged. Empty
-or whitespace-only provider continuation values are discarded rather than
-replayed.
+When a provider returns state that belongs to an assistant response, for example
+DeepSeek thinking-mode `reasoning_content`, the transport captures it in an
+opaque `RepairContinuation` handle on `OperationResult`. Domain modules treat the
+handle as opaque and pass it back only through a named operation's
+`repair_continuation` argument; the gateway and transport own the
+provider-specific field mapping. The continuation is transient: it is excluded
+from `repr`, never persisted, and never logged. Empty or whitespace-only provider
+values are discarded rather than replayed.
+
+What this does and does not do, confirmed against the live provider on
+2026-12-26 with `deepseek/deepseek-flash` (thinking mode, effort `high`):
+
+- DeepSeek's Thinking Mode guide says that a request without `tools` does not
+  need `reasoning_content` passed back, and that a value passed anyway is
+  ignored. None of this application's operations send `tools`, so the replay is
+  not claimed to change repair quality.
+- Without the handle, LiteLLM's DeepSeek transformation inserts a single-space
+  placeholder on the replayed assistant message and logs a warning that the
+  model receives a blank reasoning chain. With the handle, LiteLLM forwards the
+  captured value instead.
+- The provider accepted the repair request with the captured value on the wire
+  (no 400). A provider that rejected the field on input would turn a repair into
+  an `UNSUPPORTED_CAPABILITY` error, which is why a new provider or model is
+  checked the same way before its repairs are relied on.
 
 | Operation | Result model |
 |---|---|
