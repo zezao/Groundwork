@@ -1,4 +1,4 @@
-"""URL Shortener catalog: loading, validation, and public API (spec §14)."""
+"""Problem catalog: loading, validation, and public API (spec §14)."""
 
 from __future__ import annotations
 
@@ -17,17 +17,25 @@ from groundwork.catalog.profile import (
 from groundwork.catalog.service import DATA_DIR, get_problem
 
 PAYLOAD_PATH = DATA_DIR / "url_shortener.json"
-DRAFT_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "docs"
-    / "problem-authoring"
-    / "drafts"
-    / "real_time_chat.json"
-)
+REAL_TIME_CHAT_PAYLOAD_PATH = DATA_DIR / "real_time_chat.json"
+
+PUBLIC_CATALOG_FIELDS = {
+    "id",
+    "title",
+    "difficulty",
+    "public_prompt",
+    "problem_version",
+    "knowledge_profile_id",
+    "knowledge_profile_version",
+    "rubric_id",
+    "rubric_version",
+    "interviewer_profile_id",
+    "interviewer_profile_version",
+}
 
 
-def _payload() -> dict[str, object]:
-    return json.loads(PAYLOAD_PATH.read_text(encoding="utf-8"))
+def _payload(path: Path = PAYLOAD_PATH) -> dict[str, object]:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_bundled_catalog_contains_url_shortener() -> None:
@@ -43,6 +51,35 @@ def test_bundled_catalog_contains_url_shortener() -> None:
     }
 
 
+def test_bundled_catalog_contains_real_time_chat() -> None:
+    profile = get_problem("real-time-chat")
+    assert profile.title == "Real-Time Chat"
+    assert profile.difficulty.value == "medium"
+    assert profile.problem_version == "1.0-draft"
+    assert profile.knowledge_profile_id == "real-time-chat-kp"
+    assert profile.knowledge_profile_version == "1.0-draft"
+    assert profile.rubric_id == "real-time-chat-rubric"
+    assert profile.rubric_version == "1.0-draft"
+    assert profile.interviewer_profile_id == "standard"
+    assert profile.interviewer_profile_version == "1"
+    assert len(profile.concerns) == 6
+    assert len(profile.rubric_criteria) == 12
+    assert {scenario.id for scenario in profile.stress_scenarios} == {
+        "SS_LARGE_CHANNEL",
+        "SS_HOT_CHANNEL",
+        "SS_RECONNECT_STORM",
+    }
+    assert [section.key for section in profile.reference_solution.sections] == [
+        "identifiers_and_ordering",
+        "storage_and_retention",
+        "send_path",
+        "delivery_path",
+        "presence_and_history",
+        "availability_and_failure_handling",
+        "capacity",
+    ]
+
+
 def test_profile_rejects_a_stress_scenario_below_its_multiplier() -> None:
     payload = _payload()
     scenarios = payload["stress_scenarios"]
@@ -52,6 +89,74 @@ def test_profile_rejects_a_stress_scenario_below_its_multiplier() -> None:
     with pytest.raises(CatalogValidationError) as error:
         parse_problem_profile(payload)
     assert "does not exceed baseline" in str(error.value)
+
+
+def test_real_time_chat_rejects_a_scenario_below_its_multiplier() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
+    scenarios = payload["stress_scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[0]["stressed_value"] = 50_000  # baseline 10000 * declared 10x = 100000
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "SS_LARGE_CHANNEL" in str(error.value)
+    assert "does not exceed baseline" in str(error.value)
+
+
+def test_profile_rejects_a_numeric_fact_without_a_unit() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
+    facts = payload["facts"]
+    assert isinstance(facts, list)
+    fact = next(item for item in facts if item["id"] == "F_CHANNEL_MAX_MEMBERS")
+    del fact["unit"]
+
+    with pytest.raises(ValidationError) as error:
+        parse_problem_profile(payload)
+    assert "value and unit must be set together" in str(error.value)
+
+
+def test_profile_rejects_a_stress_scenario_with_a_mismatched_unit() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
+    scenarios = payload["stress_scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[1]["unit"] = "connections"  # SS_HOT_CHANNEL baseline unit is messages/s
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "does not match baseline unit" in str(error.value)
+
+
+def test_profile_rejects_an_allowed_quantity_with_an_unknown_source() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
+    quantities = payload["allowed_quantities"]
+    assert isinstance(quantities, list)
+    quantities[0]["source_id"] = "F_DOES_NOT_EXIST"
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "allowed quantity references unknown source" in str(error.value)
+
+
+def test_profile_rejects_a_rubric_criterion_not_covered_by_any_concern() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
+    criteria = payload["rubric_criteria"]
+    assert isinstance(criteria, list)
+    criteria.append(
+        {
+            "id": "arch.new_uncovered",
+            "dimension": "Architecture, Real-Time Delivery & Trade-offs",
+            "description": "A criterion no concern references.",
+            "evidence_expected": "None.",
+            "pass_looks_like": "Pass.",
+            "partial_looks_like": "Partial.",
+            "fail_looks_like": "Fail.",
+        }
+    )
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "arch.new_uncovered" in str(error.value)
+    assert "is not covered by any concern" in str(error.value)
 
 
 def test_bundled_profile_uses_schema_v2_reference_sections() -> None:
@@ -80,21 +185,12 @@ def test_bundled_profile_uses_schema_v2_reference_sections() -> None:
     }
 
 
-def test_real_time_chat_draft_validates_with_generic_reference_sections() -> None:
-    payload = json.loads(DRAFT_PATH.read_text(encoding="utf-8"))
+def test_real_time_chat_profile_uses_generic_reference_sections_and_manifest() -> None:
+    payload = _payload(REAL_TIME_CHAT_PAYLOAD_PATH)
     profile = parse_problem_profile(payload)
 
     assert profile.problem_id == "real-time-chat"
     assert profile.schema_version == PROFILE_SCHEMA_VERSION
-    assert [section.key for section in profile.reference_solution.sections] == [
-        "identifiers_and_ordering",
-        "storage_and_retention",
-        "send_path",
-        "delivery_path",
-        "presence_and_history",
-        "availability_and_failure_handling",
-        "capacity",
-    ]
     contents = "\n".join(
         section.content for section in profile.reference_solution.sections
     )
@@ -106,9 +202,21 @@ def test_real_time_chat_draft_validates_with_generic_reference_sections() -> Non
         "alternatives",
         "strong_deep_dive",
     }
-    assert "real_time_chat.json" not in {
-        path.name for path in DATA_DIR.glob("*.json")
-    }
+    assert [entry.fixture_id for entry in profile.calibration_manifest] == [
+        "rtc_strong",
+        "rtc_mediocre",
+        "rtc_broken",
+        "rtc_unconventional",
+        "rtc_adversarial",
+    ]
+    held_out = [
+        entry.fixture_id for entry in profile.calibration_manifest if entry.held_out
+    ]
+    assert held_out == ["rtc_adversarial"]
+    assert all(
+        "planned" not in (entry.notes or "").lower()
+        for entry in profile.calibration_manifest
+    )
 
 
 def test_profile_rejects_unknown_fields() -> None:
@@ -191,10 +299,27 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     listing = await api_client.get("/api/catalog/problems")
     assert listing.status_code == 200
     payload = listing.json()
-    assert [item["id"] for item in payload] == ["url-shortener"]
-    assert payload[0]["public_prompt"].startswith("Design a service that turns long URLs")
-    assert "facts" not in payload[0]
-    assert "reference_solution" not in payload[0]
+    assert [item["id"] for item in payload] == ["real-time-chat", "url-shortener"]
+    assert all(set(item) == PUBLIC_CATALOG_FIELDS for item in payload)
+    assert payload[0]["public_prompt"].startswith(
+        "Design a real-time chat service where users can join channels"
+    )
+    assert payload[1]["public_prompt"].startswith(
+        "Design a service that turns long URLs"
+    )
+    for item in payload:
+        for private_field in (
+            "facts",
+            "unspecified_areas",
+            "stress_scenarios",
+            "concerns",
+            "rubric_criteria",
+            "allowed_quantities",
+            "reference_solution",
+            "calibration_manifest",
+            "source_draft",
+        ):
+            assert private_field not in item
 
     detail = await api_client.get("/api/catalog/problems/url-shortener")
     assert detail.status_code == 200
@@ -207,6 +332,24 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert "reference_solution" not in text
     assert "SS_HOT_LINK" not in text
 
+    chat_detail = await api_client.get("/api/catalog/problems/real-time-chat")
+    assert chat_detail.status_code == 200
+    chat_body = chat_detail.json()
+    assert set(chat_body) == PUBLIC_CATALOG_FIELDS
+    assert chat_body["id"] == "real-time-chat"
+    assert chat_body["title"] == "Real-Time Chat"
+    assert chat_body["difficulty"] == "medium"
+    assert chat_body["problem_version"] == "1.0-draft"
+    assert chat_body["knowledge_profile_id"] == "real-time-chat-kp"
+    assert chat_body["knowledge_profile_version"] == "1.0-draft"
+    assert chat_body["rubric_id"] == "real-time-chat-rubric"
+    assert chat_body["rubric_version"] == "1.0-draft"
+    chat_text = chat_detail.text
+    assert "Messages are UTF-8 text only" not in chat_text
+    assert "SS_LARGE_CHANNEL" not in chat_text
+    assert "arch.fanout_scaling" not in chat_text
+    assert "reference_solution" not in chat_text
+
 
 async def test_catalog_unknown_problem_is_structured_404(
     api_client: AsyncClient,
@@ -217,6 +360,6 @@ async def test_catalog_unknown_problem_is_structured_404(
 
 
 def test_catalog_data_file_is_versioned_application_data() -> None:
-    path = Path(PAYLOAD_PATH)
-    assert path.is_file()
-    assert path.parent.name == "data"
+    for path in (PAYLOAD_PATH, REAL_TIME_CHAT_PAYLOAD_PATH):
+        assert Path(path).is_file()
+        assert Path(path).parent.name == "data"

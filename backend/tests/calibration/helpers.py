@@ -7,6 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REAL_SET = REPO_ROOT / "calibration" / "fixtures" / "url_shortener"
+REAL_TIME_CHAT_SET = REPO_ROOT / "calibration" / "fixtures" / "real-time-chat"
 EXAMPLE = REPO_ROOT / "docs" / "walkthrough" / "example.md"
 GOLDEN = REPO_ROOT / "backend" / "tests" / "golden" / "example.design_context.v1.json"
 

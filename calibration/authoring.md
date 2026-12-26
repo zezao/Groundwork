@@ -50,7 +50,7 @@ converter refuses to open one.
 
 ## Manifest (`manifest.md`)
 
-The manifest has three sections:
+The manifest has four sections:
 
 ### `## Problem`
 
@@ -73,16 +73,17 @@ different IDs, update this table. The converter only needs non-empty references.
 
 A `fixture_id | class` table for the authorable fixtures. Class values are
 `strong`, `mediocre`, `broken`, `unconventional_valid`, and `adversarial`. The
-URL Shortener matrix carries one authorable fixture per class except the
-held-out class.
+checked-in URL Shortener and Real-Time Chat matrices each carry one authorable
+fixture per class except the held-out class.
 
 ### `## Held out`
 
 A `fixture_id | class` table with exactly one row. This is the entire record of
 the held-out fixture: no path, no content, no expectation file. Its content
 lives outside the repository and is never read by the kit. The URL Shortener
-matrix holds out `us_adversarial` by default; the board may hold out a
-different class without touching content.
+matrix holds out `us_adversarial` and the Real-Time Chat matrix holds out
+`rtc_adversarial` by default; the board may hold out a different class without
+touching content.
 
 ### `## Required ordering`
 

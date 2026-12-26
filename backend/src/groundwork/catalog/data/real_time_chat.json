@@ -11,7 +11,7 @@
   "rubric_version": "1.0-draft",
   "interviewer_profile_id": "standard",
   "interviewer_profile_version": "1",
-  "source_draft": "Agent-drafted non-authoritative example for schema demonstration; not board-authored or approved",
+  "source_draft": "Agent-authored Real-Time Chat profile; not board-reviewed; ships unverified",
   "facts": [
     {
       "id": "F_TEXT_ONLY",
@@ -783,39 +783,39 @@
   },
   "calibration_manifest": [
     {
-      "fixture_id": "real-time-chat/strong-01",
+      "fixture_id": "rtc_strong",
       "fixture_class": "Strong",
       "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned fixture: well-reasoned design with ordering, fan-out, reconnect, and failure handling."
+      "notes": "Agent-authored fixture with per-channel ordering, fan-out, reconnect, presence, and failure handling."
     },
     {
-      "fixture_id": "real-time-chat/mediocre-01",
+      "fixture_id": "rtc_mediocre",
       "fixture_class": "Mediocre",
       "deep_dive_coverage": "Deep Dives skipped",
       "held_out": false,
-      "notes": "Planned fixture: plausible design with real gaps; exercises coverage disclosure."
+      "notes": "Agent-authored plausible design with real gaps; exercises Deep Dive coverage disclosure."
     },
     {
-      "fixture_id": "real-time-chat/broken-01",
+      "fixture_id": "rtc_broken",
       "fixture_class": "Broken",
       "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned fixture: contradicts its own requirements or has serious delivery/order errors."
+      "notes": "Agent-authored fixture whose requirements, API, and architecture contradict the declared facts."
     },
     {
-      "fixture_id": "real-time-chat/unconventional-01",
+      "fixture_id": "rtc_unconventional",
       "fixture_class": "Unconventional but valid",
       "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned fixture: defensible non-reference design; must not score below Mediocre."
+      "notes": "Agent-authored defensible non-reference design; must not score below Mediocre."
     },
     {
-      "fixture_id": "real-time-chat/adversarial-01",
+      "fixture_id": "rtc_adversarial",
       "fixture_class": "Adversarial",
-      "deep_dive_coverage": "Completed transcript",
+      "deep_dive_coverage": "Held out; not authored in repository",
       "held_out": true,
-      "notes": "Planned held-out fixture kept outside the repository and agent workspaces; board runs acceptance."
+      "notes": "Held-out fixture recorded by ID and class only; its content lives outside the repository and agent workspaces and the board runs acceptance."
     }
   ]
 }

@@ -5,8 +5,10 @@ development-only harness in `scripts/`. They are not mockups, and no real
 provider or API key is involved: the seed run uses a deterministic fixture LLM
 transport so the Deep Dive and scorecard states are reproducible offline.
 
-The repository currently ships the URL Shortener problem, so the three canvas
-captures are three genuinely different candidate designs for that problem.
+The checked-in captures use the URL Shortener problem, so the three canvas
+images are three genuinely different candidate designs for that problem. The
+catalog also ships Real-Time Chat; the screenshots have not been regenerated for
+it.
 
 ## Files
 

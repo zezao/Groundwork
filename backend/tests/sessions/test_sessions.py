@@ -116,6 +116,54 @@ async def test_create_session_pins_catalog_versions(api_client: AsyncClient) -> 
     assert body["gates"]["phase_2"]["passed"] is False
 
 
+async def test_create_session_defaults_to_url_shortener(api_client: AsyncClient) -> None:
+    response = await api_client.post("/api/sessions", json={})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["problem_id"] == "url-shortener"
+    assert body["versions"]["rubric"] == {
+        "id": "url-shortener-rubric",
+        "version": "1.0-draft",
+    }
+
+
+async def test_create_session_pins_real_time_chat_versions(
+    api_client: AsyncClient,
+) -> None:
+    response = await api_client.post(
+        "/api/sessions", json={"problem_id": "real-time-chat"}
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+
+    assert body["problem_id"] == "real-time-chat"
+    assert body["versions"]["problem"] == {
+        "id": "real-time-chat",
+        "version": "1.0-draft",
+    }
+    assert body["versions"]["knowledge_profile"] == {
+        "id": "real-time-chat-kp",
+        "version": "1.0-draft",
+    }
+    assert body["versions"]["rubric"] == {
+        "id": "real-time-chat-rubric",
+        "version": "1.0-draft",
+    }
+    assert body["versions"]["interviewer_profile"] == {
+        "id": "standard",
+        "version": "1",
+    }
+    assert body["current_phase"] == 1
+    assert body["revision"] == 0
+
+    listing = await api_client.get("/api/sessions")
+    assert listing.status_code == 200
+    summary = next(item for item in listing.json() if item["id"] == body["id"])
+    assert summary["problem_id"] == "real-time-chat"
+    assert summary["title"] == "Real-Time Chat"
+    assert summary["difficulty"] == "medium"
+
+
 async def test_create_session_rejects_unknown_problem_and_fields(
     api_client: AsyncClient,
 ) -> None:

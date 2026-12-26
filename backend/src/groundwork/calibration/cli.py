@@ -15,7 +15,7 @@ Commands:
   conformance suite on the real provider and writes a versioned JSON and
   Markdown report. It fails clearly when no provider key is configured and is
   never called from CI (spec §10.11).
-* ``calibration judge`` runs the URL Shortener judge calibration suite on the
+* ``calibration judge`` runs a problem's judge calibration suite on the
   real provider (N = 5 runs per fixture by default), computes the §10.11
   metrics, and writes a versioned JSON and Markdown report. It is manual and is
   never called from CI.
@@ -184,7 +184,7 @@ def _parser() -> argparse.ArgumentParser:
     judge = subcommands.add_parser(
         "judge",
         help=(
-            "Run the URL Shortener judge calibration suite on the real provider "
+            "Run a problem's judge calibration suite on the real provider "
             "(manual; never run in CI)."
         ),
     )
@@ -192,7 +192,10 @@ def _parser() -> argparse.ArgumentParser:
         "--set",
         type=Path,
         default=None,
-        help="calibration set directory holding manifest.md (default: URL Shortener)",
+        help=(
+            "calibration set directory holding manifest.md "
+            "(default: calibration/fixtures/url_shortener)"
+        ),
     )
     judge.add_argument(
         "--out",

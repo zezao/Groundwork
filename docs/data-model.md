@@ -92,8 +92,9 @@ The submission and evaluation slice adds (migration
   `interrupted`.
 
 Catalog problem profiles are checked-in versioned application data, not
-database rows. `backend/src/groundwork/catalog/data/url_shortener.json` is
-parsed and validated once per process; the private facts, stress scenarios,
+database rows. `backend/src/groundwork/catalog/data/url_shortener.json` and
+`backend/src/groundwork/catalog/data/real_time_chat.json` are parsed and
+validated once per process; the private facts, stress scenarios,
 concerns, rubric, and reference solution never leave the backend through the
 catalog API. The current profile schema version is 2. A reference solution
 carries restated requirements plus an ordered list of problem-authored
