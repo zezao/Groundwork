@@ -75,3 +75,21 @@ def test_provider_payload_fields_stay_inside_the_transport() -> None:
             if field_name in text:
                 offenders.append(f"{path.relative_to(SRC)} references {field_name}")
     assert offenders == [], offenders
+
+
+def test_only_the_transport_creates_a_repair_continuation() -> None:
+    """Other modules pass the handle through; they never build provider fields."""
+
+    builders: list[str] = []
+    for path in SRC.rglob("*.py"):
+        if path == TRANSPORT:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "RepairContinuation"
+            ):
+                builders.append(path.relative_to(SRC).as_posix())
+    assert builders == [], builders

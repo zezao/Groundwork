@@ -109,7 +109,7 @@ async def test_malformed_payload_gets_exactly_one_repair(
 
 async def test_repair_replays_transient_reasoning_content() -> None:
     reasoning = "private provider reasoning"
-    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
+    continuation = RepairContinuation(fields=(("reasoning_content", reasoning),))
     gateway, transport = _gateway(
         CapabilityTier.C,
         [

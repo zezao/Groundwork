@@ -345,7 +345,7 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
     session_id = await create_session(client)
     await seed_design(client, session_id)
     reasoning = "private interviewer reasoning"
-    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
+    continuation = RepairContinuation(fields=(("reasoning_content", reasoning),))
     transport.responses.extend(
         [
             TransportResponse(
