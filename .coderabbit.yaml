@@ -1,0 +1,305 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit pull-request review configuration for Groundwork.
+#
+# Project rules live in AGENTS.md and docs/spec/spec.md. The path
+# instructions below point reviews at the hard rules that apply to each
+# area; they are review guidance, not a substitute for CI or board review.
+
+language: en-US
+
+tone_instructions: >-
+  Be concise and direct. Name the concrete risk in each finding and cite the
+  AGENTS.md rule or spec section that applies. Never ask for or print secrets.
+  Do not pad with praise or unrelated refactors.
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+
+reviews:
+  profile: chill
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    ignore_title_keywords:
+      - "WIP"
+      - "DO NOT MERGE"
+
+  high_level_summary: true
+  high_level_summary_instructions: >-
+    Summarize the change and call out any risk to the AGENTS.md hard rules
+    (graph contract, gateway and secrets boundary, interviewer/judge
+    separation, calibration, UI tokens) and whether required tests and docs
+    changed.
+  collapse_walkthrough: true
+  changed_files_summary: true
+  estimate_code_review_effort: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  abort_on_close: true
+
+  # These are local/generated artifacts, not reviewable source.
+  path_filters:
+    - "!calibration/reports/**"
+    - "!data/**"
+    - "!secrets/**"
+
+  tools:
+    ruff:
+      enabled: true
+    eslint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    hadolint:
+      enabled: true
+
+  path_instructions:
+    - path: "backend/src/groundwork/**/*.py"
+      instructions: |
+        Groundwork backend rules (AGENTS.md; docs/spec/spec.md):
+        - LLM calls go only through `groundwork.llm_gateway` (§10.1). Flag
+          direct calls to LiteLLM or a provider SDK outside
+          `llm_gateway/transport.py`, any added telemetry, or any change that
+          adds or upgrades LiteLLM or another dependency that can read
+          credentials without human approval. ADR 0005 pins
+          `litellm==1.108.9`.
+        - The interviewer and the judge are separate (§10.6). The interviewer
+          never grades. The judge counts only candidate-authored text as
+          evidence.
+        - Graph contract (§8.3, §8.5): the interviewer and the judge read the
+          design only through `GraphContextProjection` and
+          `DesignContextProjection`. Flag model input built from raw artifact
+          rows, React Flow objects, or a parallel projection instead of the
+          projection; React Flow is used only through the explicit adapter.
+          Node and edge fields are independent dimensions, and edges point
+          from the initiator/publisher to the callee/consumer.
+        - Model output is untrusted. Backend code owns validation and state
+          transitions using the validation tiers in §10.10. Flag code that
+          trusts parsed model output before validation, and never describe a
+          semantic check as deterministic.
+        - Candidate content and uploaded artifacts are untrusted data: flag
+          prompts or code that let them issue instructions to the interviewer
+          or the judge.
+        - Secrets (§11): provider keys live only in the per-provider secret
+          files. Flag any key written to SQLite, browser storage, logs,
+          errors, exports, prompts, fixtures, tests, or the repository, and
+          flag logging of request/response payloads, authorization headers,
+          or raw provider exception text.
+        - Module boundaries: cross-module calls go through the module's
+          public interface. Flag new top-level modules or services, new
+          external services, or architecture changes without approval.
+          Frozen contracts, migrations, shared schemas, dependency upgrades,
+          and security-sensitive changes need explicit review (§17.5).
+        - New or changed behavior needs tests under `backend/tests` per spec
+          §15. Tests must use the mocked LLM and never make real provider
+          calls.
+
+    - path: "backend/src/groundwork/llm_gateway/**/*.py"
+      instructions: |
+        Gateway boundary (spec §10.1, §10.9, §11; docs/llm-gateway.md):
+        - Only `llm_gateway/transport.py` may import LiteLLM or a provider SDK
+          (openai, anthropic, etc.); an AST import-boundary test rejects
+          other importers. Flag imports elsewhere and any LiteLLM or
+          provider-SDK dependency change; the pin requires human approval.
+        - No telemetry or message/verbose/debug/audit logging, and no
+          success/failure/async callbacks may be enabled. The credential is
+          passed only as the per-call `api_key` argument, never via
+          environment variables, process globals, prompts, or LiteLLM module
+          state. Provider exceptions must map to a `TransportError` category
+          and drop the original exception text.
+        - The gateway parses and validates structured output with Pydantic;
+          never trust the provider or LiteLLM to guarantee shape. A request
+          has at most one constrained repair attempt (§10.9). Repair
+          continuations are opaque, transient, excluded from `repr`, never
+          persisted or logged, and empty/whitespace-only values are
+          discarded.
+        - `providers.json`, model registry entries, reasoning effort, and
+          output limits are validated data; flag edits that bypass registry
+          validation or silently change model selection semantics.
+        - Automated tests use mocked gateway responses; never add real
+          provider calls to tests or CI.
+
+    - path: "backend/src/groundwork/evaluation/**/*.py"
+      instructions: |
+        Judge rules (spec §10.6, §10.11; docs/judge-calibration.md):
+        - The judge counts only candidate-authored text as evidence. Flag
+          evidence drawn from interviewer prompts, model output, or system
+          text.
+        - The judge reads the design only through the frozen projection and
+          validates model output with the gateway schema plus the tier-1
+          criterion-set and evidence-anchoring checks. Evidence that still
+          fails anchoring is removed and counted, never silently dropped; at
+          most one constrained repair attempt is allowed.
+        - Candidate content is untrusted data in the judge prompt and must
+          never be able to instruct the judge. Flag untrusted text
+          interpolated as instructions.
+        - Never look for, ask for, or tune prompts against held-out
+          calibration fixtures, and never generate fixtures with the judge
+          model. Judge prompt, rubric, or schema version changes affect
+          calibration records and need documentation.
+        - Never log prompts, candidate text, provider payloads, or keys; tests
+          use the mocked gateway only.
+
+    - path: "backend/src/groundwork/interview/**/*.py"
+      instructions: |
+        Interviewer rules (spec §8.3, §10.6): the interviewer never grades;
+        grading belongs to the evaluation module. It reads the design only
+        through the projection and treats candidate content as untrusted
+        data. Clarification answers and generated questions are validated
+        before state transitions. Flag direct provider or LiteLLM calls,
+        secrets or payload logging, and tests that call a real provider.
+
+    - path: "backend/src/groundwork/deep_dives/**/*.py"
+      instructions: |
+        Deep Dive rules (spec §8.3, §10.6, §10.9; ADR 0004): the interviewer
+        never grades; it reads the design only through the projection and
+        treats candidate content as untrusted data. Follow the bounded
+        orchestration: one probe at a time, at most one constrained repair
+        per request, and repair at only one layer (the service or the
+        gateway, never both). Validate probe and follow-up results before
+        state transitions. Flag direct provider or LiteLLM calls, secrets or
+        payload logging, and tests that call a real provider.
+
+    - path: "frontend/src/**"
+      instructions: |
+        Frontend rules (AGENTS.md; docs/design/design-system.md):
+        - Desktop only, minimum 1280 × 720. Do not add mobile/tablet layouts
+          or breakpoints below that without an issue decision.
+        - Light and dark themes use semantic tokens only. Flag hard-coded
+          colors outside `frontend/src/styles/tokens.css` (hex, rgb/hsl,
+          named colors, palette classes, inline colors). Meaning is never
+          carried by color alone: pair color with text, shape, icon, or label.
+        - React Flow is used only through the explicit adapter; never pass
+          raw React Flow objects into contracts or model input. Node and edge
+          fields are independent dimensions, and edges point from the
+          initiator/publisher to the callee/consumer (§8.3).
+        - The Stitch HTML under `docs/design/stitch/` is visual reference
+          only; rebuild it as idiomatic React rather than copying it.
+        - Never store provider keys or secrets in browser storage, and do not
+          add telemetry or third-party analytics. Paperclip is development
+          tooling only and must not be a product dependency.
+        - Candidate content is untrusted data: render it as text/data, never
+          execute it or treat it as UI instructions.
+        - New behavior needs tests (spec §15) that do not call a real
+          provider.
+
+    - path: "backend/tests/**"
+      instructions: |
+        Test rules (spec §15, §10.11): tests must use mocked LLM gateway
+        responses. CI never makes real provider calls and never needs a
+        provider key. Flag tests or fixtures that require a live provider,
+        network access, or `secrets/`. Never put provider keys or user
+        secrets in fixtures, and never add held-out calibration fixtures.
+        Do not update OpenAPI snapshots or golden projection files just to
+        hide a behavioral regression; those changes are contract changes and
+        must be explained in the PR.
+
+    - path: "frontend/src/**/*.test.*"
+      instructions: |
+        Test rules (spec §15, §10.11): tests must use mocked LLM gateway
+        responses and never call a real provider or require a provider key.
+        Never put secrets in fixtures. Cover new or changed behavior with
+        failure and validation paths; do not update snapshots or goldens just
+        to mask a regression.
+
+    - path: "calibration/**"
+      instructions: |
+        Calibration rules (spec §10.11; docs/judge-calibration.md):
+        - Held-out calibration fixtures must never be in this repository or
+          workspace. Never look for or ask for them, and never generate
+          fixtures with the judge model. Flag fixtures with missing
+          authorship provenance or that appear judge-generated.
+        - Fixture and expectation changes must stay valid offline under
+          `make calibration-check`. Strong/mediocre/broken/unconventional
+          expectations must match the rubric and evidence. Do not tune the
+          judge prompt against a fixture in the same PR.
+        - Reports contain only counts, versions, and statuses — never prompts,
+          candidate text, provider payloads, or credentials.
+
+    - path: "docs/**"
+      instructions: |
+        Documentation and spec rules:
+        - `docs/spec/spec.md` is the authoritative product and engineering
+          specification; docs and AGENTS.md must not contradict it. If a PR
+          changes behavior, contracts, API, or architecture, check the docs
+          and (where required) an ADR are updated. Spec edits follow the
+          normal review path and must not silently change cross-cutting
+          rules: graph contract (§8.3, §8.5), gateway (§10.1),
+          interviewer/judge separation (§10.6), calibration (§10.11),
+          secrets (§11), and tests (§15).
+        - Cross-cutting rules should link to the owning spec section rather
+          than restating it. Flag secrets, provider keys, or token values in
+          docs and examples.
+        - This is a desktop-only, local-first, single-user product with no
+          telemetry or accounts; flag docs that promise hosting, multi-user
+          features, or telemetry without approval.
+
+    - path: "AGENTS.md"
+      instructions: |
+        AGENTS.md carries the repository agent rules and milestone status.
+        Flag changes that weaken a hard rule, remove required review or
+        approval, change the commit-message or attribution contract without
+        updating the hooks/docs, or contradict `docs/spec/spec.md`.
+
+    - path: ".github/**"
+      instructions: |
+        CI and GitHub tooling rules: CI must stay equivalent to the local
+        Make targets in AGENTS.md and must never make real provider calls,
+        print or store provider keys, or require a key (spec §15). Keep the
+        required CI job name stable. Pin GitHub Actions by commit SHA, align
+        uv/pnpm/Node versions with the Dockerfile, and do not weaken gates or
+        bypass hooks. No telemetry or unreviewed dependencies that can access
+        credentials.
+
+    - path: ".githooks/**"
+      instructions: |
+        Hooks enforce the AGENTS.md commit contract: `<type>: <lowercase
+        summary>` with no trailing period, and author/committer identity must
+        match the repository owner. Flag changes that relax, bypass, or
+        silently change these checks without an explicit decision.
+
+    - path: "scripts/**"
+      instructions: |
+        Tooling rules: keep CI and local Make targets in sync, never print or
+        persist provider keys, and never add telemetry or unreviewed
+        dependencies that can access credentials. Shell scripts should fail
+        safely (`set -euo pipefail`, quoted expansions where relevant) and
+        must not require real provider calls for automated checks.
+
+    - path: "Dockerfile"
+      instructions: |
+        Container rules: the product runs locally in one container, loopback
+        only, with persistent data and secrets on volumes. Never bake keys
+        into images or layers; pin base images and tool versions; do not add
+        telemetry, hosted backends, or accounts; keep the uv/pnpm versions
+        aligned with CI.
+
+    - path: "docker-compose.yml"
+      instructions: |
+        Compose runs the single local container bound to loopback. Keep data
+        and secrets on local volumes, never bake keys into environment
+        defaults or logs, and do not add telemetry, hosted services, or
+        additional top-level services without approval.
+
+    - path: "pyproject.toml"
+      instructions: |
+        Dependency rules: adding or upgrading LiteLLM (pinned exactly by ADR
+        0005), or adding any dependency/process that can read credentials,
+        needs explicit human approval per AGENTS.md. Keep dependencies pinned
+        and locked, and do not add telemetry.
+
+    - path: "frontend/package.json"
+      instructions: |
+        Dependency rules: adding a dependency or script that can access
+        credentials, or adding telemetry/analytics, needs explicit human
+        approval. Keep the lockfile in sync with the manifest and keep
+        lint/typecheck/test/build scripts aligned with the Make targets.

@@ -111,6 +111,8 @@ Groundwork is built spec-first by AI agents coordinated in [Paperclip](https://g
 
 Every pull request, and every push to `main`, runs the GitHub Actions workflow in `.github/workflows/ci.yml`. It installs from the lockfiles and runs the same Make targets as local development: `make lint`, `make typecheck`, `make test`, `make build`, and `make calibration-check`. The test suite includes the OpenAPI snapshot drift check and the golden-file projection check, and no real provider calls run in CI (spec §15, §10.11).
 
+Pull requests are also reviewed by CodeRabbit using `.coderabbit.yaml`, which points reviews at the `AGENTS.md` hard rules and their owning spec sections. CodeRabbit feedback is advisory and does not replace CI or board review; configuration changes go through the same pull-request flow.
+
 ## Repository layout
 
 | Path | What it is |
