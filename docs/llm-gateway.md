@@ -22,7 +22,10 @@ DeepSeek thinking-mode `reasoning_content`, the transport captures it in an
 opaque `RepairContinuation` handle on `OperationResult`. Domain modules treat the
 handle as opaque and pass it back only through a named operation's
 `repair_continuation` argument; the gateway and transport own the
-provider-specific field mapping. The continuation is transient: it is excluded
+provider-specific field mapping. It is a frozen sequence of provider payload
+fields that product code creates only in the transport; a boundary test keeps
+both the provider field names and the construction inside that module. The
+continuation is transient: it is excluded
 from `repr`, never persisted, and never logged. Empty or whitespace-only provider
 values are discarded rather than replayed.
 

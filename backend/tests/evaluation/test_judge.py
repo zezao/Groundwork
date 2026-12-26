@@ -165,7 +165,7 @@ async def test_one_repair_fixes_unanchored_evidence(
     db_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     reasoning = "private judge reasoning"
-    continuation = RepairContinuation(_fields=(("reasoning_content", reasoning),))
+    continuation = RepairContinuation(fields=(("reasoning_content", reasoning),))
     transport = FakeTransport(
         [
             TransportResponse(

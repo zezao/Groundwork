@@ -26,15 +26,17 @@ class ModelMessage:
 
 @dataclass(frozen=True)
 class RepairContinuation:
-    """Opaque provider continuation state for replaying an assistant turn.
+    """Provider payload fields to replay on the assistant turn being repaired.
 
-    Produced by the transport from a provider response and passed back only for
-    the repair request that replays that assistant message. Gateway and domain
-    modules treat it as opaque; its contents are transient and never persisted
-    or logged.
+    A frozen sequence of ``(provider field name, value)`` pairs. Product code
+    creates it only in the transport, from a provider response, and passes it
+    back only for the repair request that replays that assistant message.
+    Gateway and domain modules carry the handle without reading ``fields``; a
+    boundary test keeps provider field names out of every other module. Its
+    contents are transient and never persisted or logged.
     """
 
-    _fields: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+    fields: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -207,7 +209,7 @@ def _extract_repair_continuation(response_message: object) -> RepairContinuation
             reasoning_content = provider_specific_fields.get("reasoning_content")
     if not isinstance(reasoning_content, str) or not reasoning_content.strip():
         return None
-    return RepairContinuation(_fields=(("reasoning_content", reasoning_content),))
+    return RepairContinuation(fields=(("reasoning_content", reasoning_content),))
 
 
 class LiteLLMTransport:
@@ -228,7 +230,7 @@ class LiteLLMTransport:
         if request.repair_continuation is not None:
             for message in reversed(messages):
                 if message["role"] == "assistant":
-                    message.update(dict(request.repair_continuation._fields))
+                    message.update(dict(request.repair_continuation.fields))
                     break
         return messages
 
