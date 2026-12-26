@@ -54,6 +54,7 @@ from groundwork.llm_gateway import (
     OperationMetadata,
     OperationResult,
     ProviderRegistry,
+    RepairContinuation,
 )
 
 EVALUATION_SCHEMA_VERSION = 1
@@ -309,12 +310,24 @@ class JudgeRunner:
                 [*validation.criterion_violations, *validation.evidence_violations],
             )
             chosen = await self._call(
-                target, repair_messages, settings=settings, allow_repair=False
+                target,
+                repair_messages,
+                settings=settings,
+                allow_repair=False,
+                repair_attempted=True,
+                repair_continuation=first.repair_continuation,
             )
             validation = _validate(chosen.value, projection, rubric_ids)
 
         if validation.criterion_violations:
-            raise EvaluationValidationError(validation.criterion_violations)
+            raise EvaluationValidationError(
+                validation.criterion_violations,
+                repair_attempted=(
+                    repair_attempted
+                    or first.metadata.repair_attempted
+                    or chosen.metadata.repair_attempted
+                ),
+            )
 
         stats = EvidenceStats(
             total=validation.total_evidence,
@@ -362,7 +375,11 @@ class JudgeRunner:
             rubric_ids = [criterion.criterion_id for criterion in criteria]
 
             first = await self._call(
-                target, messages, settings=settings, allow_repair=True
+                target,
+                messages,
+                settings=settings,
+                allow_repair=True,
+                repair_attempted=repair_attempted or gateway_repair,
             )
             total_calls += 1
             validation = _validate(first.value, projection, rubric_ids)
@@ -383,11 +400,20 @@ class JudgeRunner:
                     repair_messages,
                     settings=settings,
                     allow_repair=False,
+                    repair_attempted=True,
+                    repair_continuation=first.repair_continuation,
                 )
                 validation = _validate(chosen.value, projection, rubric_ids)
 
             if validation.criterion_violations:
-                raise EvaluationValidationError(validation.criterion_violations)
+                raise EvaluationValidationError(
+                    validation.criterion_violations,
+                    repair_attempted=(
+                        repair_attempted
+                        or first.metadata.repair_attempted
+                        or chosen.metadata.repair_attempted
+                    ),
+                )
 
             for criterion in chosen.value.criteria:
                 results[criterion.criterion_id] = criterion
@@ -402,7 +428,10 @@ class JudgeRunner:
             last_metadata = chosen.metadata
 
         if last_metadata is None:  # pragma: no cover - the rubric is never empty
-            raise EvaluationValidationError(["criterion.missing"])
+            raise EvaluationValidationError(
+                ["criterion.missing"],
+                repair_attempted=repair_attempted or gateway_repair,
+            )
 
         rubric_order = [
             criterion.criterion_id for criterion in judge_input.rubric.criteria
@@ -410,7 +439,8 @@ class JudgeRunner:
         missing = [criterion_id for criterion_id in rubric_order if criterion_id not in results]
         if missing:
             raise EvaluationValidationError(
-                [f"{_CRITERION_MISSING}: {criterion_id}" for criterion_id in missing]
+                [f"{_CRITERION_MISSING}: {criterion_id}" for criterion_id in missing],
+                repair_attempted=repair_attempted or gateway_repair,
             )
 
         merged = JudgeOutput(
@@ -438,6 +468,8 @@ class JudgeRunner:
         *,
         settings: JudgeGenerationSettings,
         allow_repair: bool,
+        repair_attempted: bool = False,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[JudgeOutput]:
         try:
             return await self._gateway.evaluate_revision(
@@ -446,9 +478,14 @@ class JudgeRunner:
                 temperature=0.0,
                 max_tokens=settings.max_output_tokens,
                 allow_repair=allow_repair,
+                repair_continuation=repair_continuation,
             )
         except GatewayError as exc:
-            raise EvaluationProviderError(exc.category, exc.public_message) from None
+            raise EvaluationProviderError(
+                exc.category,
+                exc.public_message,
+                repair_attempted=repair_attempted or exc.repair_attempted,
+            ) from None
 
 
 def _criteria_by_dimension(

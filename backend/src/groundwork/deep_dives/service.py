@@ -527,6 +527,7 @@ class DeepDiveService:
                 temperature=0.0,
                 max_tokens=MAX_PROBE_TOKENS,
                 allow_repair=False,
+                repair_continuation=first.repair_continuation,
             )
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)
@@ -592,6 +593,7 @@ class DeepDiveService:
                 temperature=0.0,
                 max_tokens=MAX_FOLLOW_UP_TOKENS,
                 allow_repair=False,
+                repair_continuation=first.repair_continuation,
             )
         except GatewayError as exc:
             await self._record_and_commit_counts(db, violations)

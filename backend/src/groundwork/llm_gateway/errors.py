@@ -62,11 +62,13 @@ class GatewayError(Exception):
         category: GatewayErrorCategory,
         *,
         retryable: bool | None = None,
+        repair_attempted: bool = False,
     ) -> None:
         self.category = category
         self.retryable = (
             category in RETRYABLE_CATEGORIES if retryable is None else retryable
         )
+        self.repair_attempted = repair_attempted
         super().__init__(_PUBLIC_MESSAGES[category])
 
     @property
@@ -74,7 +76,11 @@ class GatewayError(Exception):
         return _PUBLIC_MESSAGES[self.category]
 
     def __repr__(self) -> str:  # pragma: no cover - trivial
-        return f"GatewayError(category={self.category.value!r}, retryable={self.retryable!r})"
+        return (
+            f"GatewayError(category={self.category.value!r}, "
+            f"retryable={self.retryable!r}, "
+            f"repair_attempted={self.repair_attempted!r})"
+        )
 
 
 def redact(text: str, secrets: tuple[str, ...] = ()) -> str:

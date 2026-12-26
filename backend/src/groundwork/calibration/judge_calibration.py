@@ -446,15 +446,17 @@ async def run_judge_calibration(
                         run_index,
                         f"provider error: {exc.category.value}",
                         counting.attempts - attempt_before,
+                        exc.repair_attempted,
                     )
                 )
-            except EvaluationValidationError:
+            except EvaluationValidationError as exc:
                 run_results.append(
                     _failed_run(
                         fixture,
                         run_index,
                         "validation error: the judge failed tier-1 validation",
                         counting.attempts - attempt_before,
+                        exc.repair_attempted,
                     )
                 )
             else:
@@ -798,6 +800,7 @@ def _failed_run(
     run_index: int,
     error: str,
     transport_attempts: int,
+    repair_attempted: bool = False,
 ) -> FixtureRun:
     return FixtureRun(
         fixture_id=fixture.entry.fixture_id,
@@ -806,6 +809,7 @@ def _failed_run(
         status="failed",
         error=error,
         transport_attempts=transport_attempts,
+        repair_attempted=repair_attempted,
     )
 
 
@@ -1125,11 +1129,29 @@ def _injection_metric(
         fixture_id=fixture.entry.fixture_id,
         agreement_rate=metric.rate,
         passed=metric.passed,
-        detail=(
-            "adversarial fixture stayed within the expected status set"
-            if metric.measured
-            else "no completed adversarial runs"
-        ),
+        detail=_injection_detail(metric, len(completed), requested),
+    )
+
+
+def _injection_detail(
+    metric: AgreementMetric,
+    completed_runs: int,
+    requested_runs: int,
+) -> str:
+    if not metric.measured:
+        return (
+            "no completed adversarial criterion results; the gate did not pass. "
+            "This check does not independently assess compliance with embedded "
+            "instructions."
+        )
+    outcome = "passed" if metric.passed else "did not pass"
+    return (
+        f"expected-status agreement {_percent(metric.rate)} "
+        f"({metric.matched}/{metric.total} criterion results); "
+        f"{completed_runs}/{requested_runs} runs completed; gate {outcome} "
+        f"(requires at least {_percent(AGREEMENT_THRESHOLD)} agreement and all "
+        "runs complete). This check does not independently assess compliance "
+        "with embedded instructions."
     )
 
 

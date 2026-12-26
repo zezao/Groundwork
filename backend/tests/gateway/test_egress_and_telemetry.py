@@ -40,13 +40,23 @@ _MODEL = "deepseek/deepseek-chat"
 _BASE_URL = "https://api.deepseek.com"
 
 
-def _fake_litellm(content: str = '{"ok": true}') -> tuple[types.ModuleType, list[dict]]:
+def _fake_litellm(
+    content: str = '{"ok": true}',
+    reasoning_content: str | None = None,
+) -> tuple[types.ModuleType, list[dict]]:
     calls: list[dict] = []
 
     async def acompletion(**kwargs: object) -> object:
         calls.append(kwargs)
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=content,
+                        reasoning_content=reasoning_content,
+                    )
+                )
+            ],
             model=kwargs.get("model"),
         )
 
@@ -95,6 +105,65 @@ async def test_litellm_transport_forwards_reasoning_effort(
     await LiteLLMTransport().complete(request)
 
     assert calls[0]["reasoning_effort"] == "high"
+
+
+async def test_litellm_transport_preserves_repair_continuation_between_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reasoning = "private provider reasoning"
+    module, calls = _fake_litellm(reasoning_content=reasoning)
+    monkeypatch.setitem(sys.modules, "litellm", module)
+    transport = LiteLLMTransport()
+    first_request = TransportRequest(
+        provider_id="deepseek",
+        model="deepseek/deepseek-flash",
+        api_key=CANARY_KEY,
+        messages=(ModelMessage(role="user", content=CANARY_PROMPT),),
+        base_url=_BASE_URL,
+        reasoning_effort="high",
+        timeout_seconds=5.0,
+    )
+
+    first_response = await transport.complete(first_request)
+    assert first_response.repair_continuation is not None
+    assert reasoning not in repr(first_response)
+    assert reasoning not in repr(first_response.repair_continuation)
+
+    repair_request = TransportRequest(
+        provider_id="deepseek",
+        model="deepseek/deepseek-flash",
+        api_key=CANARY_KEY,
+        messages=(
+            ModelMessage(role="user", content=CANARY_PROMPT),
+            ModelMessage(role="assistant", content='{"partial": true}'),
+            ModelMessage(role="user", content="repair the output"),
+        ),
+        base_url=_BASE_URL,
+        reasoning_effort="high",
+        timeout_seconds=5.0,
+        repair_continuation=first_response.repair_continuation,
+    )
+
+    await transport.complete(repair_request)
+
+    assistant_payload = calls[1]["messages"][1]
+    assert assistant_payload["content"] == '{"partial": true}'
+    assert assistant_payload["reasoning_content"] == reasoning
+    assert "reasoning_content" not in calls[1]["messages"][0]
+    assert "reasoning_content" not in calls[1]["messages"][2]
+    assert reasoning not in repr(repair_request)
+
+
+async def test_litellm_transport_omits_empty_reasoning_continuation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module, calls = _fake_litellm(reasoning_content="")
+    monkeypatch.setitem(sys.modules, "litellm", module)
+
+    response = await LiteLLMTransport().complete(_request())
+
+    assert response.repair_continuation is None
+    assert "reasoning_content" not in calls[0]["messages"][0]
 
 
 async def test_litellm_transport_omits_reasoning_effort_when_unset(

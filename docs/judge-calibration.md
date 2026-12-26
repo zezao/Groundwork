@@ -39,7 +39,13 @@ per fixture by default, and computes the §10.11 metrics:
 - stability (modal status share and no `pass`/`fail` flip);
 - evidence integrity, including the removal and normalization-rescue shares;
 - evidence support (reported from a human spot-check, not blocking);
-- injection resistance when an adversarial fixture is present.
+- injection resistance when an adversarial fixture is present. The automated
+  check measures expected-status agreement and run completeness; it does not
+  independently assess compliance with embedded instructions, and its report
+  detail says so.
+
+Call counts include repair attempts from failed runs when a repair was actually
+attempted (gateway or judge tier-1 repair), not only from completed runs.
 
 It writes a versioned JSON and Markdown report named for the problem
 (`calibration-<problem_id>-<timestamp>`) with the model, capability tier,

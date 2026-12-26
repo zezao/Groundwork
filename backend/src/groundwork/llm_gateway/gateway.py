@@ -15,7 +15,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar
 from urllib.parse import urlparse
 
@@ -38,6 +38,7 @@ from .registry import CapabilityTier, ProviderRegistry, get_registry
 from .transport import (
     ModelMessage,
     ModelTransport,
+    RepairContinuation,
     TransportError,
     TransportRequest,
     TransportResponse,
@@ -88,6 +89,8 @@ class OperationMetadata:
 class OperationResult(Generic[ResultT]):  # noqa: UP046 - method-level TypeVar is shared
     value: ResultT
     metadata: OperationMetadata
+    # Opaque gateway state passed back only by a repair call; never persisted.
+    repair_continuation: RepairContinuation | None = field(default=None, repr=False)
 
 
 class LLMGateway:
@@ -156,6 +159,7 @@ class LLMGateway:
         *,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[ClarificationAnswerResult]:
         return await self._invoke(
             OperationName.ANSWER_CLARIFICATION,
@@ -164,6 +168,7 @@ class LLMGateway:
             ClarificationAnswerResult,
             temperature=temperature,
             max_tokens=max_tokens,
+            repair_continuation=repair_continuation,
         )
 
     async def generate_deep_dive_probe(
@@ -174,6 +179,7 @@ class LLMGateway:
         temperature: float = 0.0,
         max_tokens: int | None = None,
         allow_repair: bool = True,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[ProbeGenerationResult]:
         return await self._invoke(
             OperationName.GENERATE_DEEP_DIVE_PROBE,
@@ -183,6 +189,7 @@ class LLMGateway:
             temperature=temperature,
             max_tokens=max_tokens,
             allow_repair=allow_repair,
+            repair_continuation=repair_continuation,
         )
 
     async def continue_deep_dive(
@@ -193,6 +200,7 @@ class LLMGateway:
         temperature: float = 0.0,
         max_tokens: int | None = None,
         allow_repair: bool = True,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[FollowUpResult]:
         return await self._invoke(
             OperationName.CONTINUE_DEEP_DIVE,
@@ -202,6 +210,7 @@ class LLMGateway:
             temperature=temperature,
             max_tokens=max_tokens,
             allow_repair=allow_repair,
+            repair_continuation=repair_continuation,
         )
 
     async def evaluate_revision(
@@ -212,6 +221,7 @@ class LLMGateway:
         temperature: float = 0.0,
         max_tokens: int | None = None,
         allow_repair: bool = True,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[JudgeOutput]:
         return await self._invoke(
             OperationName.EVALUATE_REVISION,
@@ -221,6 +231,7 @@ class LLMGateway:
             temperature=temperature,
             max_tokens=max_tokens,
             allow_repair=allow_repair,
+            repair_continuation=repair_continuation,
         )
 
     async def _invoke(
@@ -233,6 +244,7 @@ class LLMGateway:
         temperature: float,
         max_tokens: int | None,
         allow_repair: bool = True,
+        repair_continuation: RepairContinuation | None = None,
     ) -> OperationResult[ResultT]:
         started = time.perf_counter()
         self._invocation_counts[operation] += 1
@@ -267,6 +279,7 @@ class LLMGateway:
 
         async def attempt(
             outgoing: Sequence[ModelMessage],
+            continuation: RepairContinuation | None = None,
         ) -> tuple[TransportResponse, str]:
             nonlocal normalization_applied, transport_attempts
             response, used = await self._complete(
@@ -276,6 +289,7 @@ class LLMGateway:
                 response_format,
                 temperature,
                 max_tokens,
+                repair_continuation=continuation,
             )
             transport_attempts += used
             normalized = normalize_payload(response.content)
@@ -284,7 +298,7 @@ class LLMGateway:
                 self._normalization_counts[operation] += 1
             return response, normalized.text
 
-        response, text = await attempt(base_messages)
+        response, text = await attempt(base_messages, repair_continuation)
         value, summary = self._validate_payload(text, result_model)
         if value is None and not allow_repair:
             self._log(operation, started, GatewayErrorCategory.MALFORMED_OUTPUT)
@@ -296,12 +310,23 @@ class LLMGateway:
             repair_messages = self._repair_messages(
                 base_messages, response.content, schema, summary or "invalid output"
             )
-            response, text = await attempt(repair_messages)
+            try:
+                response, text = await attempt(
+                    repair_messages, response.repair_continuation
+                )
+            except GatewayError as exc:
+                raise GatewayError(
+                    exc.category,
+                    retryable=exc.retryable,
+                    repair_attempted=True,
+                ) from None
             value, summary = self._validate_payload(text, result_model)
             if value is None:
                 self._log(operation, started, GatewayErrorCategory.MALFORMED_OUTPUT)
                 raise GatewayError(
-                    GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
+                    GatewayErrorCategory.MALFORMED_OUTPUT,
+                    retryable=False,
+                    repair_attempted=True,
                 )
 
         self._log(operation, started)
@@ -315,7 +340,11 @@ class LLMGateway:
             transport_attempts=transport_attempts,
             duration_ms=int((time.perf_counter() - started) * 1_000),
         )
-        return OperationResult(value=value, metadata=metadata)
+        return OperationResult(
+            value=value,
+            metadata=metadata,
+            repair_continuation=response.repair_continuation,
+        )
 
     async def _complete(
         self,
@@ -325,6 +354,8 @@ class LLMGateway:
         response_format: dict[str, Any] | None,
         temperature: float,
         max_tokens: int | None,
+        *,
+        repair_continuation: RepairContinuation | None = None,
     ) -> tuple[TransportResponse, int]:
         attempts = 0
         while True:
@@ -340,6 +371,7 @@ class LLMGateway:
                 max_tokens=max_tokens,
                 reasoning_effort=target.reasoning_effort,
                 timeout_seconds=self._timeout_seconds,
+                repair_continuation=repair_continuation,
             )
             try:
                 return await self._transport.complete(request), attempts

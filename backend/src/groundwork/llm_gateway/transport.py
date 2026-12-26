@@ -25,6 +25,19 @@ class ModelMessage:
 
 
 @dataclass(frozen=True)
+class RepairContinuation:
+    """Opaque provider continuation state for replaying an assistant turn.
+
+    Produced by the transport from a provider response and passed back only for
+    the repair request that replays that assistant message. Gateway and domain
+    modules treat it as opaque; its contents are transient and never persisted
+    or logged.
+    """
+
+    _fields: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True)
 class TransportRequest:
     """One provider call, fully resolved by the gateway."""
 
@@ -42,12 +55,16 @@ class TransportRequest:
     #: (for example ``low``, ``high``, or ``max``).
     reasoning_effort: str | None = None
     timeout_seconds: float = 60.0
+    #: Opaque state used to replay the assistant message in a repair request.
+    repair_continuation: RepairContinuation | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
 class TransportResponse:
     content: str
     model: str | None = None
+    #: Opaque state for replaying this assistant turn in a repair request.
+    repair_continuation: RepairContinuation | None = field(default=None, repr=False)
 
 
 class TransportError(Exception):
@@ -173,8 +190,47 @@ def _map_exception(exc: BaseException) -> TransportError:
     )
 
 
+def _extract_repair_continuation(response_message: object) -> RepairContinuation | None:
+    """Map provider response fields into opaque repair continuation state.
+
+    The provider-specific field name stays inside the transport. Empty or
+    whitespace-only values are treated as absent so they are not echoed as
+    empty fields to providers that do not expect them.
+    """
+
+    reasoning_content = getattr(response_message, "reasoning_content", None)
+    if not isinstance(reasoning_content, str) or not reasoning_content.strip():
+        provider_specific_fields = getattr(
+            response_message, "provider_specific_fields", None
+        )
+        if isinstance(provider_specific_fields, dict):
+            reasoning_content = provider_specific_fields.get("reasoning_content")
+    if not isinstance(reasoning_content, str) or not reasoning_content.strip():
+        return None
+    return RepairContinuation(_fields=(("reasoning_content", reasoning_content),))
+
+
 class LiteLLMTransport:
     """LiteLLM-backed transport. Imported lazily so the package is optional."""
+
+    @staticmethod
+    def _serialize_messages(request: TransportRequest) -> list[dict[str, str]]:
+        """Build provider messages, replaying state on the replayed assistant turn.
+
+        The continuation belongs to the assistant response being replayed, which
+        is the last assistant message of a repair request.
+        """
+
+        messages: list[dict[str, str]] = [
+            {"role": message.role, "content": message.content}
+            for message in request.messages
+        ]
+        if request.repair_continuation is not None:
+            for message in reversed(messages):
+                if message["role"] == "assistant":
+                    message.update(dict(request.repair_continuation._fields))
+                    break
+        return messages
 
     async def complete(self, request: TransportRequest) -> TransportResponse:
         litellm = _load_litellm()
@@ -182,10 +238,7 @@ class LiteLLMTransport:
 
         kwargs: dict[str, Any] = {
             "model": request.model,
-            "messages": [
-                {"role": message.role, "content": message.content}
-                for message in request.messages
-            ],
+            "messages": self._serialize_messages(request),
             "api_key": request.api_key,
             "temperature": request.temperature,
             "timeout": request.timeout_seconds,
@@ -205,7 +258,8 @@ class LiteLLMTransport:
             raise _map_exception(exc) from None
 
         try:
-            content = response.choices[0].message.content
+            response_message = response.choices[0].message
+            content = response_message.content
         except Exception:
             raise TransportError(
                 GatewayErrorCategory.MALFORMED_OUTPUT, retryable=False
@@ -220,4 +274,5 @@ class LiteLLMTransport:
         return TransportResponse(
             content=content,
             model=response_model if isinstance(response_model, str) else None,
+            repair_continuation=_extract_repair_continuation(response_message),
         )

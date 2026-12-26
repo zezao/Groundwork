@@ -93,7 +93,9 @@ def messages() -> tuple[ModelMessage, ...]:
 class FakeTransport:
     """A canned transport that records every request."""
 
-    def __init__(self, responses: Iterable[str | Exception]) -> None:
+    def __init__(
+        self, responses: Iterable[str | TransportResponse | Exception]
+    ) -> None:
         self._responses = list(responses)
         self.requests = []
 
@@ -104,6 +106,8 @@ class FakeTransport:
         item = self._responses.pop(0)
         if isinstance(item, Exception):
             raise item
+        if isinstance(item, TransportResponse):
+            return item
         return TransportResponse(content=item)
 
 

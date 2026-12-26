@@ -62,3 +62,16 @@ def test_no_provider_sdk_imports_outside_the_transport() -> None:
 
 def test_transport_is_the_litellm_importer() -> None:
     assert "litellm" in _imports_in(TRANSPORT)
+
+
+def test_provider_payload_fields_stay_inside_the_transport() -> None:
+    provider_fields = ("reasoning_content", "provider_specific_fields")
+    offenders: list[str] = []
+    for path in SRC.rglob("*.py"):
+        if path == TRANSPORT:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for field_name in provider_fields:
+            if field_name in text:
+                offenders.append(f"{path.relative_to(SRC)} references {field_name}")
+    assert offenders == [], offenders
