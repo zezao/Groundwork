@@ -12,7 +12,7 @@ cross-module architecture decisions (spec §17.5).
 | 0004 | Bounded Deep Dive orchestration | Accepted |
 | 0005 | LiteLLM transport and pinning | Accepted |
 | 0006 | Judge call structure | Accepted |
+| 0007 | Judge prompt version 2: one decision order per criterion | Proposed |
 
-All records above are accepted. A future Proposed record is a placeholder; the
-owning issue fills it before it is needed, and the human owner accepts it under
-spec §17.5.
+Records up to 0006 are accepted. Record 0007 is proposed and becomes accepted
+when the human owner merges it (spec §17.5).
