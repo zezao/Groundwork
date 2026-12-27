@@ -10,9 +10,11 @@ ready to be activated in the catalog; drafts are not loaded at runtime.
 
 The catalog currently ships two profiles:
 
-- `url_shortener.json` — URL Shortener, easy, versions `1.0-draft`.
-- `real_time_chat.json` — Real-Time Chat, medium, versions `1.0-draft`
-  (agent-authored; not board-reviewed).
+- `url_shortener.json` — URL Shortener, easy, problem and knowledge profile
+  versions `1.0-draft`, rubric version `2.0-draft` (ADR 0008).
+- `real_time_chat.json` — Real-Time Chat, medium, problem and knowledge
+  profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored; not
+  board-reviewed; ADR 0008).
 
 The third V1 problem, Distributed Lock Service, is not yet in the catalog.
 
@@ -52,10 +54,11 @@ agent-authored; see "Calibration fixture basis" below for what that means for
 the `verified` label.
 
 - **Identity and versions.** `problem_id: real-time-chat`, title `Real-Time
-  Chat`, difficulty `medium`; `problem_version`, `knowledge_profile_id`/
-  `knowledge_profile_version`, and `rubric_id`/`rubric_version` are all
-  `1.0-draft` (profile id `real-time-chat-kp`, rubric id
-  `real-time-chat-rubric`); interviewer profile `standard` version `1`.
+  Chat`, difficulty `medium`; `problem_version` and
+  `knowledge_profile_version` are `1.0-draft`, and `knowledge_profile_id` is
+  `real-time-chat-kp`; `rubric_id` is `real-time-chat-rubric` with
+  `rubric_version` `2.0-draft` (ADR 0008); interviewer profile `standard`
+  version `1`.
 - **Public prompt.** Design a real-time chat service where users can join
   channels and exchange messages instantly across devices, see recent message
   history, and see presence status.
@@ -120,7 +123,9 @@ manifest records only its ID and class. The agent-authored fixtures are
 Under spec §10.11 this basis caps every result measured on this set at
 `unverified`. The profile ships with an `unverified` registry entry
 (`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used:
-false`, `report_path: null`) and no `verified` claim. To change that, the board
+false`) that links its real-provider report
+`calibration/reports/calibration-real-time-chat-20261227T182336Z.json`, and
+makes no `verified` claim. To change that, the board
 must review or accept the fixtures and expectations, provide an independent
 held-out fixture kept outside the repository and every agent workspace, and run
 a real-provider calibration that meets every blocking §10.11 gate and writes a

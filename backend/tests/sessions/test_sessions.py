@@ -102,7 +102,7 @@ async def test_create_session_pins_catalog_versions(api_client: AsyncClient) -> 
     }
     assert body["versions"]["rubric"] == {
         "id": "url-shortener-rubric",
-        "version": "1.0-draft",
+        "version": "2.0-draft",
     }
     assert body["versions"]["interviewer_profile"] == {
         "id": "standard",
@@ -123,7 +123,7 @@ async def test_create_session_defaults_to_url_shortener(api_client: AsyncClient)
     assert body["problem_id"] == "url-shortener"
     assert body["versions"]["rubric"] == {
         "id": "url-shortener-rubric",
-        "version": "1.0-draft",
+        "version": "2.0-draft",
     }
 
 
@@ -147,7 +147,7 @@ async def test_create_session_pins_real_time_chat_versions(
     }
     assert body["versions"]["rubric"] == {
         "id": "real-time-chat-rubric",
-        "version": "1.0-draft",
+        "version": "2.0-draft",
     }
     assert body["versions"]["interviewer_profile"] == {
         "id": "standard",

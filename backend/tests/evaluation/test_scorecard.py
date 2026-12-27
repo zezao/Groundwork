@@ -24,6 +24,7 @@ from groundwork.evaluation.static_findings import (
     KIND_UNANSWERED_PROBE,
     KIND_UNLINKED_API,
 )
+from groundwork.models import InterviewSession
 
 
 async def test_static_findings_are_separate_deterministic_facts(
@@ -78,6 +79,29 @@ async def test_static_findings_are_separate_deterministic_facts(
     # Findings are never criteria.
     criterion_ids = {item["criterion_id"] for item in scorecard["criteria"]}
     assert not criterion_ids & kinds
+
+
+async def test_legacy_pinned_session_still_submits_and_reads_scorecard(
+    api_client: AsyncClient,
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    session_id = await create_session(api_client)
+    async with db_factory() as db:
+        session = await db.get(InterviewSession, session_id)
+        assert session is not None
+        session.rubric_version = "1.0-draft"
+        await db.commit()
+
+    await seed_design(api_client, session_id)
+    response = await submit(api_client, session_id)
+    assert response.status_code == 201, response.text
+    scorecard = response.json()
+    assert scorecard["evaluation_status"] == "completed"
+    assert len(scorecard["criteria"]) == 11
+
+    read = await api_client.get(f"/api/sessions/{session_id}/scorecard")
+    assert read.status_code == 200, read.text
+    assert read.json()["evaluation_id"] == scorecard["evaluation_id"]
 
 
 async def test_scorecard_names_the_real_evaluator_and_is_unverified(

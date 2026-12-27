@@ -28,9 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from groundwork.calibration.registry import resolve_calibration_status
 from groundwork.catalog import (
     UnknownInterviewerProfileError,
-    UnknownProblemError,
+    UnknownPinnedProblemError,
     get_interviewer_profile,
-    get_problem,
+    get_problem_for_pins,
 )
 from groundwork.catalog.interviewer import InterviewerProfile
 from groundwork.catalog.profile import ProblemProfile
@@ -900,16 +900,16 @@ async def _latest_evaluation_for_revision(
 
 def _profile_for(session: InterviewSession) -> ProblemProfile:
     try:
-        profile = get_problem(session.problem_id)
-    except UnknownProblemError:
+        return get_problem_for_pins(
+            problem_id=session.problem_id,
+            problem_version=session.problem_version,
+            knowledge_profile_id=session.knowledge_profile_id,
+            knowledge_profile_version=session.knowledge_profile_version,
+            rubric_id=session.rubric_id,
+            rubric_version=session.rubric_version,
+        )
+    except UnknownPinnedProblemError:
         raise EvaluationProfileMismatchError(session.problem_id) from None
-    if (
-        profile.problem_version != session.problem_version
-        or profile.knowledge_profile_version != session.knowledge_profile_version
-        or profile.rubric_version != session.rubric_version
-    ):
-        raise EvaluationProfileMismatchError(session.problem_id)
-    return profile
 
 
 def _interviewer_for(session: InterviewSession) -> InterviewerProfile:

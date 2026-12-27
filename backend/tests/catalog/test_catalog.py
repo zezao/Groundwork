@@ -9,6 +9,7 @@ import pytest
 from httpx import AsyncClient
 from pydantic import ValidationError
 
+from groundwork.catalog import UnknownPinnedProblemError, get_problem_for_pins
 from groundwork.catalog.profile import (
     PROFILE_SCHEMA_VERSION,
     CatalogValidationError,
@@ -42,6 +43,8 @@ def test_bundled_catalog_contains_url_shortener() -> None:
     profile = get_problem("url-shortener")
     assert profile.title == "URL Shortener"
     assert profile.difficulty.value == "easy"
+    assert profile.rubric_id == "url-shortener-rubric"
+    assert profile.rubric_version == "2.0-draft"
     assert len(profile.concerns) == 5
     assert len(profile.rubric_criteria) == 11
     assert {scenario.id for scenario in profile.stress_scenarios} == {
@@ -59,7 +62,7 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
     assert profile.knowledge_profile_id == "real-time-chat-kp"
     assert profile.knowledge_profile_version == "1.0-draft"
     assert profile.rubric_id == "real-time-chat-rubric"
-    assert profile.rubric_version == "1.0-draft"
+    assert profile.rubric_version == "2.0-draft"
     assert profile.interviewer_profile_id == "standard"
     assert profile.interviewer_profile_version == "1"
     assert len(profile.concerns) == 6
@@ -78,6 +81,33 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
         "availability_and_failure_handling",
         "capacity",
     ]
+
+
+def test_archived_rubric_versions_resolve_for_pinned_sessions() -> None:
+    for problem_id, knowledge_profile_id, rubric_id, criteria_count in [
+        ("url-shortener", "url-shortener-kp", "url-shortener-rubric", 11),
+        ("real-time-chat", "real-time-chat-kp", "real-time-chat-rubric", 12),
+    ]:
+        profile = get_problem_for_pins(
+            problem_id=problem_id,
+            problem_version="1.0-draft",
+            knowledge_profile_id=knowledge_profile_id,
+            knowledge_profile_version="1.0-draft",
+            rubric_id=rubric_id,
+            rubric_version="1.0-draft",
+        )
+        assert profile.rubric_version == "1.0-draft"
+        assert len(profile.rubric_criteria) == criteria_count
+
+    with pytest.raises(UnknownPinnedProblemError):
+        get_problem_for_pins(
+            problem_id="url-shortener",
+            problem_version="1.0-draft",
+            knowledge_profile_id="url-shortener-kp",
+            knowledge_profile_version="1.0-draft",
+            rubric_id="url-shortener-rubric",
+            rubric_version="0.0-unknown",
+        )
 
 
 def test_profile_rejects_a_stress_scenario_below_its_multiplier() -> None:
@@ -343,7 +373,7 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert chat_body["knowledge_profile_id"] == "real-time-chat-kp"
     assert chat_body["knowledge_profile_version"] == "1.0-draft"
     assert chat_body["rubric_id"] == "real-time-chat-rubric"
-    assert chat_body["rubric_version"] == "1.0-draft"
+    assert chat_body["rubric_version"] == "2.0-draft"
     chat_text = chat_detail.text
     assert "Messages are UTF-8 text only" not in chat_text
     assert "SS_LARGE_CHANNEL" not in chat_text

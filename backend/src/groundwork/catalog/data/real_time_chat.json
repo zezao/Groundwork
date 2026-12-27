@@ -8,7 +8,7 @@
   "knowledge_profile_id": "real-time-chat-kp",
   "knowledge_profile_version": "1.0-draft",
   "rubric_id": "real-time-chat-rubric",
-  "rubric_version": "1.0-draft",
+  "rubric_version": "2.0-draft",
   "interviewer_profile_id": "standard",
   "interviewer_profile_version": "1",
   "source_draft": "Agent-authored Real-Time Chat profile; not board-reviewed; ships unverified",
@@ -506,9 +506,9 @@
       "dimension": "Scoping & NFRs",
       "description": "Functional requirements are prioritized, user-visible, and relevant to send, receive, history, and presence.",
       "evidence_expected": "FR IDs, priorities, text; clarifications.",
-      "pass_looks_like": "At least two prioritized FRs covering send and receive, with history and presence present or deliberately deprioritized; capabilities, not technologies.",
-      "partial_looks_like": "FRs present but vague, unprioritized, or history/presence missing.",
-      "fail_looks_like": "Fewer than two FRs, or requirements prescribe implementation instead of capabilities."
+      "pass_looks_like": "At least two prioritized FRs cover send and receive; every user-visible capability named in the prompt, including history and presence, has an explicit FR that is present or deliberately deprioritized with a priority and rationale; requirements are capabilities, not technologies.",
+      "partial_looks_like": "FRs are present and at least two cover send and receive, but at least one user-visible prompt capability (such as history or presence) is absent from the FR list rather than recorded and deprioritized, or priorities are missing or ambiguous.",
+      "fail_looks_like": "Fewer than two FRs, a core flow (send or receive) is absent, or requirements prescribe implementation technologies or mechanisms instead of capabilities."
     },
     {
       "id": "scope.nfr_measurability",
@@ -524,72 +524,72 @@
       "dimension": "Scoping & NFRs",
       "description": "Assumptions are explicit where the problem is unspecified, and clarification answers stay grounded.",
       "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
-      "pass_looks_like": "Assumptions cover offline delivery, rate limiting, presence accuracy, or multi-region as needed; clarifications cite facts or say not specified.",
-      "partial_looks_like": "Some assumptions missing or a clarification contradicts a fact.",
-      "fail_looks_like": "Invents requirements or treats unspecified areas as fixed facts."
+      "pass_looks_like": "The assumptions state the design's position on offline delivery, rate limiting, presence behavior and accuracy, and deployment or multi-region scope; stating an area is out of scope counts; clarifications cite supporting facts or say not specified; no assumption or clarification contradicts a declared fact; asking no clarification questions is acceptable.",
+      "partial_looks_like": "Assumptions are present and none contradicts a declared fact, but at least one of the listed areas (offline delivery, rate limiting, presence behavior and accuracy, or deployment and multi-region scope) is left unstated in the assumptions, even if another artifact implies a choice, or a clarification is imprecise without contradicting a fact; if any listed area is unstated the status is partial regardless of how many other assumptions are present.",
+      "fail_looks_like": "An assumption or clarification contradicts a declared problem fact or a stated requirement, includes an assumption that rejects a core required behavior (such as ordering, durable acknowledgement, or deduplication), invents a requirement where the problem leaves an area unspecified, or treats an unspecified area as a fixed fact."
     },
     {
       "id": "scope.capacity",
       "dimension": "Scoping & NFRs",
       "description": "Capacity estimates are relevant, arithmetically consistent, and tied to design decisions.",
       "evidence_expected": "Estimate rows; graph annotations.",
-      "pass_looks_like": "Connection, message-rate, fan-out, and storage math consistent and used for partitioning, queue, or gateway choices.",
-      "partial_looks_like": "Estimates present but disconnected or with a minor arithmetic error.",
-      "fail_looks_like": "No meaningful estimate where the design needs one, or wildly inconsistent math."
+      "pass_looks_like": "Connection, message-rate, fan-out, and storage math is arithmetically correct and is used to justify a concrete design choice such as partitioning, queueing, or gateway sizing.",
+      "partial_looks_like": "Estimates are present and arithmetically correct within an order of magnitude, but are not tied to a design choice or only trivially acknowledge load.",
+      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a stated estimate or its shown arithmetic is internally inconsistent by a factor of 10 or more, or contradicts another stated figure or requirement in the submission or public prompt; a numerically correct estimate is never fail merely because it is disconnected."
     },
     {
       "id": "data.entities",
       "dimension": "Data Model & APIs",
       "description": "Core entities, identifiers, uniqueness, fields, relationships, and lifecycle are appropriate.",
       "evidence_expected": "Entity definitions.",
-      "pass_looks_like": "Channel, membership, and message entities with message_id, channel_id, sender_id, channel_seq, text, created_at; unique channel sequence; subscriptions/presence and retention modeled.",
-      "partial_looks_like": "Entities present but key/uniqueness, ordering, or presence model vague.",
-      "fail_looks_like": "No valid entity, or identifiers/uniqueness missing."
+      "pass_looks_like": "Channel, membership, and message entities exist with message_id, channel_id, sender_id, channel_seq, text, and created_at; the message has a unique per-channel sequence; subscriptions or delivery cursors, presence, and retention are modeled.",
+      "partial_looks_like": "Core entities and primary keys exist, but a required business key, uniqueness or ordering constraint (including a missing per-channel sequence or deduplication key), required field, or the cursor, membership, presence, or retention model is missing or vague.",
+      "fail_looks_like": "No core entity with a usable primary identifier exists, or the entity set cannot store the required channel, membership, and message records at all."
     },
     {
       "id": "data.api_coverage",
       "dimension": "Data Model & APIs",
       "description": "API operations cover the functional requirements and record supports_requirement_ids.",
       "evidence_expected": "API operation definitions and support fields.",
-      "pass_looks_like": "Send, receive stream, history, and presence operations exist; supports recorded for the relevant FRs.",
-      "partial_looks_like": "Operations exist but support links are missing or partial.",
-      "fail_looks_like": "A core operation is missing or coverage is not recorded at all."
+      "pass_looks_like": "Send, receive stream, history, and presence operations exist, every operation records supports_requirement_ids referring to an existing FR, and every FR is supported by at least one operation.",
+      "partial_looks_like": "All four core operations exist and at least one support link is recorded, but at least one operation omits supports_requirement_ids or links only part of the FRs it serves; if any core operation lacks supports_requirement_ids or any FR has no supporting operation, the status cannot be pass.",
+      "fail_looks_like": "A core operation is missing, or no operation records any supports_requirement_ids (coverage is not recorded at all)."
     },
     {
       "id": "data.contract_semantics",
       "dimension": "Data Model & APIs",
       "description": "Contract semantics are adequate: status codes, errors, idempotency, consistency, ordering, and auth assumptions.",
       "evidence_expected": "API operation definitions.",
-      "pass_looks_like": "Send idempotency with message_id, ack carrying channel_seq after durable acceptance, stream resume cursor, error semantics, and explicit auth assumptions.",
-      "partial_looks_like": "Semantics partly stated; idempotency or resume semantics ignored.",
-      "fail_looks_like": "Ambiguous or unsafe contract, such as retries duplicating messages or acks before durability."
+      "pass_looks_like": "The contract states every required semantic: send idempotency with message_id, an acknowledgement carrying channel_seq after durable acceptance, stream resume cursor and ordering, error semantics, and explicit auth assumptions.",
+      "partial_looks_like": "At least one required semantic is omitted, marked not specified, or only partly stated, but no stated behavior is explicitly unsafe or contradictory; omitted or unspecified information is partial, not fail.",
+      "fail_looks_like": "A stated contract behavior is explicitly unsafe or contradicts a declared fact or requirement, such as retries that duplicate messages, an acknowledgement before durability, or a stream without defined ordering or resume semantics; fail requires an explicit unsafe or contradictory statement, not merely an omission."
     },
     {
       "id": "arch.delivery_path",
       "dimension": "Architecture, Real-Time Delivery & Trade-offs",
       "description": "The send-to-receive path has clear responsibilities and flows from client through gateway, durable log, and fan-out to recipients.",
       "evidence_expected": "Nodes, edges, annotations, data flow.",
-      "pass_looks_like": "Send, durable append, fan-out, live delivery, and history paths are visible and consistent with the APIs.",
-      "partial_looks_like": "Main path present but durability, ordering authority, or component responsibility is unclear.",
-      "fail_looks_like": "The architecture cannot serve a stated FR or contradicts the APIs."
+      "pass_looks_like": "Send, durable append, fan-out, live delivery, and history paths are visible in the graph with a clear ordering authority and are consistent with the API operations; every core flow has a graph edge or path connecting the components it needs.",
+      "partial_looks_like": "All core flows have graph edges connecting their components, but durable append before acknowledgement, ordering authority, fan-out isolation, or component responsibility is absent or unclear; an existing database edge without a stated ordering authority or durable send path is partial, not pass.",
+      "fail_looks_like": "A core flow has no graph edge at all connecting its components (for example no edge from the service or API to storage for persistence, or no edge from the service to clients for delivery), or the graph directly contradicts an API contract; fail is not for a weak or implicit edge when the components are connected."
     },
     {
       "id": "arch.fanout_scaling",
       "dimension": "Architecture, Real-Time Delivery & Trade-offs",
       "description": "Fan-out and scaling constraints for large and hot channels are identified and addressed.",
       "evidence_expected": "Graph and annotations; capacity estimates; Deep Dive answers.",
-      "pass_looks_like": "Identifies fan-out amplification, per-channel sharding or partitioning, worker scaling, and large-channel isolation, tied to NFRs.",
-      "partial_looks_like": "Names a bottleneck but gives no mitigation or is inconsistent.",
-      "fail_looks_like": "No fan-out or scaling awareness despite a stress-relevant design."
+      "pass_looks_like": "Identifies fan-out amplification, per-channel sharding or partitioning, worker scaling, and large-channel isolation, and ties them to stated NFRs or scaling choices; every listed element must be directly evidenced.",
+      "partial_looks_like": "Identifies the fan-out, large-channel, or hot-channel bottleneck and names or proposes any mitigation or scaling step (such as adding servers, a broker, or a bigger machine), but leaves at least one required mitigation (online filtering, per-channel sharding, bounded queues, or large-channel isolation) absent or insufficient, or inconsistent with a stated NFR; a named mitigation that is insufficient is partial, not fail.",
+      "fail_looks_like": "The design shows no awareness of fan-out, large-channel, or hot-channel scaling constraints and proposes no mitigation or scaling step at all; fail requires absent awareness and no mitigation, not merely an insufficient mitigation."
     },
     {
       "id": "arch.reliability_reconnect",
       "dimension": "Architecture, Real-Time Delivery & Trade-offs",
       "description": "Gateway failure, reconnect storms, presence churn, and message replay are handled without losing acknowledged messages.",
       "evidence_expected": "Graph and annotations; Deep Dive answers; flow descriptions.",
-      "pass_looks_like": "Describes gateway failover, reconnect backoff, cursor resume, duplicate suppression, and bounded presence cleanup.",
-      "partial_looks_like": "Mentions reconnect but omits replay, deduplication, or thundering-herd handling.",
-      "fail_looks_like": "No failure or reconnect handling despite long-lived connections."
+      "pass_looks_like": "Handles node or gateway failure (for example stateless stream nodes or gateway failover), reconnect backoff or storm control, cursor resume or replay, duplicate suppression, and bounded presence cleanup with TTL expiry.",
+      "partial_looks_like": "At least one concrete recovery mechanism is explicitly defined (a named backoff or retry policy, cursor or sequence replay, duplicate suppression, or heartbeat/TTL lease expiry), but one or more required parts are missing or inconsistent; merely opening a persistent connection, mentioning reconnect, or clearing presence on connect/disconnect does not count as a concrete mechanism.",
+      "fail_looks_like": "No concrete failure or reconnect mechanism is explicitly defined despite long-lived connections; a bare mention of reconnect or presence, presence cleanup only on connect/disconnect without TTL or heartbeat expiry, or losing acknowledged messages on node failure is fail, not partial."
     },
     {
       "id": "arch.deep_dive_reasoning",
@@ -597,17 +597,17 @@
       "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
       "evidence_expected": "Candidate Deep Dive turns; graph changes.",
       "pass_looks_like": "Answers are concrete, acknowledge failure modes under stress scenarios, and update the design consistently.",
-      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
-      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+      "partial_looks_like": "Candidate reasoning is present and coherent with the submitted design, but is shallow, incomplete, ignores a stated NFR or failure mode, or defends a design defect without resolving it.",
+      "fail_looks_like": "No candidate reasoning was submitted, or the reasoning directly contradicts the candidate's own submitted design or graph (for example defends a different persistence or ordering mechanism than the one drawn) rather than merely being weak or defending a flawed design."
     },
     {
       "id": "arch.consistency",
       "dimension": "Architecture, Real-Time Delivery & Trade-offs",
       "description": "Artifacts agree across phases (FR to API to graph, NFR to design, assumptions to facts).",
       "evidence_expected": "Cross-artifact comparisons.",
-      "pass_looks_like": "IDs and claims line up; ordering, retention, and presence choices are reflected across artifacts.",
-      "partial_looks_like": "Minor drift.",
-      "fail_looks_like": "Material contradictions across artifacts."
+      "pass_looks_like": "Every FR, API, NFR, and assumption ID resolves, every core FR is supported by an API operation, and the graph and API describe the same ordering, delivery, retention, and presence behavior; no cross-artifact mismatch is present.",
+      "partial_looks_like": "At least one non-core cross-artifact mismatch exists: an FR lacks an API support link, or an artifact references an ID or field that does not exist in the artifact it cites; no core behavior is contradicted.",
+      "fail_looks_like": "Two artifacts make opposite claims about core behavior, ordering, durability, uniqueness, retention, acknowledgement, or presence, or a stated requirement directly contradicts a declared problem fact."
     }
   ],
   "allowed_quantities": [
