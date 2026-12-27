@@ -184,10 +184,12 @@ the registry effort.
    Schema, an example shape, and a sanitized failure summary (field locations
    and error types only — never values or prompt text). A second failure raises
    `GatewayError(MALFORMED_OUTPUT)`. Normalization may run again on the repair
-   output but does not consume the repair attempt. Domain-level tier-1 repair
+   output but does not consume the repair attempt. The judge's tier-1 repair
    calls keep the complete previous JSON in the repair history and use the same
    continuation handle so provider thinking state is replayed without leaking
-   provider-specific fields into domain modules.
+   provider-specific fields into domain modules. Deep Dive tier-1 repair calls
+   are outside this change and still truncate both copies of the previous JSON
+   to 8,000 characters.
 
 ## Reliability
 
