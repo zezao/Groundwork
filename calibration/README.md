@@ -111,7 +111,8 @@ Inputs and outputs:
   from `docs/walkthrough/`; each generates one probe and one follow-up.
 - `conformance/url_shortener/labeled.json` — the small labeled tier-2
   accept/reject set used for the false-positive and false-negative rates.
-- `reports/` — local report output (ignored by Git).
+- `reports/` — report output. A report cited by the verified-model registry or
+  a document is committed as evidence; other local runs may stay untracked.
 
 ## Judge calibration run (Milestone 2)
 

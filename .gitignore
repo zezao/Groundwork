@@ -13,8 +13,9 @@
 **/heldout/
 # Generated snapshot JSON is a local conversion output, not source
 calibration/generated/
-# Local conformance reports (counts only, but run output is not source)
-calibration/reports/
+# calibration/reports/ is deliberately not ignored: reports cited by the
+# verified-model registry and the calibration docs are committed evidence.
+# Other local runs may stay untracked.
 
 # Dependencies and build output
 node_modules/
