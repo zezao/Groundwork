@@ -209,13 +209,15 @@ def build_repair_messages(
     base: Sequence[ModelMessage], previous_json: str, violations: Iterable[str]
 ) -> tuple[ModelMessage, ...]:
     messages = list(base)
-    messages.append(ModelMessage(role="assistant", content=previous_json[:8_000]))
+    # Preserve the complete previous JSON; truncating mid-object leaves invalid
+    # repair history and can make the model continue or return malformed JSON.
+    messages.append(ModelMessage(role="assistant", content=previous_json))
     messages.append(
         ModelMessage(
             role="user",
             content=_REPAIR.format(
                 violations="; ".join(sorted(set(violations))) or "invalid output",
-                previous=previous_json[:8_000],
+                previous=previous_json,
             ),
         )
     )

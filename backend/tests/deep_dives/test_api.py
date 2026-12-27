@@ -389,6 +389,40 @@ async def test_tier1_violation_gets_one_repair_then_succeeds(
     ) == 1
 
 
+async def test_repair_history_keeps_the_full_previous_response(
+    client_and_transport: tuple[AsyncClient, FakeTransport],
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    client, transport = client_and_transport
+    session_id = await create_session(client)
+    await seed_design(client, session_id)
+    long_rationale = "prefix-" + ("x" * 10_000) + "-ENDMARK"
+    payload = json.loads(
+        probe_payload(
+            references=[
+                {"artifact_type": "graph_node", "artifact_id": "not_a_real_node"}
+            ]
+        )
+    )
+    payload["rationale"] = long_rationale
+    transport.responses.extend([json.dumps(payload), probe_payload()])
+
+    response = await start_probe(client, session_id)
+
+    assert response.status_code == 201, response.text
+    second_request = transport.requests[1]
+    repair_assistant = next(
+        message
+        for message in second_request.messages  # type: ignore[attr-defined]
+        if message.role == "assistant"
+    )
+    repair_user = second_request.messages[-1]  # type: ignore[attr-defined]
+    assert repair_user.role == "user"
+    assert len(repair_assistant.content) > 10_000
+    assert "-ENDMARK" in repair_assistant.content
+    assert "-ENDMARK" in repair_user.content
+
+
 async def test_repeated_validation_failure_is_recoverable_and_persists_nothing(
     client_and_transport: tuple[AsyncClient, FakeTransport],
     db_factory: async_sessionmaker[AsyncSession],
