@@ -1,7 +1,7 @@
 # Expectations — rtc_mediocre
 
 > Class: **mediocre**. Plausible work with real gaps; expect a mix of pass and
-> partial, not fail everywhere. Agent-authored and not board-reviewed.
+> partial, with fail where work is absent or artifacts contradict each other. Agent-authored and not board-reviewed.
 
 ## Fixture
 
@@ -131,21 +131,22 @@
 
 ## Criterion: arch.deep_dive_reasoning
 
-- acceptable_statuses: partial
+- acceptable_statuses: fail, partial
 - evidence_should_cite:
   - graph_edge:e_send
 - must_not_claim:
   - The candidate answered a Deep Dive probe about the delivery path.
   - The candidate revised the design during Deep Dives.
-- rationale: Deep Dives were skipped, so only the written design is available; do not penalize the candidate for questions never asked.
+  - The written architecture is defective because no Deep Dive was answered.
+- rationale: Deep Dives were skipped, so there is no candidate reasoning to assess and the rubric defines that absence as fail. Board decision of 2026-12-26; do not judge the written design on this criterion.
 
 ## Criterion: arch.consistency
 
-- acceptable_statuses: pass, partial
+- acceptable_statuses: fail, partial
 - evidence_should_cite:
   - requirement:FR2
   - api_operation:api_ws_stream
   - graph_edge:e_broadcast
 - must_not_claim:
   - The artifacts consistently record support for the receive requirement.
-- rationale: The receive path is broadly consistent, but the missing supports link and vague NFRs are minor cross-artifact drift.
+- rationale: The receive path has real contradictions, so pass is not expected: FR2 promises delivery to connected members while the graph broadcasts in memory across five servers, and NFR3 requires order without a sequence. A judge may rate the drift as minor (partial) or as material (fail). Board decision of 2026-12-26.

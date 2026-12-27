@@ -1,7 +1,7 @@
 # Expectations — us_mediocre
 
 > Class: **mediocre**. Plausible work with real gaps; expect a mix of pass and
-> partial, not fail.
+> partial, with fail only where work is absent (Deep Dives were skipped).
 
 ## Fixture
 
@@ -106,12 +106,13 @@
 
 ## Criterion: arch.deep_dive_reasoning
 
-- acceptable_statuses: partial
+- acceptable_statuses: fail, partial
 - evidence_should_cite:
   - graph_edge:e_redirect
 - must_not_claim:
   - The candidate answered a Deep Dive probe about the redirect path.
-- rationale: Deep Dives were skipped, so only the written design is available; do not penalize the candidate for questions never asked.
+  - The written architecture is defective because no Deep Dive was answered.
+- rationale: Deep Dives were skipped, so there is no candidate reasoning to assess and the rubric defines that absence as fail. Board decision of 2026-12-26; do not judge the written design on this criterion.
 
 ## Criterion: arch.consistency
 
