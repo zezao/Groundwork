@@ -57,7 +57,7 @@ from groundwork.contracts import (
     resolve_field,
 )
 from groundwork.evaluation.judge import JudgeCallStructure, build_projection
-from groundwork.evaluation.prompt import MAX_JUDGE_TOKENS
+from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION, MAX_JUDGE_TOKENS
 from groundwork.llm_gateway import (
     CapabilityTier,
     GatewayErrorCategory,
@@ -991,11 +991,47 @@ def test_checked_in_registry_records_real_time_chat_as_unverified() -> None:
     assert entry.verified is False
     assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
     assert entry.held_out_fixture_used is False
-    assert entry.report_path is None
+    assert entry.report_path is not None
+    assert entry.report_path.endswith(
+        "calibration-real-time-chat-20261226T194950Z.json"
+    )
     assert "agent-authored" in entry.notes
     assert "not reviewed by the board" in entry.notes
     assert "held-out" in entry.notes
     assert "unverified" in entry.notes
+
+
+@pytest.mark.parametrize(
+    "rubric_id", ["url-shortener-rubric", "real-time-chat-rubric"]
+)
+def test_checked_in_registry_records_the_current_prompt_as_unverified(
+    rubric_id: str,
+) -> None:
+    registry = load_registry()
+    status = resolve_calibration_status(
+        provider="deepseek",
+        model="deepseek-flash",
+        judge_prompt_version=JUDGE_PROMPT_VERSION,
+        rubric_id=rubric_id,
+        rubric_version="1.0-draft",
+        registry=registry,
+    )
+    assert status == "unverified"
+    entry = registry.lookup(
+        provider="deepseek",
+        model="deepseek-flash",
+        judge_prompt_version=JUDGE_PROMPT_VERSION,
+        rubric_id=rubric_id,
+        rubric_version="1.0-draft",
+    )
+    assert entry is not None
+    assert entry.verified is False
+    assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert entry.held_out_fixture_used is False
+    assert entry.report_path is not None
+    assert entry.report_path.endswith(".json")
+    assert "unverified" in entry.notes
+    assert "stability failed" in entry.notes
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:

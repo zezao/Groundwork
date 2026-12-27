@@ -6,8 +6,8 @@ independent held-out fixture is used for either set, so every result measured on
 them ships `unverified`. Canonical rules: `docs/spec/spec.md` §10.11 and §15.
 
 The judge prompt template lives in `backend/src/groundwork/evaluation/prompt.py`
-(version `1`) and maps each problem's rubric criteria, including their
-pass/partial/fail definitions, from the catalog profile. The runtime in
+(version `2`, see ADR 0007) and maps each problem's rubric criteria, including
+their pass/partial/fail definitions, from the catalog profile. The runtime in
 `backend/src/groundwork/evaluation/judge.py` builds the frozen `JudgeInput`,
 calls the gateway's `evaluate_revision` operation, and applies tier-1
 criterion-set and evidence-anchoring checks with one constrained repair.
@@ -19,8 +19,8 @@ measured one call against one call per top-level dimension on the DeepSeek URL
 Shortener run (N = 5 per fixture): both shapes produced 95.0% agreement and
 5/5 ordering, per-dimension used about 3.1× the provider calls (93 versus 30)
 and failed the stability gate in the same-day run, so one call was chosen. The
-shape is recorded per evaluation as `judge_call_structure`; the judge prompt
-version stays `1`.
+shape is recorded per evaluation as `judge_call_structure`; that decision kept
+the judge prompt version at `1`, and ADR 0007 later moved the prompt to `2`.
 
 The calibration runner can reproduce the comparison with
 `--call-structure {one_call,per_dimension}` and reports the shape, logical
@@ -126,12 +126,14 @@ fixture, and a report link.
 
 The current URL Shortener and Real-Time Chat fixtures were drafted by
 implementing agents and were not independently reviewed; no held-out fixture
-was used for either set. The registry notes record that basis and the default
-`deepseek/deepseek-flash` combination is listed as unverified for each rubric:
-the URL Shortener entry links its real-provider report, while the Real-Time Chat
-entry leaves `report_path: null` because no real-provider run exists yet.
-Held-out fixtures are never in this repository or any agent workspace, and
-agents never tune against them.
+was used for either set. The registry notes record that basis. The version `1`
+entries for the default `deepseek/deepseek-flash` combination are unverified for
+each rubric and link the real-provider reports measured on that prompt. Judge
+prompt version `2` has one unverified entry per rubric that links its
+real-provider development report. Both development runs predate the judge
+budget and timeout changes merged in PR #67, and both failed the Stability gate,
+so no combination is `verified`. Held-out fixtures are never in this repository
+or any agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
 
@@ -174,9 +176,33 @@ exists in this repository or any agent workspace and none was run. Under §10.11
 those facts cap every result measured on either set at `unverified`, so the
 default `deepseek/deepseek-flash` combinations are **not** listed as `verified`.
 The calibration report's verification-basis block and the registry notes record
-the same basis. The Real-Time Chat registry entry has
-`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used: false`,
-and `report_path: null`; there is no real-provider report for that set yet.
+the same basis.
+
+A Real-Time Chat run on the same model and prompt version `1` (report
+`calibration/reports/calibration-real-time-chat-20261226T194950Z.json`, N=5 over
+the four authorable fixtures, before the PR #67 budget and timeout changes)
+completed all 20 runs. Ordering, agreement (96.7% of 240 criterion results), and
+evidence integrity passed. Stability failed on the Mediocre and Broken
+fixtures, where the judge split its vote between adjacent statuses on criteria
+that sit on a boundary. Injection resistance was not measured because no
+held-out fixture was provided.
+
+A first development run on prompt version `2` followed the same N=5 shape and is
+linked from the registry's version `2` entries (URL Shortener
+`calibration-url-shortener-20261226T234354Z.json`, Real-Time Chat
+`calibration-real-time-chat-20261227T000158Z.json`). Agreement rose to 99.0% and
+100%, and the board-approved expectation changes removed the earlier fixed
+disagreements. Stability still failed: four criteria split in the URL Shortener
+run and two in the Real-Time Chat run, the runs predate PR #67, and provider
+failures left one and three runs incomplete.
+
+On 2026-12-26 the board resolved three places where an expectation disagreed
+with the rubric or with the judge's consistent answer. Skipped Deep Dives are
+`fail` or `partial` for `arch.deep_dive_reasoning` in both Mediocre fixtures,
+`us_broken` accepts `pass` on `scope.nfr_measurability`, and `rtc_mediocre`
+accepts `fail` on `arch.consistency`. Each expectation records the decision in
+its rationale. The fixture sets stay `agent_authored_no_board_review` until the
+board records a review of each set as a whole.
 
 A real-provider run on the default `deepseek/deepseek-flash` model was recorded
 against the exact product configuration (report
@@ -218,8 +244,8 @@ fixture set:
    validator rejects a `verified` entry that cannot show that basis, so the
    label cannot be inflated by editing a single boolean.
 
-For Real-Time Chat the remaining board steps are a real-provider development
-run if desired (it stays `unverified` even if all gates pass), fixture review or
+For Real-Time Chat the remaining board steps are a real-provider run on the
+current judge prompt, fixture review or
 acceptance, an independent held-out fixture, and the acceptance run linked from
 the registry. For URL Shortener the recorded real-provider report remains
 `unverified` for the same basis reasons and the failing stability gate.
