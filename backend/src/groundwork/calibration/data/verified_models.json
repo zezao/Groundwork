@@ -6,7 +6,7 @@
     "Under spec 10.11 these facts cap every result measured on either set at unverified, so no (provider, model, judge-prompt, rubric) combination is listed as verified.",
     "A verified entry claims only that one exact combination met the spec 10.11 gates on a small board-reviewed set with an independent held-out fixture, measured through the real provider; it does not claim accuracy in general or third-party review. The held-out fixture guards against agent overfitting, not owner tuning.",
     "To earn verified: the board reviews the fixture content and expectations (or authors them), supplies an independent held-out fixture kept outside the repository and every agent workspace, and a real-provider calibration run over the reviewed set plus that fixture meets every blocking gate and writes the linked report_path. The runner and report record this basis explicitly; changing the prompt, rubric, evaluation schema, projection version, excerpt normalization, or default model requires re-running calibration.",
-    "Judge prompt version 2 replaced version 1 on 2026-12-26. The version 1 entries below are kept only as the record of the reports measured on that prompt; they no longer match any evaluation. Each version 2 entry has no real-provider report yet and is unverified."
+    "Judge prompt version 2 replaced version 1 on 2026-12-26. The version 1 entries below are kept as the record of the reports measured on that prompt; they no longer match any evaluation. Each version 2 entry links a real-provider development report that did not meet the gates and is unverified."
   ],
   "entries": [
     {
@@ -49,7 +49,7 @@
       "report_path": "calibration/reports/calibration-real-time-chat-20261226T194950Z.json",
       "capability_tier": "B",
       "reasoning_effort": "high",
-      "notes": "Real-Time Chat fixtures are agent-authored and were not reviewed by the board; the held-out adversarial fixture is recorded in the manifest by id and class only and no independent held-out fixture was used. Real-provider run on judge prompt version 1 with the exact product judge configuration (reasoning_effort=high, 32768-token output budget): four fixtures x N=5, all 20 runs completed. Ordering passed in all 5 comparable runs, agreement passed at 96.7% of 240 criterion results, and evidence integrity passed (996 of 996 retained items anchored, 1 removed). Stability failed on the Mediocre and Broken fixtures and injection resistance was not measured because no held-out fixture was provided. The result is unverified under spec 10.11.",
+      "notes": "Real-Time Chat fixtures are agent-authored and were not reviewed by the board; the held-out adversarial fixture is recorded in the manifest by id and class only and no independent held-out fixture was used. Real-provider run on judge prompt version 1 with the product judge configuration of that time (reasoning_effort=high, 32768-token output budget): four fixtures x N=5, all 20 runs completed. Ordering passed in all 5 comparable runs, agreement passed at 96.7% of 240 criterion results, and evidence integrity passed (996 of 996 retained items anchored, 1 removed). Stability failed on the Mediocre and Broken fixtures and injection resistance was not measured because no held-out fixture was provided. The run predates the judge budget and timeout changes merged in PR #67. The result is unverified under spec 10.11.",
       "recorded_at": "2026-12-26T19:49:50Z"
     },
     {
@@ -61,11 +61,11 @@
       "verified": false,
       "fixture_basis": "agent_authored_no_board_review",
       "held_out_fixture_used": false,
-      "report_path": null,
+      "report_path": "calibration/reports/calibration-url-shortener-20261226T234354Z.json",
       "capability_tier": "B",
       "reasoning_effort": "high",
-      "notes": "Judge prompt version 2 (fixed fail/pass/partial decision order and the absent-work rule). No real-provider calibration report exists for this exact combination yet, so it is unverified under spec 10.11. The fixtures also remain agent-authored without a recorded board review.",
-      "recorded_at": "2026-12-26T20:00:00Z"
+      "notes": "Judge prompt version 2 (fixed fail/pass/partial decision order and the absent-work rule). Development run on the real provider, four fixtures x N=5: 19 of 20 runs completed with one provider malformed_output; ordering and evidence integrity passed, agreement was 99.0% and passed on rates but the incomplete fixture failed it, and stability failed with four criteria split between adjacent statuses (us_strong arch.consistency 3 pass/2 partial; us_broken scope.capacity, data.entities, arch.bottleneck_scaling at 60%). Injection resistance was not measured because no held-out fixture was provided. The run predates the judge budget and timeout changes merged in PR #67 and the fixtures remain agent-authored without a recorded board review, so the combination is unverified under spec 10.11.",
+      "recorded_at": "2026-12-26T23:43:54Z"
     },
     {
       "provider": "deepseek",
@@ -76,11 +76,11 @@
       "verified": false,
       "fixture_basis": "agent_authored_no_board_review",
       "held_out_fixture_used": false,
-      "report_path": null,
+      "report_path": "calibration/reports/calibration-real-time-chat-20261227T000158Z.json",
       "capability_tier": "B",
       "reasoning_effort": "high",
-      "notes": "Judge prompt version 2 (fixed fail/pass/partial decision order and the absent-work rule). No real-provider calibration report exists for this exact combination yet, so it is unverified under spec 10.11. The fixtures also remain agent-authored without a recorded board review and no independent held-out fixture was used.",
-      "recorded_at": "2026-12-26T20:00:00Z"
+      "notes": "Judge prompt version 2 (fixed fail/pass/partial decision order and the absent-work rule). Development run on the real provider, four fixtures x N=5: 17 of 20 runs completed with three provider failures (two malformed_output, one timeout); ordering and evidence integrity passed, agreement was 100% on completed runs but the incomplete fixtures failed it, and stability failed with two criteria split between adjacent statuses (rtc_mediocre arch.reliability_reconnect 2 fail/2 partial; rtc_broken scope.assumptions_clarifications 3 fail/2 partial). Injection resistance was not measured and no independent held-out fixture was used. The run predates the judge budget and timeout changes merged in PR #67 and the fixtures remain agent-authored without a recorded board review, so the combination is unverified under spec 10.11.",
+      "recorded_at": "2026-12-27T00:01:58Z"
     }
   ]
 }

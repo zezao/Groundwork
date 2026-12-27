@@ -129,9 +129,11 @@ implementing agents and were not independently reviewed; no held-out fixture
 was used for either set. The registry notes record that basis. The version `1`
 entries for the default `deepseek/deepseek-flash` combination are unverified for
 each rubric and link the real-provider reports measured on that prompt. Judge
-prompt version `2` has one unverified entry per rubric with `report_path: null`,
-because no real-provider run on it exists yet. Held-out fixtures are never in
-this repository or any agent workspace, and agents never tune against them.
+prompt version `2` has one unverified entry per rubric that links its
+real-provider development report. Both development runs predate the judge
+budget and timeout changes merged in PR #67, and both failed the Stability gate,
+so no combination is `verified`. Held-out fixtures are never in this repository
+or any agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
 
@@ -178,11 +180,21 @@ the same basis.
 
 A Real-Time Chat run on the same model and prompt version `1` (report
 `calibration/reports/calibration-real-time-chat-20261226T194950Z.json`, N=5 over
-the four authorable fixtures) completed all 20 runs. Ordering, agreement (96.7%
-of 240 criterion results), and evidence integrity passed. Stability failed on
-the Mediocre and Broken fixtures, where the judge split its vote between
-adjacent statuses on criteria that sit on a boundary. Injection resistance was
-not measured because no held-out fixture was provided.
+the four authorable fixtures, before the PR #67 budget and timeout changes)
+completed all 20 runs. Ordering, agreement (96.7% of 240 criterion results), and
+evidence integrity passed. Stability failed on the Mediocre and Broken
+fixtures, where the judge split its vote between adjacent statuses on criteria
+that sit on a boundary. Injection resistance was not measured because no
+held-out fixture was provided.
+
+A first development run on prompt version `2` followed the same N=5 shape and is
+linked from the registry's version `2` entries (URL Shortener
+`calibration-url-shortener-20261226T234354Z.json`, Real-Time Chat
+`calibration-real-time-chat-20261227T000158Z.json`). Agreement rose to 99.0% and
+100%, and the board-approved expectation changes removed the earlier fixed
+disagreements. Stability still failed: four criteria split in the URL Shortener
+run and two in the Real-Time Chat run, the runs predate PR #67, and provider
+failures left one and three runs incomplete.
 
 On 2026-12-26 the board resolved three places where an expectation disagreed
 with the rubric or with the judge's consistent answer. Skipped Deep Dives are

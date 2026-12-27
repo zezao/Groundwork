@@ -1028,8 +1028,10 @@ def test_checked_in_registry_records_the_current_prompt_as_unverified(
     assert entry.verified is False
     assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
     assert entry.held_out_fixture_used is False
-    assert entry.report_path is None
-    assert "No real-provider calibration report" in entry.notes
+    assert entry.report_path is not None
+    assert entry.report_path.endswith(".json")
+    assert "unverified" in entry.notes
+    assert "stability failed" in entry.notes
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:

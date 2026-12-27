@@ -50,7 +50,8 @@ renumbered.
   evaluation, so the default combination resolves to `unverified` until a
   real-provider run on version `2` is recorded (spec §10.11). The registry
   keeps the version `1` entries as the record of the reports measured on that
-  prompt and lists one unverified version `2` entry per rubric.
+  prompt and lists one version `2` entry per rubric, unverified, linking its
+  real-provider development report.
 - Both problems must be re-calibrated on the real provider. The change was
   drafted from the in-repo fixtures and reports only; no agent reads or tunes
   against a held-out fixture.
