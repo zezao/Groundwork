@@ -1,7 +1,7 @@
 # 0008 — Judge rubric version 2: observable status boundaries
 
-- Status: **Proposed** (the board accepts it by merging the pull request that
-  adds this record, per spec §17.5)
+- Status: **Accepted** (board approved by merging PR #70 on 2026-12-27 per
+  spec §17.5)
 - Date: 2026-12-27
 - Owner: Backend Engineer
 
