@@ -107,12 +107,14 @@ compatible with the sharpened boundaries.
 
 - Registry entries keyed to rubric version `1.0-draft` stop matching an
   evaluation and remain as the record of earlier reports. New unverified
-  entries are added for rubric version `2.0-draft` with prompt version `2`,
-  linking the real-provider reports. Nothing becomes `verified`; the fixtures
-  remain agent-authored with no held-out fixture used.
+  entries are added for rubric version `2.0-draft` with prompt version `3`
+  (ADR 0009), linking the real-provider reports. Nothing becomes `verified`;
+  the fixtures remain agent-authored with no held-out fixture used.
+- Both the current `2.0-draft` profiles and the archived `1.0-draft` profiles
+  stay bundled; pinned sessions resolve their exact pinned versions so older
+  sessions can still finish work and read completed scorecards.
 - Both problem sets are re-calibrated on the real provider. Held-out fixtures
   are not read or tuned against.
 - This ADR and the rubric edits are frozen-contract changes reviewed by the
-  board under spec §17.5. If Stability still fails, the next candidate is a
-  prompt-level tie-breaking rule (prompt version `3`); no gate value is
-  loosened by this decision.
+  board under spec §17.5. Prompt version `3` supplies the literal boundary
+  tie-breakers in ADR 0009; no gate value is loosened by this decision.

@@ -29,8 +29,10 @@ from .profile import (
     validate_problem_profile,
 )
 from .service import (
+    UnknownPinnedProblemError,
     UnknownProblemError,
     get_problem,
+    get_problem_for_pins,
     list_problems,
 )
 
@@ -49,10 +51,12 @@ __all__ = [
     "RubricCriterion",
     "StressScenario",
     "UnknownInterviewerProfileError",
+    "UnknownPinnedProblemError",
     "UnknownProblemError",
     "UnspecifiedArea",
     "get_interviewer_profile",
     "get_problem",
+    "get_problem_for_pins",
     "list_interviewer_profiles",
     "list_problems",
     "parse_problem_profile",

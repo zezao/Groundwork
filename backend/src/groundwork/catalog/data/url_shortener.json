@@ -475,7 +475,7 @@
       "evidence_expected": "Estimate rows; graph annotations.",
       "pass_looks_like": "Redirect and create math is arithmetically correct and is used to justify a concrete design choice such as caching, queueing, or partitioning.",
       "partial_looks_like": "Estimates are present and arithmetically correct within an order of magnitude, but are not tied to a design choice or only trivially acknowledge load.",
-      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a directly stated estimate is off by a factor of 10 or more from the declared baseline, or a stated estimate contradicts a declared fact; a numerically correct estimate is never fail merely because it is disconnected."
+      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a stated estimate or its shown arithmetic is internally inconsistent by a factor of 10 or more, or contradicts another stated figure or requirement in the submission or public prompt; a numerically correct estimate is never fail merely because it is disconnected."
     },
     {
       "id": "data.entities",
@@ -511,7 +511,7 @@
       "evidence_expected": "Nodes, edges, annotations, data flow.",
       "pass_looks_like": "Create, redirect, and analytics paths are visible in the graph and consistent with the API operations; every core flow has a graph edge or path connecting the components it needs.",
       "partial_looks_like": "All core flows have graph paths matching the APIs, but component responsibility, analytics isolation, durability, ordering authority, or ability to meet a stated NFR is unclear or compromised.",
-      "fail_looks_like": "A core flow has no graph edge or path capable of carrying it (for example no write/create edge to storage or no read/history edge from storage), or the graph directly contradicts an API contract."
+      "fail_looks_like": "A core flow has no graph edge or path capable of carrying it (for example no write/create edge to storage or no read/lookup edge to storage), or the graph directly contradicts an API contract."
     },
     {
       "id": "arch.bottleneck_scaling",

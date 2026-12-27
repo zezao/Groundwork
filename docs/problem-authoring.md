@@ -54,10 +54,11 @@ agent-authored; see "Calibration fixture basis" below for what that means for
 the `verified` label.
 
 - **Identity and versions.** `problem_id: real-time-chat`, title `Real-Time
-  Chat`, difficulty `medium`; `problem_version`, `knowledge_profile_id`/
-  `knowledge_profile_version` are `1.0-draft`; `rubric_id` is
-  `real-time-chat-rubric` with `rubric_version` `2.0-draft` (ADR 0008);
-  interviewer profile `standard` version `1`.
+  Chat`, difficulty `medium`; `problem_version` and
+  `knowledge_profile_version` are `1.0-draft`, and `knowledge_profile_id` is
+  `real-time-chat-kp`; `rubric_id` is `real-time-chat-rubric` with
+  `rubric_version` `2.0-draft` (ADR 0008); interviewer profile `standard`
+  version `1`.
 - **Public prompt.** Design a real-time chat service where users can join
   channels and exchange messages instantly across devices, see recent message
   history, and see presence status.
@@ -122,7 +123,9 @@ manifest records only its ID and class. The agent-authored fixtures are
 Under spec §10.11 this basis caps every result measured on this set at
 `unverified`. The profile ships with an `unverified` registry entry
 (`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used:
-false`, `report_path: null`) and no `verified` claim. To change that, the board
+false`) that links its real-provider report
+`calibration/reports/calibration-real-time-chat-20261227T182336Z.json`, and
+makes no `verified` claim. To change that, the board
 must review or accept the fixtures and expectations, provide an independent
 held-out fixture kept outside the repository and every agent workspace, and run
 a real-provider calibration that meets every blocking §10.11 gate and writes a

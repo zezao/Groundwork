@@ -218,7 +218,10 @@ the `1.0-draft` rubrics:
 
 The rubric version `2.0-draft` boundaries (ADR 0008) and prompt version `3`
 literal boundary tie-breakers (ADR 0009) were then calibrated in N = 5
-development runs without touching fixtures, expectations, or gates. Two
+development runs without touching fixtures, expectations, or gates. Both the
+current `2.0-draft` profiles and the archived `1.0-draft` profiles remain
+bundled so sessions pinned to the earlier rubric can still finish work and read
+completed scorecards. Two
 intermediate prompt/rubric combinations still left boundary splits, which were
 resolved by tightening the same status-boundary wording (not by relaxing a
 gate). The final runs on prompt version `3` + rubric version `2.0-draft`:

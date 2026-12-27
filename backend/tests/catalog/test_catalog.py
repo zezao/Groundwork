@@ -9,6 +9,7 @@ import pytest
 from httpx import AsyncClient
 from pydantic import ValidationError
 
+from groundwork.catalog import UnknownPinnedProblemError, get_problem_for_pins
 from groundwork.catalog.profile import (
     PROFILE_SCHEMA_VERSION,
     CatalogValidationError,
@@ -80,6 +81,33 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
         "availability_and_failure_handling",
         "capacity",
     ]
+
+
+def test_archived_rubric_versions_resolve_for_pinned_sessions() -> None:
+    for problem_id, knowledge_profile_id, rubric_id, criteria_count in [
+        ("url-shortener", "url-shortener-kp", "url-shortener-rubric", 11),
+        ("real-time-chat", "real-time-chat-kp", "real-time-chat-rubric", 12),
+    ]:
+        profile = get_problem_for_pins(
+            problem_id=problem_id,
+            problem_version="1.0-draft",
+            knowledge_profile_id=knowledge_profile_id,
+            knowledge_profile_version="1.0-draft",
+            rubric_id=rubric_id,
+            rubric_version="1.0-draft",
+        )
+        assert profile.rubric_version == "1.0-draft"
+        assert len(profile.rubric_criteria) == criteria_count
+
+    with pytest.raises(UnknownPinnedProblemError):
+        get_problem_for_pins(
+            problem_id="url-shortener",
+            problem_version="1.0-draft",
+            knowledge_profile_id="url-shortener-kp",
+            knowledge_profile_version="1.0-draft",
+            rubric_id="url-shortener-rubric",
+            rubric_version="0.0-unknown",
+        )
 
 
 def test_profile_rejects_a_stress_scenario_below_its_multiplier() -> None:

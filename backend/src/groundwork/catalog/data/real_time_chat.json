@@ -535,7 +535,7 @@
       "evidence_expected": "Estimate rows; graph annotations.",
       "pass_looks_like": "Connection, message-rate, fan-out, and storage math is arithmetically correct and is used to justify a concrete design choice such as partitioning, queueing, or gateway sizing.",
       "partial_looks_like": "Estimates are present and arithmetically correct within an order of magnitude, but are not tied to a design choice or only trivially acknowledge load.",
-      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a directly stated estimate is off by a factor of 10 or more from the declared baseline, or a stated estimate contradicts a declared fact; a numerically correct estimate is never fail merely because it is disconnected."
+      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a stated estimate or its shown arithmetic is internally inconsistent by a factor of 10 or more, or contradicts another stated figure or requirement in the submission or public prompt; a numerically correct estimate is never fail merely because it is disconnected."
     },
     {
       "id": "data.entities",
