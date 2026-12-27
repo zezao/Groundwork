@@ -192,6 +192,7 @@ async def test_litellm_transport_makes_one_call_to_the_configured_target(
     assert call["base_url"] == _BASE_URL
     assert call["api_key"] == CANARY_KEY
     assert call["timeout"] == 5.0
+    assert call["max_retries"] == 0
     assert call["response_format"] == {"type": "json_object"}
     # The key is passed per call, never smuggled through the messages.
     assert CANARY_KEY not in repr(call["messages"])

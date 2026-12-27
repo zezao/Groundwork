@@ -143,10 +143,15 @@ share one source of truth:
 
 - `deepseek-chat` keeps the 4,096-token judge budget (`MAX_JUDGE_TOKENS`) and
   sends no reasoning effort.
-- `deepseek-flash` sends `reasoning_effort=high` with a 32,768-token budget.
-- `deepseek-reasoner` gets the 32,768-token budget and relies on its default
+- `deepseek-flash` sends `reasoning_effort=high` with a 65,536-token budget.
+- `deepseek-reasoner` gets the 65,536-token budget and relies on its default
   thinking mode, so the product sends no extra effort.
 - An unlisted or Custom model keeps the operation default and sends no effort.
+
+The 65,536-token budget matches DeepSeek's default thinking-mode allowance so a
+high-reasoning response is not truncated by the completion cap. The judge also
+passes a 300 s per-attempt timeout (`JUDGE_TIMEOUT_SECONDS`) for the same
+operation; the gateway's 60 s default remains in place for interactive calls.
 
 The judge resolves the target, asks the gateway's registry for the selected
 model's capability data, applies it to the target (effort) and the call
@@ -174,22 +179,27 @@ the registry effort.
 2. **Parse + validate** against the operation's result model. Unknown fields are
    rejected (contract models are `extra="forbid"`).
 3. **One constrained repair** on a malformed result: resend the conversation
-   with the bad output (and its opaque provider continuation, when present) and
-   a repair instruction containing the JSON Schema, an example shape, and a
-   sanitized failure summary (field locations and error types only — never
-   values or prompt text). A second failure raises
+   with the full bad output (never truncated mid-JSON; and its opaque provider
+   continuation, when present) and a repair instruction containing the JSON
+   Schema, an example shape, and a sanitized failure summary (field locations
+   and error types only — never values or prompt text). A second failure raises
    `GatewayError(MALFORMED_OUTPUT)`. Normalization may run again on the repair
    output but does not consume the repair attempt. Domain-level tier-1 repair
-   calls use the same continuation handle so provider thinking state is replayed
-   without leaking provider-specific fields into domain modules.
+   calls keep the complete previous JSON in the repair history and use the same
+   continuation handle so provider thinking state is replayed without leaking
+   provider-specific fields into domain modules.
 
 ## Reliability
 
-- Default per-call timeout: 60 s (configurable at construction).
+- Default per-call timeout: 60 s (configurable at construction, and overridable
+  per named operation with `timeout_seconds`). The judge uses a 300 s timeout
+  for its high-reasoning batch call.
 - Bounded provider retries: at most 3 attempts, default 2. Only retryable
   categories are retried (`rate_limit`, `timeout`, `provider_unavailable`);
   authentication, unsupported capability, and malformed output are not. A
-  provider `retry_after` is honored up to 10 s.
+  provider `retry_after` is honored up to 10 s. LiteLLM's own SDK-level retries
+  are disabled (`max_retries=0`), so the gateway's attempt bound is the only
+  retry policy.
 - Provider failures are recoverable and never discard a saved candidate answer;
   callers decide how to surface them.
 

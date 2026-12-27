@@ -92,18 +92,20 @@ for a comparison run.
 `deepseek-flash` is supported: the configured provider's model list reports
 `deepseek-flash` (DeepSeek-V4.1-Flash) with effort levels `low`, `high`, and
 `max` (default `high`). The registry records `reasoning_effort=high` and a
-32,768-token budget for it, so the product judge sends:
+65,536-token budget for it, so the product judge sends:
 
 ```
 model: deepseek/deepseek-flash
 reasoning_effort: high   # -> provider thinking={"type":"enabled"}
-max_tokens: 32768
+max_tokens: 65536
 ```
 
-The gateway records the model, capability tier (B), reasoning level, and the
-judge output-token budget in the report. Thinking tokens count against the
-completion budget, so a reasoning model gets more headroom than the default
-4,096 that `deepseek-chat` keeps; the effective value is recorded in the report.
+The judge also uses a 300 s per-attempt timeout (`JUDGE_TIMEOUT_SECONDS`) so a
+high-reasoning call is not aborted by the gateway's 60 s default. The gateway
+records the model, capability tier (B), reasoning level, and the judge
+output-token budget in the report. Thinking tokens count against the completion
+budget, so a reasoning model gets more headroom than the default 4,096 that
+`deepseek-chat` keeps; the effective value is recorded in the report.
 **Real provider calls stay out of CI.** CI runs the same runner against a
 canned transport (`backend/tests/calibration/test_judge_calibration.py`) and
 validates the fixture and report schemas offline.
@@ -181,7 +183,8 @@ against the exact product configuration (report
 `calibration/reports/calibration-url-shortener-20261210T020133Z.json`, N=5 over
 the four authorable fixtures). The judge derived its call shape from the
 registry with no CLI override: `reasoning_effort=high` and a 32,768-token
-output budget. All 20 judge runs completed with no `malformed_output`. Ordering
+output budget (the registry budget at the time; the current registry gives
+65,536). All 20 judge runs completed with no `malformed_output`. Ordering
 passed in all 5 comparable runs and the Unconventional fixture was never below
 Mediocre. Agreement passed at 93.6% of 220 criterion results, with every
 fixture at or above the 80% threshold. Evidence integrity passed (827 of 827

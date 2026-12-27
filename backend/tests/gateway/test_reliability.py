@@ -94,6 +94,26 @@ async def test_timeout_is_passed_to_the_transport() -> None:
     assert transport.requests[0].timeout_seconds == 12.5
 
 
+async def test_operation_timeout_overrides_the_gateway_default() -> None:
+    gateway, transport = _gateway([payload_json(PROBE)], timeout_seconds=30.0)
+    await gateway.generate_deep_dive_probe(
+        make_target(), messages(), timeout_seconds=300.0
+    )
+
+    assert transport.requests[0].timeout_seconds == 300.0
+
+
+async def test_invalid_operation_timeout_is_rejected_before_transport() -> None:
+    gateway, transport = _gateway([payload_json(PROBE)])
+
+    with pytest.raises(ValueError):
+        await gateway.evaluate_revision(
+            make_target(), messages(), timeout_seconds=0.0
+        )
+
+    assert transport.requests == []
+
+
 def test_attempt_bound_is_validated() -> None:
     with pytest.raises(ValueError):
         LLMGateway(FakeTransport([]), make_registry(CapabilityTier.C), max_transport_attempts=0)

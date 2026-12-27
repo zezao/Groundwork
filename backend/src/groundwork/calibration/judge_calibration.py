@@ -110,8 +110,9 @@ DEFAULT_RUNS = 5
 #: Reasoning models spend completion tokens on the thinking chain, so the
 #: normal judge budget (``MAX_JUDGE_TOKENS``) can truncate the JSON before it is
 #: emitted. Calibration runs that request a reasoning effort get this larger
-#: output budget unless the caller overrides it.
-DEFAULT_REASONING_OUTPUT_TOKENS = 32_768
+#: output budget (the provider's default thinking-mode budget) unless the
+#: caller overrides it.
+DEFAULT_REASONING_OUTPUT_TOKENS = 65_536
 DEFAULT_SET_DIR = Path("calibration/fixtures/url_shortener")
 DEFAULT_REPORT_DIR = Path("calibration/reports")
 

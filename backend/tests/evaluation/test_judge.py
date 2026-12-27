@@ -43,6 +43,7 @@ from groundwork.contracts import (
     TurnRole,
     build_design_context_projection,
 )
+from groundwork.evaluation.judge import JUDGE_TIMEOUT_SECONDS
 from groundwork.evaluation.prompt import build_judge_messages
 from groundwork.evaluation.service import EvaluatorPreview
 from groundwork.llm_gateway import (
@@ -150,6 +151,9 @@ async def test_judge_output_is_complete_and_recorded(
     assert record.rubric_id == "url-shortener-rubric"
     assert record.design_context_fingerprint
 
+    # The judge uses the extended batch timeout rather than the 60 s gateway default.
+    assert transport.requests[0].timeout_seconds == JUDGE_TIMEOUT_SECONDS  # type: ignore[attr-defined]
+
     # The prompt mapped the full URL Shortener rubric and the safety rules.
     system = transport.requests[0].messages[0].content  # type: ignore[attr-defined]
     for criterion_id in CRITERION_IDS:
@@ -198,6 +202,38 @@ async def test_one_repair_fixes_unanchored_evidence(
     assert result["evidence"]["repair_attempted"] is True
     assert result["evidence"]["removed"] == 0
     assert result["evidence"]["retained"] == result["evidence"]["total"]
+
+
+@pytest.mark.asyncio
+async def test_domain_repair_keeps_the_full_previous_response(
+    migrated_settings: AppSettings,
+    db_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    long_rationale = "prefix-" + ("x" * 10_000) + "-ENDMARK"
+    items = [criterion(cid) for cid in CRITERION_IDS]
+    items[0] = criterion(
+        "scope.requirement_focus",
+        evidence=unanchored_evidence(),
+        rationale=long_rationale,
+    )
+    transport = FakeTransport([judge_payload(items), judge_payload()])
+    async with _app_client(migrated_settings, transport) as client:
+        session_id = await create_session(client)
+        await seed_design(client, session_id)
+        response = await submit(client, session_id)
+        assert response.status_code == 201, response.text
+
+    second_request = transport.requests[1]
+    repair_assistant = next(
+        message
+        for message in second_request.messages  # type: ignore[attr-defined]
+        if message.role == "assistant"
+    )
+    repair_user = second_request.messages[-1]  # type: ignore[attr-defined]
+    assert repair_user.role == "user"
+    assert len(repair_assistant.content) > 10_000
+    assert "-ENDMARK" in repair_assistant.content
+    assert "-ENDMARK" in repair_user.content
 
 
 @pytest.mark.asyncio

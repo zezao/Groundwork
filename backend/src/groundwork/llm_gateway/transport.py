@@ -244,6 +244,9 @@ class LiteLLMTransport:
             "api_key": request.api_key,
             "temperature": request.temperature,
             "timeout": request.timeout_seconds,
+            # The gateway owns the single bounded retry policy; do not let
+            # LiteLLM/OpenAI SDK retries run underneath each transport attempt.
+            "max_retries": 0,
         }
         if request.base_url:
             kwargs["base_url"] = request.base_url

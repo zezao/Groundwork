@@ -50,7 +50,6 @@ ResultT = TypeVar("ResultT", bound=BaseModel)
 SleepFunction = Callable[[float], Awaitable[None]]
 
 _MAX_TRANSPORT_ATTEMPTS = 3
-_MAX_REPAIRED_OUTPUT_CHARS = 8_000
 
 
 class ModelTarget(BaseModel):
@@ -160,6 +159,7 @@ class LLMGateway:
         temperature: float = 0.0,
         max_tokens: int | None = None,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float | None = None,
     ) -> OperationResult[ClarificationAnswerResult]:
         return await self._invoke(
             OperationName.ANSWER_CLARIFICATION,
@@ -169,6 +169,7 @@ class LLMGateway:
             temperature=temperature,
             max_tokens=max_tokens,
             repair_continuation=repair_continuation,
+            timeout_seconds=timeout_seconds,
         )
 
     async def generate_deep_dive_probe(
@@ -180,6 +181,7 @@ class LLMGateway:
         max_tokens: int | None = None,
         allow_repair: bool = True,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float | None = None,
     ) -> OperationResult[ProbeGenerationResult]:
         return await self._invoke(
             OperationName.GENERATE_DEEP_DIVE_PROBE,
@@ -190,6 +192,7 @@ class LLMGateway:
             max_tokens=max_tokens,
             allow_repair=allow_repair,
             repair_continuation=repair_continuation,
+            timeout_seconds=timeout_seconds,
         )
 
     async def continue_deep_dive(
@@ -201,6 +204,7 @@ class LLMGateway:
         max_tokens: int | None = None,
         allow_repair: bool = True,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float | None = None,
     ) -> OperationResult[FollowUpResult]:
         return await self._invoke(
             OperationName.CONTINUE_DEEP_DIVE,
@@ -211,6 +215,7 @@ class LLMGateway:
             max_tokens=max_tokens,
             allow_repair=allow_repair,
             repair_continuation=repair_continuation,
+            timeout_seconds=timeout_seconds,
         )
 
     async def evaluate_revision(
@@ -222,6 +227,7 @@ class LLMGateway:
         max_tokens: int | None = None,
         allow_repair: bool = True,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float | None = None,
     ) -> OperationResult[JudgeOutput]:
         return await self._invoke(
             OperationName.EVALUATE_REVISION,
@@ -232,6 +238,7 @@ class LLMGateway:
             max_tokens=max_tokens,
             allow_repair=allow_repair,
             repair_continuation=repair_continuation,
+            timeout_seconds=timeout_seconds,
         )
 
     async def _invoke(
@@ -245,8 +252,14 @@ class LLMGateway:
         max_tokens: int | None,
         allow_repair: bool = True,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float | None = None,
     ) -> OperationResult[ResultT]:
         started = time.perf_counter()
+        if timeout_seconds is not None and timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        effective_timeout = (
+            self._timeout_seconds if timeout_seconds is None else timeout_seconds
+        )
         self._invocation_counts[operation] += 1
         provider = self._registry.find(target.provider_id)
         if provider is None or not provider.enabled:
@@ -290,6 +303,7 @@ class LLMGateway:
                 temperature,
                 max_tokens,
                 repair_continuation=continuation,
+                timeout_seconds=effective_timeout,
             )
             transport_attempts += used
             normalized = normalize_payload(response.content)
@@ -356,6 +370,7 @@ class LLMGateway:
         max_tokens: int | None,
         *,
         repair_continuation: RepairContinuation | None = None,
+        timeout_seconds: float,
     ) -> tuple[TransportResponse, int]:
         attempts = 0
         while True:
@@ -370,7 +385,7 @@ class LLMGateway:
                 temperature=temperature,
                 max_tokens=max_tokens,
                 reasoning_effort=target.reasoning_effort,
-                timeout_seconds=self._timeout_seconds,
+                timeout_seconds=timeout_seconds,
                 repair_continuation=repair_continuation,
             )
             try:
@@ -444,12 +459,9 @@ class LLMGateway:
     ) -> tuple[ModelMessage, ...]:
         messages = list(base_messages)
         if raw_output.strip():
-            messages.append(
-                ModelMessage(
-                    role="assistant",
-                    content=raw_output[:_MAX_REPAIRED_OUTPUT_CHARS],
-                )
-            )
+            # Keep the full provider response: truncating JSON mid-object
+            # leaves an invalid assistant turn in the repair history.
+            messages.append(ModelMessage(role="assistant", content=raw_output))
         messages.append(
             ModelMessage(
                 role="user",

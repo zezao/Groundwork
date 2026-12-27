@@ -59,6 +59,11 @@ from groundwork.llm_gateway import (
 
 EVALUATION_SCHEMA_VERSION = 1
 
+#: Per-attempt provider timeout for the judge call. High-reasoning calls with
+#: the model's larger output budget can take longer than the gateway's 60 s
+#: default; the judge is a batch operation, so it allows a wider bound.
+JUDGE_TIMEOUT_SECONDS = 300.0
+
 _CRITERION_UNKNOWN = "criterion.unknown"
 _CRITERION_DUPLICATE = "criterion.duplicate"
 _CRITERION_MISSING = "criterion.missing"
@@ -479,6 +484,7 @@ class JudgeRunner:
                 max_tokens=settings.max_output_tokens,
                 allow_repair=allow_repair,
                 repair_continuation=repair_continuation,
+                timeout_seconds=JUDGE_TIMEOUT_SECONDS,
             )
         except GatewayError as exc:
             raise EvaluationProviderError(
