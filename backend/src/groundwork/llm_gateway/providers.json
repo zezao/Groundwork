@@ -24,14 +24,14 @@
           "capability_tier": "B",
           "suggested": true,
           "reasoning_effort": "high",
-          "max_output_tokens": 32768
+          "max_output_tokens": 65536
         },
         {
           "model_id": "deepseek-reasoner",
           "display_name": "DeepSeek Reasoner",
           "capability_tier": "B",
           "suggested": false,
-          "max_output_tokens": 32768
+          "max_output_tokens": 65536
         }
       ]
     },

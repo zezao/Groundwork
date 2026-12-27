@@ -148,7 +148,7 @@ def _reasoning_registry() -> ProviderRegistry:
                         display_name="Reasoning Test Model",
                         capability_tier=CapabilityTier.B,
                         reasoning_effort="high",
-                        max_output_tokens=32_768,
+                        max_output_tokens=65_536,
                     )
                 ],
             )
@@ -902,10 +902,10 @@ async def test_reasoning_model_gets_registry_budget_and_effort_by_default() -> N
     )
 
     assert report.reasoning_effort == "high"
-    assert report.judge_max_output_tokens == 32_768
+    assert report.judge_max_output_tokens == 65_536
     assert transport.requests
     assert all(
-        getattr(request, "max_tokens", None) == 32_768
+        getattr(request, "max_tokens", None) == 65_536
         for request in transport.requests
     )
     assert all(

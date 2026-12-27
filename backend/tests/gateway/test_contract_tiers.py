@@ -136,6 +136,23 @@ async def test_repair_replays_transient_reasoning_content() -> None:
     assert reasoning not in repr(transport.requests[0])
 
 
+async def test_repair_history_is_not_truncated_mid_json() -> None:
+    long_malformed = '{"broken": "' + ("x" * 12_000)
+    gateway, transport = _gateway(
+        CapabilityTier.B, [long_malformed, payload_json(PROBE)]
+    )
+
+    result = await gateway.generate_deep_dive_probe(make_target(), messages())
+
+    second_request = transport.requests[1]
+    assistant_message = next(
+        message for message in second_request.messages if message.role == "assistant"
+    )
+    assert result.metadata.repair_attempted is True
+    assert assistant_message.content == long_malformed
+    assert len(assistant_message.content) > 8_000
+
+
 @pytest.mark.parametrize("tier", list(CapabilityTier))
 async def test_repair_failure_is_a_recoverable_malformed_error(
     tier: CapabilityTier,

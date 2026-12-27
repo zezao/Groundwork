@@ -59,11 +59,11 @@ def test_reasoning_capability_data_is_read_per_model() -> None:
     deepseek = get_registry().get("deepseek")
 
     assert deepseek.reasoning_effort("deepseek-flash") == "high"
-    assert deepseek.max_output_tokens("deepseek-flash") == 32_768
+    assert deepseek.max_output_tokens("deepseek-flash") == 65_536
     # A reasoning model that thinks by default still gets output headroom but
     # does not need the product to request an effort.
     assert deepseek.reasoning_effort("deepseek-reasoner") is None
-    assert deepseek.max_output_tokens("deepseek-reasoner") == 32_768
+    assert deepseek.max_output_tokens("deepseek-reasoner") == 65_536
     # A non-reasoning model keeps the operation default.
     assert deepseek.reasoning_effort("deepseek-chat") is None
     assert deepseek.max_output_tokens("deepseek-chat") is None
