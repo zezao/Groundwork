@@ -13,7 +13,7 @@
 | knowledge_profile_id | url-shortener-kp |
 | knowledge_profile_version | 1.0-draft |
 | rubric_id | url-shortener-rubric |
-| rubric_version | 1.0-draft |
+| rubric_version | 2.0-draft |
 | interviewer_profile_id | standard |
 | interviewer_profile_version | 1 |
 | graph_schema_version | 1 |

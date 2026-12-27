@@ -42,6 +42,8 @@ def test_bundled_catalog_contains_url_shortener() -> None:
     profile = get_problem("url-shortener")
     assert profile.title == "URL Shortener"
     assert profile.difficulty.value == "easy"
+    assert profile.rubric_id == "url-shortener-rubric"
+    assert profile.rubric_version == "2.0-draft"
     assert len(profile.concerns) == 5
     assert len(profile.rubric_criteria) == 11
     assert {scenario.id for scenario in profile.stress_scenarios} == {
@@ -59,7 +61,7 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
     assert profile.knowledge_profile_id == "real-time-chat-kp"
     assert profile.knowledge_profile_version == "1.0-draft"
     assert profile.rubric_id == "real-time-chat-rubric"
-    assert profile.rubric_version == "1.0-draft"
+    assert profile.rubric_version == "2.0-draft"
     assert profile.interviewer_profile_id == "standard"
     assert profile.interviewer_profile_version == "1"
     assert len(profile.concerns) == 6
@@ -343,7 +345,7 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert chat_body["knowledge_profile_id"] == "real-time-chat-kp"
     assert chat_body["knowledge_profile_version"] == "1.0-draft"
     assert chat_body["rubric_id"] == "real-time-chat-rubric"
-    assert chat_body["rubric_version"] == "1.0-draft"
+    assert chat_body["rubric_version"] == "2.0-draft"
     chat_text = chat_detail.text
     assert "Messages are UTF-8 text only" not in chat_text
     assert "SS_LARGE_CHANNEL" not in chat_text

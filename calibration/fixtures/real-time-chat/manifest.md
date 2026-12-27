@@ -15,7 +15,7 @@
 | knowledge_profile_id | real-time-chat-kp |
 | knowledge_profile_version | 1.0-draft |
 | rubric_id | real-time-chat-rubric |
-| rubric_version | 1.0-draft |
+| rubric_version | 2.0-draft |
 | interviewer_profile_id | standard |
 | interviewer_profile_version | 1 |
 | graph_schema_version | 1 |

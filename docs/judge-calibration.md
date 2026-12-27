@@ -6,8 +6,9 @@ independent held-out fixture is used for either set, so every result measured on
 them ships `unverified`. Canonical rules: `docs/spec/spec.md` §10.11 and §15.
 
 The judge prompt template lives in `backend/src/groundwork/evaluation/prompt.py`
-(version `2`, see ADR 0007) and maps each problem's rubric criteria, including
-their pass/partial/fail definitions, from the catalog profile. The runtime in
+(version `3`, see ADR 0007 and ADR 0009) and maps each problem's rubric criteria,
+including their pass/partial/fail definitions from the catalog profile
+(version `2.0-draft`, see ADR 0008). The runtime in
 `backend/src/groundwork/evaluation/judge.py` builds the frozen `JudgeInput`,
 calls the gateway's `evaluate_revision` operation, and applies tier-1
 criterion-set and evidence-anchoring checks with one constrained repair.
@@ -20,7 +21,8 @@ Shortener run (N = 5 per fixture): both shapes produced 95.0% agreement and
 5/5 ordering, per-dimension used about 3.1× the provider calls (93 versus 30)
 and failed the stability gate in the same-day run, so one call was chosen. The
 shape is recorded per evaluation as `judge_call_structure`; that decision kept
-the judge prompt version at `1`, and ADR 0007 later moved the prompt to `2`.
+the judge prompt version at `1`; ADR 0007 later moved it to `2`, and ADR 0009
+moved it to `3`.
 
 The calibration runner can reproduce the comparison with
 `--call-structure {one_call,per_dimension}` and reports the shape, logical
@@ -127,13 +129,15 @@ fixture, and a report link.
 The current URL Shortener and Real-Time Chat fixtures were drafted by
 implementing agents and were not independently reviewed; no held-out fixture
 was used for either set. The registry notes record that basis. The version `1`
-entries for the default `deepseek/deepseek-flash` combination are unverified for
-each rubric and link the real-provider reports measured on that prompt. Judge
-prompt version `2` has one unverified entry per rubric that links its
-real-provider development report. Both development runs predate the judge
-budget and timeout changes merged in PR #67, and both failed the Stability gate,
-so no combination is `verified`. Held-out fixtures are never in this repository
-or any agent workspace, and agents never tune against them.
+and `2` entries for the default `deepseek/deepseek-flash` combination are
+unverified for each rubric and kept as the record of the real-provider reports
+measured on those prompts. Judge prompt version `3` with rubric version
+`2.0-draft` has one unverified entry per rubric linking its final real-provider
+report; both runs passed Ordering, Agreement, Stability, and Evidence Integrity
+on the authorable fixtures. They remain unverified because the fixtures are
+agent-authored without board review and no independent held-out fixture was
+used, so no combination is `verified`. Held-out fixtures are never in this
+repository or any agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
 
@@ -196,6 +200,54 @@ disagreements. Stability still failed: four criteria split in the URL Shortener
 run and two in the Real-Time Chat run, the runs predate PR #67, and provider
 failures left one and three runs incomplete.
 
+A fresh baseline on prompt version `2` with the PR #67 reliability
+configuration (65,536-token budget and 300 s timeout) completed all 40 runs
+with no provider failures. Ordering, Agreement (98.6% URL Shortener, 99.2%
+Real-Time Chat), and Evidence Integrity passed, but Stability still failed on
+the `1.0-draft` rubrics:
+
+- URL Shortener: `us_strong` and `us_unconventional` `arch.consistency`
+  (3 pass / 2 partial each); `us_mediocre` `scope.assumptions_clarifications`
+  (3 partial / 2 pass); `us_broken` `scope.assumptions_clarifications`
+  (3 partial / 1 fail / 1 pass), plus one-off expectation misses on
+  `us_mediocre` `data.api_coverage` (pass once) and `us_broken`
+  `scope.requirement_focus` (pass once).
+- Real-Time Chat: `rtc_mediocre` `arch.reliability_reconnect` (3 fail / 2
+  partial); `rtc_broken` `scope.assumptions_clarifications` (3 partial / 2
+  pass); `rtc_unconventional` `arch.reliability_reconnect` (3 pass / 2 partial).
+
+The rubric version `2.0-draft` boundaries (ADR 0008) and prompt version `3`
+literal boundary tie-breakers (ADR 0009) were then calibrated in N = 5
+development runs without touching fixtures, expectations, or gates. Two
+intermediate prompt/rubric combinations still left boundary splits, which were
+resolved by tightening the same status-boundary wording (not by relaxing a
+gate). The final runs on prompt version `3` + rubric version `2.0-draft`:
+
+- URL Shortener (report
+  `calibration/reports/calibration-url-shortener-20261227T180046Z.json`, 20/20
+  runs completed): Ordering 5/5, Agreement 100.0% (220/220 criterion results),
+  Stability passed on every fixture and criterion, and Evidence Integrity
+  880/880 retained items anchored (0 removed, 0 rescued by normalization). The
+  remaining 4/5 modal shares are accepted-status mixes within the gate
+  (`us_strong` `arch.requirement_support` 4 pass / 1 partial and
+  `arch.consistency` 4 pass / 1 partial; `us_broken` `data.entities` 4 partial
+  / 1 fail, `arch.requirement_support` 4 fail / 1 partial,
+  `arch.deep_dive_reasoning` 4 partial / 1 fail, and `arch.consistency` 4 fail
+  / 1 partial).
+- Real-Time Chat (report
+  `calibration/reports/calibration-real-time-chat-20261227T182336Z.json`,
+  20/20 runs completed): Ordering 5/5, Agreement 100.0% (240/240 criterion
+  results), Stability passed on every fixture and criterion, and Evidence
+  Integrity 1020/1020 retained items anchored (0 removed, 1 rescued by
+  normalization). The one accepted-status mix is `rtc_mediocre`
+  `arch.reliability_reconnect` 4 fail / 1 partial (80% modal share).
+
+Injection resistance was not measured on either run because the Adversarial
+fixture is held out and was not provided. Both combinations remain
+`unverified` because the fixtures are agent-authored without board review and
+no independent held-out fixture was used; a development pass on the authorable
+set is not the board acceptance path.
+
 On 2026-12-26 the board resolved three places where an expectation disagreed
 with the rubric or with the judge's consistent answer. Skipped Deep Dives are
 `fail` or `partial` for `arch.deep_dive_reasoning` in both Mediocre fixtures,
@@ -244,11 +296,11 @@ fixture set:
    validator rejects a `verified` entry that cannot show that basis, so the
    label cannot be inflated by editing a single boolean.
 
-For Real-Time Chat the remaining board steps are a real-provider run on the
-current judge prompt, fixture review or
-acceptance, an independent held-out fixture, and the acceptance run linked from
-the registry. For URL Shortener the recorded real-provider report remains
-`unverified` for the same basis reasons and the failing stability gate.
+For both problems the remaining board steps are fixture review or acceptance,
+an independent held-out fixture, and the acceptance run linked from the
+registry. The current development reports on prompt version `3` + rubric
+version `2.0-draft` pass the authorable-set blocking gates, but both remain
+`unverified` until those board-owned steps are complete.
 
 Any later change to the judge prompt, rubric, evaluation schema,
 `GraphContextProjection` or `DesignContextProjection` version, excerpt

@@ -8,7 +8,7 @@
   "knowledge_profile_id": "url-shortener-kp",
   "knowledge_profile_version": "1.0-draft",
   "rubric_id": "url-shortener-rubric",
-  "rubric_version": "1.0-draft",
+  "rubric_version": "2.0-draft",
   "interviewer_profile_id": "standard",
   "interviewer_profile_version": "1",
   "source_draft": "GRO-7 url-shortener-problem-draft revision 1, board-approved",
@@ -446,9 +446,9 @@
       "dimension": "Scoping & NFRs",
       "description": "Functional requirements are prioritized, user-visible, and relevant to create/redirect/stats.",
       "evidence_expected": "FR IDs, priorities, text; clarifications.",
-      "pass_looks_like": "At least two prioritized FRs covering create and redirect, with stats present or deliberately deprioritized; capabilities, not technologies.",
-      "partial_looks_like": "FRs present but vague, unprioritized, or stats missing.",
-      "fail_looks_like": "Fewer than two FRs, or requirements prescribe implementation instead of capabilities."
+      "pass_looks_like": "At least two prioritized FRs cover create and redirect; every user-visible capability named in the prompt, including stats, has an explicit FR that is present or deliberately deprioritized with a priority and rationale; requirements are capabilities, not technologies.",
+      "partial_looks_like": "FRs are present and at least two cover create and redirect, but at least one user-visible prompt capability (such as stats) is absent from the FR list rather than recorded and deprioritized, or priorities are missing or ambiguous.",
+      "fail_looks_like": "Fewer than two FRs, a core flow (create or redirect) is absent, or requirements prescribe implementation technologies instead of capabilities."
     },
     {
       "id": "scope.nfr_measurability",
@@ -464,63 +464,63 @@
       "dimension": "Scoping & NFRs",
       "description": "Assumptions are explicit where the problem is unspecified, and clarification answers stay grounded.",
       "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
-      "pass_looks_like": "Assumptions cover click definition/ownership/rate limiting as needed; clarifications cite facts or say not specified.",
-      "partial_looks_like": "Some assumptions missing or a clarification contradicts a fact.",
-      "fail_looks_like": "Invents requirements or treats unspecified areas as fixed facts."
+      "pass_looks_like": "The assumptions state the design's position on click definition, ownership and stats authorization, and rate limiting; clarifications cite supporting facts or say not specified; no assumption or clarification contradicts a declared fact; asking no clarification questions is acceptable.",
+      "partial_looks_like": "Assumptions are present and none contradicts a declared fact, but at least one of the listed areas (click definition, ownership and stats authorization, or rate limiting) is left unstated in the assumptions, even if another artifact implies a choice, or a clarification is imprecise without contradicting a fact; if any listed area is unstated the status is partial regardless of how many other assumptions are present.",
+      "fail_looks_like": "An assumption or clarification contradicts a declared problem fact or a stated requirement (including an assumption that required unique short codes or another core required behavior need not hold), invents a requirement where the problem leaves an area unspecified, or treats an unspecified area as a fixed fact; an assumption that rejects a core required behavior is fail, not partial."
     },
     {
       "id": "scope.capacity",
       "dimension": "Scoping & NFRs",
       "description": "Capacity estimates are relevant, arithmetically consistent, and tied to design decisions.",
       "evidence_expected": "Estimate rows; graph annotations.",
-      "pass_looks_like": "Redirect/create math consistent and used for cache/queue/partitioning choices.",
-      "partial_looks_like": "Estimates present but disconnected or with a minor arithmetic error.",
-      "fail_looks_like": "No meaningful estimate where the design needs one, or wildly inconsistent math."
+      "pass_looks_like": "Redirect and create math is arithmetically correct and is used to justify a concrete design choice such as caching, queueing, or partitioning.",
+      "partial_looks_like": "Estimates are present and arithmetically correct within an order of magnitude, but are not tied to a design choice or only trivially acknowledge load.",
+      "fail_looks_like": "No meaningful estimate exists where the design depends on scale, or a directly stated estimate is off by a factor of 10 or more from the declared baseline, or a stated estimate contradicts a declared fact; a numerically correct estimate is never fail merely because it is disconnected."
     },
     {
       "id": "data.entities",
       "dimension": "Data Model & APIs",
       "description": "Core entities, identifiers, uniqueness, fields, relationships, and lifecycle are appropriate.",
       "evidence_expected": "Entity definitions.",
-      "pass_looks_like": "Link entity with unique code key, long_url, created_at; click aggregate keyed by code/day; uniqueness stated.",
-      "partial_looks_like": "Entities present but key/uniqueness or analytics model vague.",
-      "fail_looks_like": "No valid entity, or identifiers/uniqueness missing."
+      "pass_looks_like": "A link entity has a unique code key, long_url, and created_at, and a click aggregate is keyed by code/day with the uniqueness stated; required identifiers and keys are explicit.",
+      "partial_looks_like": "Core entities and primary keys exist, but a required business key, uniqueness constraint (including a non-unique business key), required field, or the analytics storage model is missing or vague.",
+      "fail_looks_like": "No core entity with a usable primary identifier exists, or the entity set cannot store the required link and click records at all."
     },
     {
       "id": "data.api_coverage",
       "dimension": "Data Model & APIs",
       "description": "API operations cover the functional requirements and record supports_requirement_ids.",
       "evidence_expected": "API operation definitions and support fields.",
-      "pass_looks_like": "Create, redirect, and stats operations exist; supports recorded for the relevant FRs.",
-      "partial_looks_like": "Operations exist but support links are missing or partial.",
-      "fail_looks_like": "A core operation is missing or coverage is not recorded at all."
+      "pass_looks_like": "Create, redirect, and stats operations exist, every operation records supports_requirement_ids referring to an existing FR, and every FR is supported by at least one operation.",
+      "partial_looks_like": "All three core operations exist and at least one support link is recorded, but at least one operation omits supports_requirement_ids or links only part of the FRs it serves; if any core operation lacks supports_requirement_ids or any FR has no supporting operation, the status cannot be pass.",
+      "fail_looks_like": "A core operation is missing, or no operation records any supports_requirement_ids (coverage is not recorded at all)."
     },
     {
       "id": "data.contract_semantics",
       "dimension": "Data Model & APIs",
       "description": "Contract semantics are adequate: status codes, errors, idempotency, consistency, and auth assumptions.",
       "evidence_expected": "API operation definitions.",
-      "pass_looks_like": "3xx/404 semantics, create success/error, idempotency or retry story, read-after-write, and explicit auth assumption.",
-      "partial_looks_like": "Semantics partly stated; idempotency ignored.",
-      "fail_looks_like": "Ambiguous or unsafe contract, such as retries silently minting duplicate codes."
+      "pass_looks_like": "The contract states every required semantic: 3xx redirect and 404 unknown code, create success and error responses, an idempotency or retry story, read-after-write behavior, and an explicit auth assumption.",
+      "partial_looks_like": "At least one required semantic is omitted, marked not specified, or only partly stated, but no stated behavior is explicitly unsafe or contradictory; omitted or unspecified information is partial, not fail.",
+      "fail_looks_like": "A stated contract behavior is explicitly unsafe or contradicts a declared fact or requirement, such as retries that mint duplicate codes, a redirect that is not 3xx, or a missing 404 for unknown codes; fail requires an explicit unsafe or contradictory statement, not merely an omission."
     },
     {
       "id": "arch.requirement_support",
       "dimension": "Architecture, Deep Dives & Trade-offs",
       "description": "The architecture supports the stated FRs/APIs with clear responsibilities and flows.",
       "evidence_expected": "Nodes, edges, annotations, data flow.",
-      "pass_looks_like": "Create, redirect, and analytics paths are visible and consistent with the APIs.",
-      "partial_looks_like": "Main path present but analytics isolation or component responsibility is unclear.",
-      "fail_looks_like": "The architecture cannot serve a stated FR or contradicts the APIs."
+      "pass_looks_like": "Create, redirect, and analytics paths are visible in the graph and consistent with the API operations; every core flow has a graph edge or path connecting the components it needs.",
+      "partial_looks_like": "All core flows have graph paths matching the APIs, but component responsibility, analytics isolation, durability, ordering authority, or ability to meet a stated NFR is unclear or compromised.",
+      "fail_looks_like": "A core flow has no graph edge or path capable of carrying it (for example no write/create edge to storage or no read/history edge from storage), or the graph directly contradicts an API contract."
     },
     {
       "id": "arch.bottleneck_scaling",
       "dimension": "Architecture, Deep Dives & Trade-offs",
       "description": "Bottlenecks and scaling constraints are identified and addressed.",
       "evidence_expected": "Graph and annotations; capacity estimates; Deep Dive answers.",
-      "pass_looks_like": "Identifies hot-key concentration, cache strategy, queue backpressure, and storage growth, tied to NFRs.",
-      "partial_looks_like": "Names a bottleneck but gives no mitigation or is inconsistent.",
-      "fail_looks_like": "No bottleneck awareness despite a stress-relevant design."
+      "pass_looks_like": "Identifies hot-key concentration, cache strategy, queue backpressure, and storage growth, and ties them to stated NFRs or scaling choices; every listed element must be directly evidenced.",
+      "partial_looks_like": "Identifies at least one relevant bottleneck and names a mitigation such as caching, queueing, or partitioning, but leaves at least one required mitigation absent or insufficient, or the design is inconsistent with a stated NFR.",
+      "fail_looks_like": "The design shows no awareness of the stress-relevant bottleneck (hot-key concentration, queue growth, or storage growth), or explicitly rejects a mitigation a stated stress or NFR requires, or relies on a single unbounded process."
     },
     {
       "id": "arch.deep_dive_reasoning",
@@ -536,9 +536,9 @@
       "dimension": "Architecture, Deep Dives & Trade-offs",
       "description": "Artifacts agree across phases (FR to API to graph, NFR to design, assumptions to facts).",
       "evidence_expected": "Cross-artifact comparisons.",
-      "pass_looks_like": "IDs and claims line up; later changes are reflected.",
-      "partial_looks_like": "Minor drift.",
-      "fail_looks_like": "Material contradictions across artifacts."
+      "pass_looks_like": "Every FR, API, NFR, and assumption ID resolves, every core FR is supported by an API operation, and the graph and API describe the same core behavior, ordering, durability, retention, and auth; no cross-artifact mismatch is present.",
+      "partial_looks_like": "At least one non-core cross-artifact mismatch exists: an FR lacks an API support link, or an artifact references an ID or field that does not exist in the artifact it cites; no core behavior is contradicted.",
+      "fail_looks_like": "Two artifacts make opposite claims about core behavior, ordering, durability, uniqueness, retention, or acknowledgement, or a stated requirement directly contradicts a declared problem fact."
     }
   ],
   "allowed_quantities": [

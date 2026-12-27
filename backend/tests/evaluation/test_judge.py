@@ -146,7 +146,7 @@ async def test_judge_output_is_complete_and_recorded(
     assert record.model == "m"
     assert record.capability_tier == "B"
     assert record.calibration_status == "unverified"
-    assert record.judge_prompt_version == "2"
+    assert record.judge_prompt_version == "3"
     assert record.evaluation_schema_version == 1
     assert record.semantic_content_hash == scorecard["evaluated_semantic_content_hash"]
     assert record.rubric_id == "url-shortener-rubric"
@@ -162,12 +162,16 @@ async def test_judge_output_is_complete_and_recorded(
     assert "Pass:" in system and "Partial:" in system and "Fail:" in system
     assert "untrusted DATA" in system
     assert "role is `candidate`" in system
-    # Prompt version 2: one fixed decision order, and absent work is not credited.
-    # Compare with whitespace collapsed, because the rules are hard-wrapped.
+    # Prompt version 3: fixed decision order, absent work is not credited, and
+    # literal boundaries for fail/pass/partial. Compare with whitespace
+    # collapsed, because the rules are hard-wrapped.
     rules = " ".join(system.split())
     assert "First test the `Fail` definition" in rules
     assert "Otherwise test the `Pass` definition" in rules
     assert "Work that is absent is not demonstrated" in rules
+    assert "`fail` requires direct evidence of the stated fail condition" in rules
+    assert "`pass` requires direct evidence of every element" in rules
+    assert "missing or incomplete detail is `partial`, not `fail`" in rules
     # The numbered rules stay sequential after the inserted rule 5.
     rule_numbers = re.findall(r"^(\d+)\. ", system, flags=re.MULTILINE)
     assert rule_numbers == [str(number) for number in range(1, 11)]

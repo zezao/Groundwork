@@ -363,7 +363,7 @@ async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
     assert report.problem_id == "real-time-chat"
     assert report.fixture_set == "real-time-chat"
     assert report.versions.rubric_id == "real-time-chat-rubric"
-    assert report.versions.rubric_version == "1.0-draft"
+    assert report.versions.rubric_version == "2.0-draft"
     assert report.call_counts.judge_calls == 4 * 2
     assert report.call_counts.evaluation_runs_completed == 8
     assert report.call_counts.evaluation_runs_failed == 0
@@ -1013,7 +1013,7 @@ def test_checked_in_registry_records_the_current_prompt_as_unverified(
         model="deepseek-flash",
         judge_prompt_version=JUDGE_PROMPT_VERSION,
         rubric_id=rubric_id,
-        rubric_version="1.0-draft",
+        rubric_version="2.0-draft",
         registry=registry,
     )
     assert status == "unverified"
@@ -1022,7 +1022,7 @@ def test_checked_in_registry_records_the_current_prompt_as_unverified(
         model="deepseek-flash",
         judge_prompt_version=JUDGE_PROMPT_VERSION,
         rubric_id=rubric_id,
-        rubric_version="1.0-draft",
+        rubric_version="2.0-draft",
     )
     assert entry is not None
     assert entry.verified is False
@@ -1031,7 +1031,7 @@ def test_checked_in_registry_records_the_current_prompt_as_unverified(
     assert entry.report_path is not None
     assert entry.report_path.endswith(".json")
     assert "unverified" in entry.notes
-    assert "stability failed" in entry.notes
+    assert "stability failed" not in entry.notes
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:

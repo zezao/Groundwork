@@ -32,9 +32,12 @@ from groundwork.llm_gateway import ModelMessage
 #: Prompt-template version recorded on every evaluation (spec §9, §10.11).
 #: Version ``2`` added the fixed fail/pass/partial decision order and the
 #: rule for work that is absent from the submission (for example skipped Deep
-#: Dives). Version ``1`` is the original prompt; reports measured on it stay
-#: recorded under ``1`` and no longer match an evaluation.
-JUDGE_PROMPT_VERSION = "2"
+#: Dives). Version ``3`` adds the literal boundary tie-breakers: fail needs
+#: direct evidence of the fail condition, pass needs every pass element, and
+#: missing or unspecified information defaults to partial (ADR 0009). Older
+#: reports stay recorded under their original versions and no longer match an
+#: evaluation.
+JUDGE_PROMPT_VERSION = "3"
 
 #: The judge emits one rationale per criterion, so it needs more room than a probe.
 MAX_JUDGE_TOKENS = 4_096
@@ -59,7 +62,15 @@ Rules:
    test the `Pass` definition: if the submission meets every part of it, the
    status is `pass`. Otherwise the status is `partial`. Decide each criterion
    from its own definitions and evidence only, never from how another
-   criterion was rated. There is no aggregate score.
+   criterion was rated. Apply the definitions literally: `fail` requires
+   direct evidence of the stated fail condition, so never infer a fail from
+   missing information unless the fail condition names that absence; `pass`
+   requires direct evidence of every element of the pass condition, so if any
+   required element is absent, marked not specified, or only implied the
+   criterion cannot pass; a missing or incomplete detail is `partial`, not
+   `fail`, unless the fail definition names it. Do not invent defects or
+   contradictions that the artifacts do not state. There is no aggregate
+   score.
 4. `rationale` must be concise and grounded. Never claim the candidate wrote or
    decided something unless a cited artifact supports it. If a criterion has no
    evidence, say so explicitly instead of inventing a reference.
