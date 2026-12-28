@@ -1,6 +1,7 @@
 import { Position } from "@xyflow/react";
 
 export const PARALLEL_EDGE_SPACING = 44;
+const PARALLEL_LABEL_SPACING = 32;
 const DEFAULT_CURVATURE = 0.25;
 
 export interface EdgePathInput {
@@ -98,6 +99,11 @@ export function edgePath({
     sourceX,
     sourceY,
   );
+  const baseLabelY =
+    sourceY * 0.125 +
+    sourceControl.y * 0.375 +
+    targetControl.y * 0.375 +
+    targetY * 0.125;
 
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
@@ -130,27 +136,17 @@ export function edgePath({
   const targetControlX = clampedTarget.x;
   const targetControlY = clampedTarget.y;
 
-  let labelX =
+  const labelX =
     sourceX * 0.125 +
     sourceControlX * 0.375 +
     targetControlX * 0.375 +
     targetX * 0.125;
-  let labelY =
-    sourceY * 0.125 +
-    sourceControlY * 0.375 +
-    targetControlY * 0.375 +
-    targetY * 0.125;
-
   /*
-   * On steep edges, normal lane separation is mostly horizontal while labels
-   * are wider than they are tall, so stagger the labels along the edge too.
+   * Stack parallel labels vertically by lane rank. Their height bounds then
+   * stay disjoint regardless of edge angle or label width.
    */
-  if (length > 0 && Math.abs(dy) > Math.abs(dx) && laneOffset !== 0) {
-    const tangentX = dx / length;
-    const tangentY = dy / length;
-    labelX += tangentX * laneOffset;
-    labelY += tangentY * laneOffset;
-  }
+  const labelY =
+    baseLabelY + (laneOffset / PARALLEL_EDGE_SPACING) * PARALLEL_LABEL_SPACING;
 
   return {
     path: `M${sourceX},${sourceY} C${sourceControlX},${sourceControlY} ${targetControlX},${targetControlY} ${targetX},${targetY}`,

@@ -74,7 +74,7 @@ export function FlowEdge({
       {edge.label ? (
         <EdgeLabelRenderer>
           <div
-            className={`pointer-events-none absolute font-mono text-mono-sm ${labelClasses}`}
+            className={`pointer-events-none absolute whitespace-nowrap font-mono text-mono-sm ${labelClasses}`}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${
                 labelY - 14

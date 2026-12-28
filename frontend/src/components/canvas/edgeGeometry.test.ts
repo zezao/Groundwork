@@ -111,4 +111,27 @@ describe("edge geometry", () => {
     const writeBox = labelBox("Write link", writeLane);
     expect(boxesOverlap(readBox, writeBox)).toBe(false);
   });
+
+  it("keeps diagonal parallel labels within disjoint bounds", () => {
+    const edge = {
+      sourceX: 176,
+      sourceY: 400,
+      sourcePosition: Position.Right,
+      targetX: 466,
+      targetY: 100,
+      targetPosition: Position.Left,
+    };
+    const readLane = edgePath({
+      ...edge,
+      laneOffset: parallelLaneOffset(0, 2),
+    });
+    const writeLane = edgePath({
+      ...edge,
+      laneOffset: parallelLaneOffset(1, 2),
+    });
+
+    const readBox = labelBox("Read link", readLane);
+    const writeBox = labelBox("Write link", writeLane);
+    expect(boxesOverlap(readBox, writeBox)).toBe(false);
+  });
 });
