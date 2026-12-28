@@ -538,6 +538,34 @@ async def test_ordering_violation_fails_the_ordering_gate() -> None:
     assert report.gates.ordering.passed is False
 
 
+async def test_ordering_does_not_pass_when_a_requested_run_is_skipped() -> None:
+    """A failed run leaves the ordering gate incomplete (spec §10.11).
+
+    The ordering must hold in every requested run. A run with no completed
+    result for one fixture is skipped from the comparison, so partial data is
+    reported but the gate does not pass — the same completeness rule the
+    agreement and stability gates apply.
+    """
+
+    responses = _responses(2, extra_for_first_strong=["not json", "still not json"])
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+    )
+
+    ordering = report.gates.ordering
+    assert ordering.measured is True
+    assert ordering.runs_compared == 1
+    assert ordering.passed is False
+    assert "1 of 2 requested runs were comparable" in ordering.detail
+    # The failed run also fails agreement; the overall gates stay failed.
+    assert report.gates.overall_passed is False
+
+
 _ORDERING_SCORES: dict[FixtureClass, float] = {
     FixtureClass.STRONG: 1.0,
     FixtureClass.MEDIOCRE: 0.5,

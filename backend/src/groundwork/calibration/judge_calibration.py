@@ -1042,13 +1042,31 @@ def _ordering_metric(
         for (higher, lower), results in pair_runs.items()
     ]
     measured = compared > 0
-    passed = measured and all(pair.passed for pair in pairs)
+    # Spec §10.11 requires the ordering to hold in every run: a run with no
+    # completed result for one of the required fixtures is a skipped run, not
+    # a passing one. Partial data is still reported, but the gate passes only
+    # when every requested run was comparable — the same completeness rule the
+    # agreement and stability gates apply.
+    complete = compared == requested
+    all_pairs_passed = all(pair.passed for pair in pairs)
+    passed = bool(measured and complete and all_pairs_passed)
     if not measured:
         detail = "no run had complete results for every required fixture"
-    elif passed:
+    elif not all_pairs_passed:
+        detail = (
+            f"ordering was violated in at least one of {compared} comparable runs"
+        )
+        if not complete:
+            detail += (
+                f"; only {compared} of {requested} requested runs were comparable"
+            )
+    elif complete:
         detail = f"ordering held in all {compared} comparable runs"
     else:
-        detail = f"ordering was violated in at least one of {compared} comparable runs"
+        detail = (
+            f"ordering held in all {compared} comparable runs, but only "
+            f"{compared} of {requested} requested runs were comparable"
+        )
     return OrderingMetric(
         measured=measured,
         runs_compared=compared,
