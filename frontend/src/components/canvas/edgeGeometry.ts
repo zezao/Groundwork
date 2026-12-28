@@ -57,6 +57,24 @@ function controlPoint(
   }
 }
 
+function keepControlOutsideHandle(
+  point: { x: number; y: number },
+  position: Position,
+  handleX: number,
+  handleY: number,
+): { x: number; y: number } {
+  switch (position) {
+    case Position.Left:
+      return { x: Math.min(point.x, handleX), y: point.y };
+    case Position.Right:
+      return { x: Math.max(point.x, handleX), y: point.y };
+    case Position.Top:
+      return { x: point.x, y: Math.min(point.y, handleY) };
+    case Position.Bottom:
+      return { x: point.x, y: Math.max(point.y, handleY) };
+  }
+}
+
 export function edgePath({
   sourceX,
   sourceY,
@@ -89,21 +107,50 @@ export function edgePath({
   const offsetX = normalX * laneOffset;
   const offsetY = normalY * laneOffset;
 
-  const sourceControlX = sourceControl.x + offsetX;
-  const sourceControlY = sourceControl.y + offsetY;
-  const targetControlX = targetControl.x + offsetX;
-  const targetControlY = targetControl.y + offsetY;
+  const clampedSource = keepControlOutsideHandle(
+    {
+      x: sourceControl.x + offsetX,
+      y: sourceControl.y + offsetY,
+    },
+    sourcePosition,
+    sourceX,
+    sourceY,
+  );
+  const clampedTarget = keepControlOutsideHandle(
+    {
+      x: targetControl.x + offsetX,
+      y: targetControl.y + offsetY,
+    },
+    targetPosition,
+    targetX,
+    targetY,
+  );
+  const sourceControlX = clampedSource.x;
+  const sourceControlY = clampedSource.y;
+  const targetControlX = clampedTarget.x;
+  const targetControlY = clampedTarget.y;
 
-  const labelX =
+  let labelX =
     sourceX * 0.125 +
     sourceControlX * 0.375 +
     targetControlX * 0.375 +
     targetX * 0.125;
-  const labelY =
+  let labelY =
     sourceY * 0.125 +
     sourceControlY * 0.375 +
     targetControlY * 0.375 +
     targetY * 0.125;
+
+  /*
+   * On steep edges, normal lane separation is mostly horizontal while labels
+   * are wider than they are tall, so stagger the labels along the edge too.
+   */
+  if (length > 0 && Math.abs(dy) > Math.abs(dx) && laneOffset !== 0) {
+    const tangentX = dx / length;
+    const tangentY = dy / length;
+    labelX += tangentX * laneOffset;
+    labelY += tangentY * laneOffset;
+  }
 
   return {
     path: `M${sourceX},${sourceY} C${sourceControlX},${sourceControlY} ${targetControlX},${targetControlY} ${targetX},${targetY}`,

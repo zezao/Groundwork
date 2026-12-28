@@ -162,6 +162,15 @@ function CanvasInner({
     };
   }, [store]);
 
+  const handleNodeDragStart = useCallback(
+    (_: unknown, node: CanvasNode) => {
+      if (!selection.nodes.includes(node.id)) {
+        onSelectionChange(EMPTY_SELECTION);
+      }
+    },
+    [onSelectionChange, selection.nodes],
+  );
+
   const handleNodeDragStop = useCallback(
     (_: unknown, node: CanvasNode) => {
       const moved = store
@@ -199,6 +208,7 @@ function CanvasInner({
       onEdgeClick={handleEdgeClick}
       onPaneClick={() => onSelectionChange(EMPTY_SELECTION)}
       onSelectionEnd={handleSelectionEnd}
+      onNodeDragStart={handleNodeDragStart}
       onNodeDragStop={handleNodeDragStop}
       onConnect={handleConnect}
       onNodesDelete={(nodes) => onDeleteNodes(nodes.map((node) => node.id))}
