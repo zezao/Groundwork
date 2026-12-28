@@ -967,11 +967,15 @@ def _ordering_metric(
     for fixture in prepared:
         by_class.setdefault(fixture.entry.fixture_class, fixture.entry.fixture_id)
 
-    # Spec §10.11: eligibility for ``verified`` requires Strong, Broken, and
-    # Unconventional but valid; Mediocre is not one of the three, so the gate
-    # is measured on the classes present.
+    # Spec §10.11: eligibility for ``verified`` requires the complete ordering
+    # matrix — Strong, Mediocre, Broken, and Unconventional but valid — and
+    # the gate is measured on the fixtures actually supplied to the run. The
+    # manifest validator rejects a matrix missing any of the four classes; this
+    # check is the runner-side backstop (for example, when the held-out
+    # fixture carrying one of the classes is not supplied).
     required = [
         FixtureClass.STRONG,
+        FixtureClass.MEDIOCRE,
         FixtureClass.BROKEN,
         FixtureClass.UNCONVENTIONAL_VALID,
     ]
@@ -981,26 +985,21 @@ def _ordering_metric(
             runs_compared=0,
             passed=False,
             detail=(
-                "the strong, broken, and unconventional but valid fixtures "
-                "must all be present"
+                "the strong, mediocre, broken, and unconventional but valid "
+                "fixtures must all be present"
             ),
         )
 
     strong = by_class[FixtureClass.STRONG]
+    mediocre = by_class[FixtureClass.MEDIOCRE]
     broken = by_class[FixtureClass.BROKEN]
     unconventional = by_class[FixtureClass.UNCONVENTIONAL_VALID]
-    mediocre = by_class.get(FixtureClass.MEDIOCRE)
 
-    if mediocre is not None:
-        pair_specs: list[tuple[str, str]] = [
-            (strong, mediocre),
-            (mediocre, broken),
-            (unconventional, mediocre),
-        ]
-    else:
-        # The no-Mediocre Unconventional bound is weaker than the
-        # with-Mediocre bound; the spec and report record that trade-off.
-        pair_specs = [(strong, broken), (unconventional, broken)]
+    pair_specs: list[tuple[str, str]] = [
+        (strong, mediocre),
+        (mediocre, broken),
+        (unconventional, mediocre),
+    ]
 
     pair_runs: dict[tuple[str, str], list[bool]] = {
         pair: [] for pair in pair_specs

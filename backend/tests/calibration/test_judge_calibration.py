@@ -9,7 +9,6 @@ and report schemas here; real provider calls stay manual.
 from __future__ import annotations
 
 import json
-import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -35,6 +34,7 @@ from groundwork.calibration.judge_calibration import (
     EvidenceSupportInput,
     FixtureRun,
     _injection_metric,
+    _ordering_metric,
     _PreparedFixture,
     fixture_authorship_basis,
     render_markdown,
@@ -266,61 +266,6 @@ def _responses(
                 _payload(projection, expectations, entry.fixture_class, status_overrides=per_run)
             )
     return responses
-
-
-# Fixtures rows and ordering rows removed per dropped class when building a
-# reduced URL Shortener set; the no-Mediocre ordering rows follow spec §10.11.
-_DROP_MEDIOCRE_ROWS = (
-    "| us_mediocre | mediocre |\n",
-    (
-        "| us_strong | us_mediocre |\n"
-        "| us_mediocre | us_broken |\n"
-        "| us_unconventional | us_mediocre |\n"
-    ),
-    (
-        "| us_strong | us_broken |\n"
-        "| us_unconventional | us_broken |\n"
-    ),
-)
-_DROP_CLASS_ROWS: dict[FixtureClass, tuple[str, str, str]] = {
-    FixtureClass.MEDIOCRE: _DROP_MEDIOCRE_ROWS,
-    FixtureClass.STRONG: (
-        "| us_strong | strong |\n",
-        "| us_strong | us_mediocre |\n",
-        "",
-    ),
-    FixtureClass.BROKEN: (
-        "| us_broken | broken |\n",
-        "| us_mediocre | us_broken |\n",
-        "",
-    ),
-    FixtureClass.UNCONVENTIONAL_VALID: (
-        "| us_unconventional | unconventional_valid |\n",
-        "| us_unconventional | us_mediocre |\n",
-        "",
-    ),
-}
-
-
-def _reduced_set(tmp_path: Path, drop: FixtureClass) -> Path:
-    """Copy the checked-in URL Shortener set without one fixture class.
-
-    The manifest's Fixtures row for the dropped class is removed, the Required
-    ordering table is rewritten to the edges the manifest validator requires for
-    the remaining classes, and the dropped fixture directory is deleted.
-    """
-
-    fixture_row, ordering_rows, replacement = _DROP_CLASS_ROWS[drop]
-    fixture_id = fixture_row.split("|")[1].strip()
-    set_dir = tmp_path / f"url_shortener_no_{drop.value}"
-    shutil.copytree(FIXTURE_ROOT, set_dir)
-    manifest_path = set_dir / "manifest.md"
-    text = manifest_path.read_text(encoding="utf-8")
-    assert fixture_row in text and ordering_rows in text
-    text = text.replace(fixture_row, "").replace(ordering_rows, replacement)
-    manifest_path.write_text(text, encoding="utf-8")
-    shutil.rmtree(set_dir / fixture_id)
-    return set_dir
 
 
 def _per_dimension_responses(
@@ -593,104 +538,120 @@ async def test_ordering_violation_fails_the_ordering_gate() -> None:
     assert report.gates.ordering.passed is False
 
 
-async def test_ordering_passes_on_the_three_class_minimum_in_order(
-    tmp_path: Path,
-) -> None:
-    """Without a Mediocre fixture the gate compares the classes present.
-
-    Spec §10.11: eligibility requires Strong, Broken, and Unconventional but
-    valid, so a three-class set in order must measure and pass ordering on the
-    Strong >= Broken and Unconventional >= Broken pairs.
-    """
-
-    set_dir = _reduced_set(tmp_path, FixtureClass.MEDIOCRE)
-    report = await run_judge_calibration(
-        target=_target(),
-        transport=FakeTransport(_responses(1, fixture_root=set_dir)),
-        registry=_registry(),
-        set_dir=set_dir,
-        runs=1,
-        mode="mocked",
-    )
-
-    assert report.gates.ordering.measured is True
-    assert report.gates.ordering.passed is True
-    pairs = [
-        (pair.higher_fixture_id, pair.lower_fixture_id)
-        for pair in report.gates.ordering.pairs
-    ]
-    assert pairs == [
-        ("us_strong", "us_broken"),
-        ("us_unconventional", "us_broken"),
-    ]
+_ORDERING_SCORES: dict[FixtureClass, float] = {
+    FixtureClass.STRONG: 1.0,
+    FixtureClass.MEDIOCRE: 0.5,
+    FixtureClass.BROKEN: 0.0,
+    FixtureClass.UNCONVENTIONAL_VALID: 1.0,
+}
 
 
-async def test_ordering_fails_on_the_three_class_minimum_inverted(
-    tmp_path: Path,
-) -> None:
-    set_dir = _reduced_set(tmp_path, FixtureClass.MEDIOCRE)
-    overrides: dict[tuple[str, int, str], str] = {}
-    for fixture_id, status in (
-        ("us_strong", "fail"),
-        ("us_unconventional", "fail"),
-        ("us_broken", "partial"),
-    ):
-        expectations = load_expectations(set_dir / fixture_id / "expectations.md")
-        overrides.update(
-            {
-                (fixture_id, 0, expectation.criterion_id): status
-                for expectation in expectations.criteria
-            }
+def _ordering_entries(drop: FixtureClass | None = None) -> list[FixtureEntry]:
+    return [
+        FixtureEntry(
+            fixture_id=f"synthetic_{fixture_class.value}",
+            fixture_class=fixture_class,
+            held_out=False,
+            line=1,
         )
+        for fixture_class in _ORDERING_SCORES
+        if fixture_class is not drop
+    ]
 
-    report = await run_judge_calibration(
-        target=_target(),
-        transport=FakeTransport(
-            _responses(1, fixture_root=set_dir, status_overrides=overrides)
-        ),
-        registry=_registry(),
-        set_dir=set_dir,
-        runs=1,
-        mode="mocked",
+
+def _ordering_prepared(
+    entries: list[FixtureEntry],
+) -> list[_PreparedFixture]:
+    return [
+        _PreparedFixture(
+            entry=entry,
+            expectations=FixtureExpectations(
+                source=Path("synthetic-expectations.md"),
+                fixture_id=entry.fixture_id,
+                fixture_class=entry.fixture_class,
+                criteria=(),
+            ),
+            snapshot=None,  # type: ignore[arg-type]
+            projection=None,  # type: ignore[arg-type]
+        )
+        for entry in entries
+    ]
+
+
+def _ordering_runs(
+    prepared: list[_PreparedFixture],
+    scores: dict[FixtureClass, float],
+) -> list[FixtureRun]:
+    return [
+        FixtureRun(
+            fixture_id=fixture.entry.fixture_id,
+            fixture_class=fixture.entry.fixture_class.value,
+            run_index=0,
+            status="completed",
+            statuses={"criterion": "pass"},
+            aggregate_score=scores[fixture.entry.fixture_class],
+        )
+        for fixture in prepared
+    ]
+
+
+def test_ordering_measures_the_required_pairs_in_order() -> None:
+    prepared = _ordering_prepared(_ordering_entries())
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, _ORDERING_SCORES), requested=1
     )
 
-    assert report.gates.ordering.measured is True
-    assert report.gates.ordering.passed is False
+    assert metric.measured is True
+    assert metric.passed is True
+    assert [
+        (pair.higher_fixture_id, pair.lower_fixture_id) for pair in metric.pairs
+    ] == [
+        ("synthetic_strong", "synthetic_mediocre"),
+        ("synthetic_mediocre", "synthetic_broken"),
+        ("synthetic_unconventional_valid", "synthetic_mediocre"),
+    ]
 
 
-@pytest.mark.parametrize(
-    "drop",
-    [
-        FixtureClass.STRONG,
-        FixtureClass.BROKEN,
-        FixtureClass.UNCONVENTIONAL_VALID,
-    ],
-)
-async def test_ordering_is_not_measured_when_a_required_class_is_missing(
-    tmp_path: Path,
+def test_ordering_fails_when_a_required_pair_is_inverted() -> None:
+    prepared = _ordering_prepared(_ordering_entries())
+    inverted = dict(_ORDERING_SCORES)
+    inverted[FixtureClass.STRONG] = 0.5
+    inverted[FixtureClass.MEDIOCRE] = 1.0
+
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, inverted), requested=1
+    )
+
+    assert metric.measured is True
+    assert metric.passed is False
+
+
+@pytest.mark.parametrize("drop", list(_ORDERING_SCORES))
+def test_ordering_is_not_measured_when_a_required_class_is_missing(
     drop: FixtureClass,
 ) -> None:
-    set_dir = _reduced_set(tmp_path, drop)
-    report = await run_judge_calibration(
-        target=_target(),
-        transport=FakeTransport(_responses(1, fixture_root=set_dir)),
-        registry=_registry(),
-        set_dir=set_dir,
-        runs=1,
-        mode="mocked",
+    """A missing ordering class leaves the gate unmeasured (spec §10.11).
+
+    The manifest validator rejects an incomplete matrix at authoring time, so
+    this path is the runner-side backstop — for example, a run that does not
+    supply the held-out fixture carrying one of the classes.
+    """
+
+    prepared = _ordering_prepared(_ordering_entries(drop))
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, _ORDERING_SCORES), requested=1
     )
 
-    assert report.gates.ordering.measured is False
-    assert report.gates.ordering.passed is False
-    assert report.gates.ordering.pairs == []
+    assert metric.measured is False
+    assert metric.passed is False
+    assert metric.pairs == []
     assert (
-        "strong, broken, and unconventional but valid"
-        in report.gates.ordering.detail
+        "strong, mediocre, broken, and unconventional but valid" in metric.detail
     )
 
 
 async def test_ordering_keeps_the_with_mediocre_comparisons_on_a_full_set() -> None:
-    """A four-class set keeps the current Strong/Mediocre/Broken pairs."""
+    """A four-class set measures the three required pairs end to end."""
 
     report = await run_judge_calibration(
         target=_target(),

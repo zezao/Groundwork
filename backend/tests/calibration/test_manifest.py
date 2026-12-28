@@ -116,64 +116,30 @@ def test_missing_required_ordering_edge_is_actionable(copied_set: Path):
     assert "Required ordering" in (issue.hint or "")
 
 
-def _without_mediocre(path: Path) -> None:
-    """Drop Mediocre and switch the ordering table to the classes present."""
-
-    text = path.read_text(encoding="utf-8")
-    text = text.replace("| us_mediocre | mediocre |\n", "")
-    text = text.replace(
-        "| us_strong | us_mediocre |\n"
-        "| us_mediocre | us_broken |\n"
-        "| us_unconventional | us_mediocre |\n",
-        "| us_strong | us_broken |\n"
-        "| us_unconventional | us_broken |\n",
-    )
-    path.write_text(text, encoding="utf-8")
-
-
-def test_no_mediocre_set_validates_with_the_classes_present_ordering(
-    copied_set: Path,
+@pytest.mark.parametrize(
+    ("row", "fixture_class"),
+    [
+        ("| us_strong | strong |\n", "strong"),
+        ("| us_mediocre | mediocre |\n", "mediocre"),
+        ("| us_broken | broken |\n", "broken"),
+        ("| us_unconventional | unconventional_valid |\n", "unconventional_valid"),
+    ],
+)
+def test_missing_required_class_is_actionable(
+    copied_set: Path, row: str, fixture_class: str
 ):
+    """The manifest must declare the complete §10.11 ordering matrix."""
+
     path = copied_set / "manifest.md"
-    _without_mediocre(path)
-
-    manifest = load_manifest(path)
-    ordering = {
-        (requirement.higher_fixture_id, requirement.lower_fixture_id)
-        for requirement in manifest.ordering
-    }
-    assert ("us_strong", "us_broken") in ordering
-    assert ("us_unconventional", "us_broken") in ordering
-
-
-def test_no_mediocre_set_requires_the_strong_broken_ordering(copied_set: Path):
-    path = copied_set / "manifest.md"
-    _without_mediocre(path)
     text = path.read_text(encoding="utf-8")
-    text = text.replace("| us_strong | us_broken |\n", "")
-    path.write_text(text, encoding="utf-8")
+    assert row in text
+    path.write_text(text.replace(row, ""), encoding="utf-8")
 
     with pytest.raises(CalibrationInputError) as raised:
         load_manifest(path)
-    issue = _find(raised.value, "manifest.missing_required_ordering")
-    assert "us_strong >= us_broken" in issue.message
-    assert "Required ordering" in (issue.hint or "")
-
-
-def test_no_mediocre_set_requires_the_unconventional_broken_ordering(
-    copied_set: Path,
-):
-    path = copied_set / "manifest.md"
-    _without_mediocre(path)
-    text = path.read_text(encoding="utf-8")
-    text = text.replace("| us_unconventional | us_broken |\n", "")
-    path.write_text(text, encoding="utf-8")
-
-    with pytest.raises(CalibrationInputError) as raised:
-        load_manifest(path)
-    issue = _find(raised.value, "manifest.missing_required_ordering")
-    assert "us_unconventional >= us_broken" in issue.message
-    assert "Required ordering" in (issue.hint or "")
+    issue = _find(raised.value, "manifest.missing_required_class")
+    assert fixture_class in issue.message
+    assert "Strong, Mediocre, Broken, and Unconventional" in (issue.hint or "")
 
 
 def test_two_held_out_fixtures_are_rejected(copied_set: Path):
