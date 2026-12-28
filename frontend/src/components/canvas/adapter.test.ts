@@ -9,6 +9,7 @@ import {
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
+import { PARALLEL_EDGE_SPACING } from "./edgeGeometry";
 
 const service: GraphNode = {
   id: "node_1",
@@ -108,6 +109,31 @@ describe("React Flow adapter", () => {
     expect(edgeAriaLabel(edge, document)).toContain(
       "from Redirect service to Link store",
     );
+  });
+
+  it("assigns separate lanes to edges with the same source and target", () => {
+    const parallel = {
+      ...edge,
+      id: "edge_2",
+      label: "Write link",
+    };
+    const reverse = {
+      ...edge,
+      id: "edge_3",
+      source_node_id: "node_2",
+      target_node_id: "node_1",
+    };
+    const edges = toFlowEdges(
+      { ...document, edges: [edge, parallel, reverse] },
+      null,
+      NO_HIGHLIGHT,
+    );
+
+    expect(edges.map((entry) => entry.data?.parallelOffset)).toEqual([
+      -PARALLEL_EDGE_SPACING / 2,
+      PARALLEL_EDGE_SPACING / 2,
+      0,
+    ]);
   });
 
   it("encodes the interaction pattern with line style, not color alone", () => {

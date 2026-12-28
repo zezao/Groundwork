@@ -13,6 +13,7 @@ import type {
 } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import { displayRole } from "../../lib/graph";
+import { parallelLaneOffset } from "./edgeGeometry";
 
 export interface CanvasNodeData extends Record<string, unknown> {
   node: GraphNode;
@@ -22,6 +23,7 @@ export interface CanvasNodeData extends Record<string, unknown> {
 export interface CanvasEdgeData extends Record<string, unknown> {
   edge: GraphEdge;
   highlighted: boolean;
+  parallelOffset: number;
 }
 
 export type CanvasNode = Node<CanvasNodeData, "groundwork">;
@@ -135,6 +137,22 @@ export function toFlowEdges(
     selectedEdgeIds ??
       (selection?.kind === "edge" ? [selection.id] : []),
   );
+  const parallelGroups = new Map<string, GraphEdge[]>();
+  for (const edge of document.edges) {
+    const key = `${edge.source_node_id}\u0000${edge.target_node_id}`;
+    const group = parallelGroups.get(key);
+    if (group === undefined) {
+      parallelGroups.set(key, [edge]);
+    } else {
+      group.push(edge);
+    }
+  }
+  const laneByEdgeId = new Map<string, number>();
+  for (const group of parallelGroups.values()) {
+    group.forEach((edge, index) => {
+      laneByEdgeId.set(edge.id, parallelLaneOffset(index, group.length));
+    });
+  }
   return document.edges.map((edge) => {
     const isHighlighted = highlighted.has(edge.id);
     const isSelected = selected.has(edge.id);
@@ -143,7 +161,11 @@ export function toFlowEdges(
       type: "groundwork" as const,
       source: edge.source_node_id,
       target: edge.target_node_id,
-      data: { edge, highlighted: isHighlighted },
+      data: {
+        edge,
+        highlighted: isHighlighted,
+        parallelOffset: laneByEdgeId.get(edge.id) ?? 0,
+      },
       selected: isSelected,
       ariaLabel: edgeAriaLabel(edge, document),
       markerEnd: {

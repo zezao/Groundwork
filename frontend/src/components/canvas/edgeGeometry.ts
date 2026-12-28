@@ -1,0 +1,113 @@
+import { Position } from "@xyflow/react";
+
+export const PARALLEL_EDGE_SPACING = 44;
+const DEFAULT_CURVATURE = 0.25;
+
+export interface EdgePathInput {
+  sourceX: number;
+  sourceY: number;
+  sourcePosition: Position;
+  targetX: number;
+  targetY: number;
+  targetPosition: Position;
+  laneOffset?: number;
+}
+
+export interface EdgePathGeometry {
+  path: string;
+  labelX: number;
+  labelY: number;
+}
+
+/**
+ * Spread edges that share the same source and target into distinct lanes, so
+ * their paths and labels stay readable instead of being drawn exactly on top of
+ * each other.
+ */
+export function parallelLaneOffset(index: number, total: number): number {
+  if (total <= 1) {
+    return 0;
+  }
+  return (index - (total - 1) / 2) * PARALLEL_EDGE_SPACING;
+}
+
+function controlOffset(distance: number, curvature: number): number {
+  if (distance >= 0) {
+    return 0.5 * distance;
+  }
+  return curvature * 25 * Math.sqrt(-distance);
+}
+
+function controlPoint(
+  position: Position,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): { x: number; y: number } {
+  switch (position) {
+    case Position.Left:
+      return { x: x1 - controlOffset(x1 - x2, DEFAULT_CURVATURE), y: y1 };
+    case Position.Right:
+      return { x: x1 + controlOffset(x2 - x1, DEFAULT_CURVATURE), y: y1 };
+    case Position.Top:
+      return { x: x1, y: y1 - controlOffset(y1 - y2, DEFAULT_CURVATURE) };
+    case Position.Bottom:
+      return { x: x1, y: y1 + controlOffset(y2 - y1, DEFAULT_CURVATURE) };
+  }
+}
+
+export function edgePath({
+  sourceX,
+  sourceY,
+  sourcePosition,
+  targetX,
+  targetY,
+  targetPosition,
+  laneOffset = 0,
+}: EdgePathInput): EdgePathGeometry {
+  const sourceControl = controlPoint(
+    sourcePosition,
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+  );
+  const targetControl = controlPoint(
+    targetPosition,
+    targetX,
+    targetY,
+    sourceX,
+    sourceY,
+  );
+
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const length = Math.hypot(dx, dy);
+  const normalX = length === 0 ? 0 : -dy / length;
+  const normalY = length === 0 ? 1 : dx / length;
+  const offsetX = normalX * laneOffset;
+  const offsetY = normalY * laneOffset;
+
+  const sourceControlX = sourceControl.x + offsetX;
+  const sourceControlY = sourceControl.y + offsetY;
+  const targetControlX = targetControl.x + offsetX;
+  const targetControlY = targetControl.y + offsetY;
+
+  const labelX =
+    sourceX * 0.125 +
+    sourceControlX * 0.375 +
+    targetControlX * 0.375 +
+    targetX * 0.125;
+  const labelY =
+    sourceY * 0.125 +
+    sourceControlY * 0.375 +
+    targetControlY * 0.375 +
+    targetY * 0.125;
+
+  return {
+    path: `M${sourceX},${sourceY} C${sourceControlX},${sourceControlY} ${targetControlX},${targetControlY} ${targetX},${targetY}`,
+    labelX,
+    labelY,
+  };
+}
