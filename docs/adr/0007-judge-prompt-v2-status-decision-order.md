@@ -1,7 +1,7 @@
 # 0007 — Judge prompt version 2: one decision order per criterion
 
-- Status: **Proposed** (the board accepts it by merging the pull request that
-  adds this record, per spec §17.5)
+- Status: **Accepted** (board approved by merging PR #66 on 2026-12-27 per
+  spec §17.5)
 - Date: 2026-12-26
 - Owner: Backend Engineer
 
