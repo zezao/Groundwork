@@ -1,8 +1,32 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
 import { installFakeApi } from "./test/fakeApi";
+
+function dispatchMouse(
+  target: EventTarget,
+  type: string,
+  init: MouseEventInit,
+): void {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  Object.defineProperty(event, "view", {
+    configurable: true,
+    value: document.defaultView,
+  });
+  target.dispatchEvent(event);
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -80,6 +104,66 @@ describe("architecture canvas", () => {
 
     expect(await screen.findByTestId("gw-node-node_1")).toBeInTheDocument();
     expect(screen.getByLabelText("Label")).toHaveValue("Message index");
+  });
+
+  it("moves a component on drag without opening the selection inspector", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close selection inspector" }),
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+    await waitFor(() => {
+      expect(api.graphSaves.length).toBeGreaterThan(0);
+    });
+    const initialPosition =
+      api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1;
+    expect(initialPosition).toBeDefined();
+
+    const view = document.defaultView;
+    expect(view).not.toBeNull();
+    act(() => {
+      dispatchMouse(service, "mousedown", {
+        button: 0,
+        clientX: 100,
+        clientY: 100,
+      });
+    });
+    act(() => {
+      dispatchMouse(view as Window, "mousemove", {
+        clientX: 140,
+        clientY: 120,
+      });
+    });
+    act(() => {
+      dispatchMouse(view as Window, "mousemove", {
+        clientX: 180,
+        clientY: 140,
+      });
+    });
+    act(() => {
+      dispatchMouse(view as Window, "mouseup", {
+        clientX: 180,
+        clientY: 140,
+      });
+    });
+
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.layout.positions.node_1).not.toEqual(initialPosition);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
   });
 
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
