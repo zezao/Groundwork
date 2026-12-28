@@ -72,9 +72,14 @@ different IDs, update this table. The converter only needs non-empty references.
 ### `## Fixtures`
 
 A `fixture_id | class` table for the authorable fixtures. Class values are
-`strong`, `mediocre`, `broken`, `unconventional_valid`, and `adversarial`. The
-checked-in URL Shortener and Real-Time Chat matrices each carry one authorable
-fixture per class except the held-out class.
+`strong`, `mediocre`, `broken`, `unconventional_valid`, and `adversarial`.
+Spec §10.11 eligibility for `verified` requires the complete ordering
+matrix, so the validator fails if the manifest (Fixtures plus Held out) is
+missing any of the four ordering classes: `strong`, `mediocre`, `broken`, or
+`unconventional_valid`. Adversarial is required in effect for `verified` (the
+injection gate is unmeasured and blocking without it) and is governed by the
+held-out rules. The checked-in URL Shortener and Real-Time Chat matrices each
+carry one fixture per class, with `adversarial` held out.
 
 ### `## Held out`
 
@@ -87,15 +92,15 @@ touching content.
 
 ### `## Required ordering`
 
-A `higher | lower` table. The validator requires the spec's ordering edges
-when the classes are present:
+A `higher | lower` table. The validator requires the spec's ordering edges:
 
-- with a Mediocre fixture: `Strong ≥ Mediocre`, `Mediocre ≥ Broken`, and
-  `Unconventional but valid ≥ Mediocre`;
-- without one: `Strong ≥ Broken` and `Unconventional but valid ≥ Broken` (the
-  weaker anti-conformity bound; a Mediocre fixture restores the stronger one).
+- `Strong ≥ Mediocre`
+- `Mediocre ≥ Broken`
+- `Unconventional but valid ≥ Mediocre`
 
-Extra edges are allowed; the table must be acyclic.
+Extra edges are allowed; the table must be acyclic. The runner measures
+ordering only when all four ordering classes are present in the run (a
+held-out fixture counts once its content is supplied at acceptance).
 
 ## Candidate document (`fixture.md`)
 
