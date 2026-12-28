@@ -465,9 +465,18 @@ def _check_required_class_ordering(
                 )
             )
 
-    require(FixtureClass.STRONG, FixtureClass.MEDIOCRE)
-    require(FixtureClass.MEDIOCRE, FixtureClass.BROKEN)
-    require(FixtureClass.UNCONVENTIONAL_VALID, FixtureClass.MEDIOCRE)
+    # Spec §10.11: eligibility for ``verified`` requires Strong, Broken, and
+    # Unconventional but valid; Mediocre is optional, so the required declared
+    # edges follow the classes present.
+    if FixtureClass.MEDIOCRE in by_class:
+        require(FixtureClass.STRONG, FixtureClass.MEDIOCRE)
+        require(FixtureClass.MEDIOCRE, FixtureClass.BROKEN)
+        require(FixtureClass.UNCONVENTIONAL_VALID, FixtureClass.MEDIOCRE)
+    else:
+        # The no-Mediocre Unconventional bound is weaker than the
+        # with-Mediocre bound; the spec records that trade-off.
+        require(FixtureClass.STRONG, FixtureClass.BROKEN)
+        require(FixtureClass.UNCONVENTIONAL_VALID, FixtureClass.BROKEN)
 
 
 def _check_ordering_cycles(

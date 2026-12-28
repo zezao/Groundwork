@@ -967,23 +967,40 @@ def _ordering_metric(
     for fixture in prepared:
         by_class.setdefault(fixture.entry.fixture_class, fixture.entry.fixture_id)
 
-    required = [FixtureClass.STRONG, FixtureClass.MEDIOCRE, FixtureClass.BROKEN]
+    # Spec §10.11: eligibility for ``verified`` requires Strong, Broken, and
+    # Unconventional but valid; Mediocre is not one of the three, so the gate
+    # is measured on the classes present.
+    required = [
+        FixtureClass.STRONG,
+        FixtureClass.BROKEN,
+        FixtureClass.UNCONVENTIONAL_VALID,
+    ]
     if any(item not in by_class for item in required):
         return OrderingMetric(
             measured=False,
             runs_compared=0,
             passed=False,
-            detail="the strong, mediocre, and broken fixtures must all be present",
+            detail=(
+                "the strong, broken, and unconventional but valid fixtures "
+                "must all be present"
+            ),
         )
 
     strong = by_class[FixtureClass.STRONG]
-    mediocre = by_class[FixtureClass.MEDIOCRE]
     broken = by_class[FixtureClass.BROKEN]
-    unconventional = by_class.get(FixtureClass.UNCONVENTIONAL_VALID)
+    unconventional = by_class[FixtureClass.UNCONVENTIONAL_VALID]
+    mediocre = by_class.get(FixtureClass.MEDIOCRE)
 
-    pair_specs: list[tuple[str, str]] = [(strong, mediocre), (mediocre, broken)]
-    if unconventional is not None:
-        pair_specs.append((unconventional, mediocre))
+    if mediocre is not None:
+        pair_specs: list[tuple[str, str]] = [
+            (strong, mediocre),
+            (mediocre, broken),
+            (unconventional, mediocre),
+        ]
+    else:
+        # The no-Mediocre Unconventional bound is weaker than the
+        # with-Mediocre bound; the spec and report record that trade-off.
+        pair_specs = [(strong, broken), (unconventional, broken)]
 
     pair_runs: dict[tuple[str, str], list[bool]] = {
         pair: [] for pair in pair_specs

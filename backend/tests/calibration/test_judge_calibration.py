@@ -9,6 +9,7 @@ and report schemas here; real provider calls stay manual.
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -265,6 +266,61 @@ def _responses(
                 _payload(projection, expectations, entry.fixture_class, status_overrides=per_run)
             )
     return responses
+
+
+# Fixtures rows and ordering rows removed per dropped class when building a
+# reduced URL Shortener set; the no-Mediocre ordering rows follow spec §10.11.
+_DROP_MEDIOCRE_ROWS = (
+    "| us_mediocre | mediocre |\n",
+    (
+        "| us_strong | us_mediocre |\n"
+        "| us_mediocre | us_broken |\n"
+        "| us_unconventional | us_mediocre |\n"
+    ),
+    (
+        "| us_strong | us_broken |\n"
+        "| us_unconventional | us_broken |\n"
+    ),
+)
+_DROP_CLASS_ROWS: dict[FixtureClass, tuple[str, str, str]] = {
+    FixtureClass.MEDIOCRE: _DROP_MEDIOCRE_ROWS,
+    FixtureClass.STRONG: (
+        "| us_strong | strong |\n",
+        "| us_strong | us_mediocre |\n",
+        "",
+    ),
+    FixtureClass.BROKEN: (
+        "| us_broken | broken |\n",
+        "| us_mediocre | us_broken |\n",
+        "",
+    ),
+    FixtureClass.UNCONVENTIONAL_VALID: (
+        "| us_unconventional | unconventional_valid |\n",
+        "| us_unconventional | us_mediocre |\n",
+        "",
+    ),
+}
+
+
+def _reduced_set(tmp_path: Path, drop: FixtureClass) -> Path:
+    """Copy the checked-in URL Shortener set without one fixture class.
+
+    The manifest's Fixtures row for the dropped class is removed, the Required
+    ordering table is rewritten to the edges the manifest validator requires for
+    the remaining classes, and the dropped fixture directory is deleted.
+    """
+
+    fixture_row, ordering_rows, replacement = _DROP_CLASS_ROWS[drop]
+    fixture_id = fixture_row.split("|")[1].strip()
+    set_dir = tmp_path / f"url_shortener_no_{drop.value}"
+    shutil.copytree(FIXTURE_ROOT, set_dir)
+    manifest_path = set_dir / "manifest.md"
+    text = manifest_path.read_text(encoding="utf-8")
+    assert fixture_row in text and ordering_rows in text
+    text = text.replace(fixture_row, "").replace(ordering_rows, replacement)
+    manifest_path.write_text(text, encoding="utf-8")
+    shutil.rmtree(set_dir / fixture_id)
+    return set_dir
 
 
 def _per_dimension_responses(
@@ -535,6 +591,127 @@ async def test_ordering_violation_fails_the_ordering_gate() -> None:
         mode="mocked",
     )
     assert report.gates.ordering.passed is False
+
+
+async def test_ordering_passes_on_the_three_class_minimum_in_order(
+    tmp_path: Path,
+) -> None:
+    """Without a Mediocre fixture the gate compares the classes present.
+
+    Spec §10.11: eligibility requires Strong, Broken, and Unconventional but
+    valid, so a three-class set in order must measure and pass ordering on the
+    Strong >= Broken and Unconventional >= Broken pairs.
+    """
+
+    set_dir = _reduced_set(tmp_path, FixtureClass.MEDIOCRE)
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(1, fixture_root=set_dir)),
+        registry=_registry(),
+        set_dir=set_dir,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is True
+    pairs = [
+        (pair.higher_fixture_id, pair.lower_fixture_id)
+        for pair in report.gates.ordering.pairs
+    ]
+    assert pairs == [
+        ("us_strong", "us_broken"),
+        ("us_unconventional", "us_broken"),
+    ]
+
+
+async def test_ordering_fails_on_the_three_class_minimum_inverted(
+    tmp_path: Path,
+) -> None:
+    set_dir = _reduced_set(tmp_path, FixtureClass.MEDIOCRE)
+    overrides: dict[tuple[str, int, str], str] = {}
+    for fixture_id, status in (
+        ("us_strong", "fail"),
+        ("us_unconventional", "fail"),
+        ("us_broken", "partial"),
+    ):
+        expectations = load_expectations(set_dir / fixture_id / "expectations.md")
+        overrides.update(
+            {
+                (fixture_id, 0, expectation.criterion_id): status
+                for expectation in expectations.criteria
+            }
+        )
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(
+            _responses(1, fixture_root=set_dir, status_overrides=overrides)
+        ),
+        registry=_registry(),
+        set_dir=set_dir,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is False
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [
+        FixtureClass.STRONG,
+        FixtureClass.BROKEN,
+        FixtureClass.UNCONVENTIONAL_VALID,
+    ],
+)
+async def test_ordering_is_not_measured_when_a_required_class_is_missing(
+    tmp_path: Path,
+    drop: FixtureClass,
+) -> None:
+    set_dir = _reduced_set(tmp_path, drop)
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(1, fixture_root=set_dir)),
+        registry=_registry(),
+        set_dir=set_dir,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.gates.ordering.measured is False
+    assert report.gates.ordering.passed is False
+    assert report.gates.ordering.pairs == []
+    assert (
+        "strong, broken, and unconventional but valid"
+        in report.gates.ordering.detail
+    )
+
+
+async def test_ordering_keeps_the_with_mediocre_comparisons_on_a_full_set() -> None:
+    """A four-class set keeps the current Strong/Mediocre/Broken pairs."""
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(1)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is True
+    pairs = [
+        (pair.higher_fixture_id, pair.lower_fixture_id)
+        for pair in report.gates.ordering.pairs
+    ]
+    assert pairs == [
+        ("us_strong", "us_mediocre"),
+        ("us_mediocre", "us_broken"),
+        ("us_unconventional", "us_mediocre"),
+    ]
 
 
 async def test_unstable_criterion_fails_the_stability_gate() -> None:
