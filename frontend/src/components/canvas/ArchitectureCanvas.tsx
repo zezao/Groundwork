@@ -165,7 +165,7 @@ function CanvasInner({
   const handleNodeDragStart = useCallback(
     (_: unknown, node: CanvasNode) => {
       if (!selection.nodes.includes(node.id)) {
-        onSelectionChange({ nodes: [node.id], edges: [] });
+        onSelectionChange(EMPTY_SELECTION);
       }
     },
     [onSelectionChange, selection.nodes],
@@ -225,8 +225,14 @@ function CanvasInner({
       minZoom={0.25}
       maxZoom={1.75}
       deleteKeyCode={["Backspace", "Delete"]}
-      /* Left-click selects (and left-drag box-selects); the middle mouse
-       * button pans the viewport. */
+      /* Clicking selects; dragging a node moves it without opening the
+       * Selection Inspector. Separate click from drag with a small threshold. */
+      selectNodesOnDrag={false}
+      nodeDragThreshold={4}
+      nodeClickDistance={4}
+      /* Two-finger trackpad scrolling pans; pinch or Ctrl/Cmd+scroll zooms.
+       * Left-drag box-selects; the middle mouse button pans. */
+      panOnScroll
       panOnDrag={[1]}
       selectionOnDrag
       selectionMode={SelectionMode.Partial}

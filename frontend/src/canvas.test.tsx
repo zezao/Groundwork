@@ -1,8 +1,103 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
 import { installFakeApi } from "./test/fakeApi";
+
+function dispatchMouse(
+  target: EventTarget,
+  type: string,
+  init: MouseEventInit,
+): void {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  Object.defineProperty(event, "view", {
+    configurable: true,
+    value: document.defaultView,
+  });
+  target.dispatchEvent(event);
+}
+
+function dragNode(
+  node: HTMLElement,
+  options: { trailingClick?: boolean } = {},
+): void {
+  const view = document.defaultView;
+  expect(view).not.toBeNull();
+
+  act(() => {
+    dispatchMouse(node, "mousedown", {
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+  });
+  act(() => {
+    dispatchMouse(view as Window, "mousemove", {
+      clientX: 140,
+      clientY: 120,
+    });
+  });
+  act(() => {
+    dispatchMouse(view as Window, "mousemove", {
+      clientX: 180,
+      clientY: 140,
+    });
+  });
+  act(() => {
+    dispatchMouse(view as Window, "mouseup", {
+      clientX: 180,
+      clientY: 140,
+    });
+    if (options.trailingClick) {
+      dispatchMouse(node, "click", {
+        button: 0,
+        clientX: 180,
+        clientY: 140,
+      });
+    }
+  });
+}
+
+function clickWithJitter(node: HTMLElement): void {
+  const view = document.defaultView;
+  expect(view).not.toBeNull();
+
+  act(() => {
+    dispatchMouse(node, "mousedown", {
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+  });
+  act(() => {
+    dispatchMouse(view as Window, "mousemove", {
+      clientX: 102,
+      clientY: 101,
+    });
+  });
+  act(() => {
+    dispatchMouse(view as Window, "mouseup", {
+      clientX: 102,
+      clientY: 101,
+    });
+    dispatchMouse(node, "click", {
+      button: 0,
+      clientX: 102,
+      clientY: 101,
+    });
+  });
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -80,6 +175,103 @@ describe("architecture canvas", () => {
 
     expect(await screen.findByTestId("gw-node-node_1")).toBeInTheDocument();
     expect(screen.getByLabelText("Label")).toHaveValue("Message index");
+  });
+
+  it("moves a component on drag without selecting it, but selects on click", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close selection inspector" }),
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+    await waitFor(() => {
+      expect(api.graphSaves.length).toBeGreaterThan(0);
+    });
+    const initialPosition =
+      api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1;
+    expect(initialPosition).toBeDefined();
+
+    dragNode(service, { trailingClick: true });
+
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.layout.positions.node_1).not.toEqual(initialPosition);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+
+    clickWithJitter(service);
+    expect(await screen.findByLabelText("Selection inspector")).toBeInTheDocument();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+  });
+
+  it("synchronizes selection when dragging an unselected or selected component", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+    const database = await screen.findByTestId("gw-node-node_2");
+
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.document.nodes).toHaveLength(2);
+      },
+      { timeout: 4000 },
+    );
+    const before = api.graphSaves[api.graphSaves.length - 1];
+    const serviceStart = before?.layout.positions.node_1;
+    const databaseStart = before?.layout.positions.node_2;
+    expect(serviceStart).toBeDefined();
+    expect(databaseStart).toBeDefined();
+
+    // Database is selected; dragging Service should clear the stale selection.
+    dragNode(service);
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.layout.positions.node_1).not.toEqual(serviceStart);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+    const afterUnselectedDrag = api.graphSaves[api.graphSaves.length - 1];
+    expect(afterUnselectedDrag?.layout.positions.node_2).toEqual(databaseStart);
+
+    // Click selects Service; dragging the already-selected component keeps it selected.
+    clickWithJitter(service);
+    expect(await screen.findByLabelText("Selection inspector")).toBeInTheDocument();
+    const selectedStart =
+      api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1;
+    dragNode(service);
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.layout.positions.node_1).not.toEqual(selectedStart);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.getByLabelText("Selection inspector")).toBeInTheDocument();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+    const afterSelectedDrag = api.graphSaves[api.graphSaves.length - 1];
+    expect(afterSelectedDrag?.layout.positions.node_2).toEqual(databaseStart);
+    expect(database).toBeInTheDocument();
   });
 
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {

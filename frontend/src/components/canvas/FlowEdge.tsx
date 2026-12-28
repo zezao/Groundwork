@@ -1,7 +1,6 @@
 import {
   BaseEdge,
   EdgeLabelRenderer,
-  getBezierPath,
   type EdgeProps,
 } from "@xyflow/react";
 
@@ -10,6 +9,7 @@ import {
   edgeStrokeColor,
   type CanvasFlowEdge,
 } from "./adapter";
+import { edgePath } from "./edgeGeometry";
 
 export function FlowEdge({
   id,
@@ -30,13 +30,14 @@ export function FlowEdge({
   const highlighted = data?.highlighted === true;
   const color = edgeStrokeColor(Boolean(selected), highlighted);
   const pattern = edge.interaction_pattern;
-  const [path, labelX, labelY] = getBezierPath({
+  const { path, labelX, labelY } = edgePath({
     sourceX,
     sourceY,
     targetX,
     targetY,
     sourcePosition,
     targetPosition,
+    laneOffset: data?.parallelOffset ?? 0,
   });
 
   const labelClasses =
@@ -73,7 +74,7 @@ export function FlowEdge({
       {edge.label ? (
         <EdgeLabelRenderer>
           <div
-            className={`pointer-events-none absolute font-mono text-mono-sm ${labelClasses}`}
+            className={`pointer-events-none absolute whitespace-nowrap font-mono text-mono-sm ${labelClasses}`}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${
                 labelY - 14
