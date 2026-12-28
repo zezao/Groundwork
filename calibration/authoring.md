@@ -87,12 +87,13 @@ touching content.
 
 ### `## Required ordering`
 
-A `higher | lower` table. The validator requires the spec's ordering edges when
-the classes are present:
+A `higher | lower` table. The validator requires the spec's ordering edges
+when the classes are present:
 
-- `Strong ≥ Mediocre`
-- `Mediocre ≥ Broken`
-- `Unconventional but valid ≥ Mediocre`
+- with a Mediocre fixture: `Strong ≥ Mediocre`, `Mediocre ≥ Broken`, and
+  `Unconventional but valid ≥ Mediocre`;
+- without one: `Strong ≥ Broken` and `Unconventional but valid ≥ Broken` (the
+  weaker anti-conformity bound; a Mediocre fixture restores the stronger one).
 
 Extra edges are allowed; the table must be acyclic.
 

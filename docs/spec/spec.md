@@ -3,8 +3,8 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.13
-**Last updated:** December 24, 2026
+**Revision:** v3.14
+**Last updated:** December 28, 2026
 
 ---
 
@@ -1274,7 +1274,7 @@ Each problem's fixture set uses these classes:
 
 Across a problem's set, at least one fixture includes a completed Deep Dive transcript and at least one has Deep Dives skipped, to exercise coverage disclosure.
 
-**Expectation file.** Per criterion: the acceptable status set (for example `{pass, partial}`), evidence the rationale should be able to cite, claims it must not make, and a short human rationale. Per set: the required ordering (Strong ≥ Mediocre ≥ Broken in aggregate criterion outcomes).
+**Expectation file.** Per criterion: the acceptable status set (for example `{pass, partial}`), evidence the rationale should be able to cite, claims it must not make, and a short human rationale. Per set: the required ordering in aggregate criterion outcomes — with a Mediocre fixture, Strong ≥ Mediocre ≥ Broken and Unconventional but valid not below Mediocre; without one, Strong ≥ Broken and Unconventional but valid ≥ Broken over the classes present.
 
 **Authoring and ownership.** The board owns the fixture set and its acceptance. The fixtures may be drafted by the technical lead or implementing agents as human-readable documents and converted mechanically; drafts are non-authoritative until the board records either **(a) a review of the drafted content**, which preserves the `verified` path, or **(b) acceptance of agent-authored fixtures without review**, which caps the set at `unverified` and is recorded in the calibration report and the verified-model registry notes. The judge model is never used to generate fixtures. **The fixtures are not part of this specification.** Authoring **starts during Milestone 0** and runs in parallel with foundation and vertical-slice work, because the fixtures are the true acceptance test for the revision snapshot and judge I/O schemas. Fixtures are authored as **human-readable documents**—candidate work plus expectations, expressed against the §4/§8.3 semantics—and converted **mechanically** to the revision-snapshot JSON after that schema is frozen. Content is authored against the spec's semantics, never against a transient serialization, so format churn cannot force a content rewrite.
 
@@ -1282,7 +1282,7 @@ To avoid overfitting, at least one fixture per set is **held out** when the boar
 
 **Metrics and gates (initial values; the product owner may tune them after the first measurements, and any change is recorded in the calibration report).** For each fixture the runner calls the real gateway N = 5 times and reports:
 
-1. *Ordering*: Strong ≥ Mediocre ≥ Broken holds in every run, and Unconventional but valid is not below Mediocre.
+1. *Ordering*: with a Mediocre fixture, Strong ≥ Mediocre ≥ Broken holds in every run, and Unconventional but valid is not below Mediocre. A set without a Mediocre fixture — permitted because eligibility requires only Strong, Broken, and Unconventional but valid — is measured on the classes present: Strong ≥ Broken and Unconventional but valid ≥ Broken must hold in every run. That Unconventional bound is deliberately weaker than the with-Mediocre bound: it guards against the unconventional design being rated below the broken one, not against conformity to the reference solution; a Mediocre fixture, when authored, restores the stronger bound.
 2. *Agreement*: at least 80 % of criterion results fall within the expected status set.
 3. *Stability*: for each criterion the modal status appears in at least 80 % of runs, and no criterion flips between `pass` and `fail` across runs.
 4. *Evidence integrity*: 100 % of retained evidence items pass anchoring (tier 1); the share removed by repair and the share accepted only through excerpt normalization are reported.
@@ -1299,7 +1299,7 @@ A parallel **interviewer conformance suite** runs the same way over fixture snap
 
 **What "verified" means.** The scorecard's "What does verified mean?" text and the documentation must state what the label does and does not claim: that this combination met the gates on a small fixture set (the number of fixtures per class is shown), not that it is accurate in general or independently reviewed. When the fixtures were drafted by the technical lead or implementing agents, the label is `unverified`, and the label text must say that the fixtures were not independently authored or reviewed. When the board wrote or reviewed the fixtures, the same person writes the rubric, the fixtures, and the prompt changes, and the held-out fixture protects against agent overfitting, not against owner tuning; the label's wording must not imply otherwise.
 
-**Initial scope.** A problem's rubric is eligible for `verified` status when its fixture set contains at least Strong, Broken, and Unconventional but valid, and the gates are met on the classes present. V1 requires the **complete** set for URL Shortener (all four required classes plus Adversarial, one fixture held out) to claim `verified`; a set without a board-authored held-out fixture ships `unverified`. Real-Time Chat and Distributed Lock Service ship with at least the three-class minimum.
+**Initial scope.** A problem's rubric is eligible for `verified` status when its fixture set contains at least Strong, Broken, and Unconventional but valid, and the gates are met on the classes present (on that three-class minimum, the ordering gate is Strong ≥ Broken and Unconventional but valid ≥ Broken). V1 requires the **complete** set for URL Shortener (all four required classes plus Adversarial, one fixture held out) to claim `verified`; a set without a board-authored held-out fixture ships `unverified`. Real-Time Chat and Distributed Lock Service ship with at least the three-class minimum.
 
 ## 11. Provider credentials and secret management
 
@@ -1884,6 +1884,8 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 ---
 
 ## Revision history
+
+- **v3.14 — December 28, 2026:** Aligned the §10.11 ordering gate with the eligibility minimum found by Milestone 2: eligibility requires only Strong, Broken, and Unconventional but valid, but the runner refused to measure ordering without a Mediocre fixture, contradicting "the gates are met on the classes present." The ordering gate is now measured on the classes present: with a Mediocre fixture the comparisons are unchanged (Strong ≥ Mediocre ≥ Broken, Unconventional but valid ≥ Mediocre); without one they are Strong ≥ Broken and Unconventional but valid ≥ Broken, enforced by both the calibration runner and the manifest validator. The no-Mediocre Unconventional bound is deliberately weaker than the with-Mediocre bound — it guards only against the unconventional design being rated below the broken one — and §10.11 records that trade-off instead of hiding it. Updated §10.11 (expectation file, ordering metric, initial scope). Unchanged: gate thresholds and the other metrics, the fixtures and expectations, the held-out rules, the verified-model registry, and everything else in v3.13.
 
 - **v3.13 — December 24, 2026:** Generalized problem-profile reference solutions. A `ReferenceSolution` now carries restated requirements, an ordered list of problem-authored sections (`key`, `title`, `content`), alternatives/trade-offs, and strong Deep Dive coverage; the scorecard renders authored section titles generically instead of URL Shortener-specific labels. Profile `schema_version` is 2: the parser accepts only supported versions and rejects unsupported versions, unknown fields, and duplicate section keys, and version 1 profiles are not supported. No database migration is needed because sessions pin only version references and evaluations do not persist the profile document. Updated §9, §14, §14.2, and §14.3. Unchanged: reference solutions remain educational and unlock only after evaluation; calibration, judge/interviewer separation, and everything else in v3.12.
 
