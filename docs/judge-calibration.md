@@ -127,17 +127,16 @@ registry. Evaluation resolves `calibration_status` by exact
 unless it records a board-reviewed fixture basis, an independent held-out
 fixture, and a report link.
 
-The current URL Shortener and Real-Time Chat fixtures were drafted by
-implementing agents and were not independently reviewed; no held-out fixture
-was used for either set. The registry notes record that basis. The version `1`
-and `2` entries for the default `deepseek/deepseek-flash` combination are
-unverified for each rubric and kept as the record of the real-provider reports
-measured on those prompts. Judge prompt version `3` with rubric version
-`2.0-draft` has one unverified entry per rubric linking its final real-provider
-report; both runs passed Ordering, Agreement, Stability, and Evidence Integrity
-on the authorable fixtures. They remain unverified because the fixtures are
-agent-authored without board review and no independent held-out fixture was
-used, so no combination is `verified`. Held-out fixtures are never in this
+The URL Shortener and Real-Time Chat fixtures were drafted by implementing
+agents and board-reviewed on 2026-12-29 (per §10.11's review path); both
+acceptance runs used owner-supplied held-out fixtures. The registry notes
+record the basis history, including the pre-review development state. The
+version `1` and `2` entries for the default `deepseek/deepseek-flash`
+combination are unverified for each rubric and kept as the record of the
+real-provider reports measured on those prompts. Judge prompt version `3`
+with rubric version `2.0-draft` links each problem's current report — see
+"The current basis" below for the acceptance outcomes and the recorded
+`unverified` decision. Held-out fixtures are never in this
 repository or any agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
