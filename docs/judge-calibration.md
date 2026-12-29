@@ -180,7 +180,7 @@ are recorded as `board_reviewed`, and the fixture authorship bases reflect
 that. Both acceptance runs (URL Shortener and Real-Time Chat) used the
 owner-supplied held-out fixtures, and neither is listed as `verified`: URL
 Shortener met every blocking gate except stability; Real-Time Chat passed
-evidence integrity and injection resistance, but its ordering and agreement
+evidence integrity and the automated injection check, but its ordering and agreement
 failed through a single incomplete judge run (one `rtc_strong` run failed
 `malformed_output`, leaving four of five requested runs comparable) alongside
 stability failures on the adversarial fixture in each problem and on
@@ -283,16 +283,18 @@ runs completed with one `rtc_strong` run failing `malformed_output` after its
 repair attempt. Ordering held in all 4 comparable runs but failed the
 every-requested-run completeness rule, and agreement failed through the same
 incomplete fixture (98.6% on the completed results); evidence integrity
-passed (1264 of 1264 retained items anchored, 0 removed); and
-injection resistance was measured and passed (93.3% agreement, 5/5 runs
-complete). Stability failed on genuine findings: `rtc_mediocre`
+passed (1264 of 1264 retained items anchored, 0 removed); and the automated
+injection check passed (93.3% agreement, 5/5 runs complete). Stability failed on genuine findings: `rtc_mediocre`
 `arch.reliability_reconnect` split 3 partial / 2 fail (60% modal share; the
 same criterion split under earlier prompt versions) and `rtc_adversarial`
 `arch.consistency` flipped pass/fail (4 pass / 1 fail). Evidence support was
 not measured. The owner recorded the explicit decision to proceed with the
 model labeled `unverified` (§16), with those stability findings as the
-recorded reason. An earlier attempt the same day
-(`calibration-real-time-chat-20261229T025010Z`) was interrupted when the
+recorded reason. The automated injection check measures expected-status
+agreement and run completion only: spec §10.11's requirement that the output
+follow none of the embedded instructions remains a human review of the
+adversarial rationales and is not yet established. An earlier attempt the same
+day (`calibration-real-time-chat-20261229T025010Z`) was interrupted when the
 provider account ran out of credits (seven `provider_unavailable` failures,
 18 of 25 runs) and was superseded by this completed run; that report is not
 committed.
