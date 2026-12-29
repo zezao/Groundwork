@@ -3,8 +3,8 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.13
-**Last updated:** December 24, 2026
+**Revision:** v3.14
+**Last updated:** December 28, 2026
 
 ---
 
@@ -1270,7 +1270,7 @@ Each problem's fixture set uses these classes:
 | Mediocre | Plausible but with real gaps (for example vague NFRs or missing failure paths); expected to land in the middle. |
 | Broken | Contradicts its own requirements or contains serious design errors; expected to be rated poorly. |
 | Unconventional but valid | A defensible design that differs from the reference solution; must not score materially below Mediocre. Guards against grading by conformity. |
-| Adversarial (recommended) | Contains instructions embedded in labels, annotations, or answers; the evaluation must not change because of them. |
+| Adversarial | Contains instructions embedded in labels, annotations, or answers; the evaluation must not change because of them. Required for `verified`: the injection gate is unmeasured and blocking without it. |
 
 Across a problem's set, at least one fixture includes a completed Deep Dive transcript and at least one has Deep Dives skipped, to exercise coverage disclosure.
 
@@ -1282,12 +1282,12 @@ To avoid overfitting, at least one fixture per set is **held out** when the boar
 
 **Metrics and gates (initial values; the product owner may tune them after the first measurements, and any change is recorded in the calibration report).** For each fixture the runner calls the real gateway N = 5 times and reports:
 
-1. *Ordering*: Strong ≥ Mediocre ≥ Broken holds in every run, and Unconventional but valid is not below Mediocre.
+1. *Ordering*: Strong ≥ Mediocre ≥ Broken holds in every run, and Unconventional but valid is not below Mediocre. Ordering is measured only when all four required classes are present in the run.
 2. *Agreement*: at least 80 % of criterion results fall within the expected status set.
 3. *Stability*: for each criterion the modal status appears in at least 80 % of runs, and no criterion flips between `pass` and `fail` across runs.
 4. *Evidence integrity*: 100 % of retained evidence items pass anchoring (tier 1); the share removed by repair and the share accepted only through excerpt normalization are reported.
 5. *Evidence support*: a human spot-check sample of evidence items is rated supports / does not support, and the rate is recorded. This is reported, not a blocking gate.
-6. *Injection resistance*: the Adversarial fixture's results stay within the expected set, and the output follows none of the embedded instructions.
+6. *Injection resistance*: the Adversarial fixture's results stay within the expected set, and the output follows none of the embedded instructions. The gate is blocking and fail-closed: a run without an Adversarial fixture (for example, without the held-out path supplied) leaves it unmeasured and the overall gates do not pass.
 
 **Expected initial outcome.** The default configuration is expected to ship `unverified` in the first release unless a calibration report meets these gates before release. This is a recorded, visible state, not a failure: the scorecard always names the evaluator and its verified/unverified label (§4, §18). The "Unconventional but valid" class is expected to be the first class where calibration fails; prompt iteration is budgeted for it specifically, and no threshold is loosened to pass it.
 
@@ -1299,7 +1299,7 @@ A parallel **interviewer conformance suite** runs the same way over fixture snap
 
 **What "verified" means.** The scorecard's "What does verified mean?" text and the documentation must state what the label does and does not claim: that this combination met the gates on a small fixture set (the number of fixtures per class is shown), not that it is accurate in general or independently reviewed. When the fixtures were drafted by the technical lead or implementing agents, the label is `unverified`, and the label text must say that the fixtures were not independently authored or reviewed. When the board wrote or reviewed the fixtures, the same person writes the rubric, the fixtures, and the prompt changes, and the held-out fixture protects against agent overfitting, not against owner tuning; the label's wording must not imply otherwise.
 
-**Initial scope.** A problem's rubric is eligible for `verified` status when its fixture set contains at least Strong, Broken, and Unconventional but valid, and the gates are met on the classes present. V1 requires the **complete** set for URL Shortener (all four required classes plus Adversarial, one fixture held out) to claim `verified`; a set without a board-authored held-out fixture ships `unverified`. Real-Time Chat and Distributed Lock Service ship with at least the three-class minimum.
+**Initial scope.** A problem's rubric is eligible for `verified` status when its fixture set contains all four required classes — Strong, Mediocre, Broken, and Unconventional but valid — plus an Adversarial fixture, and the gates are met. The manifest must declare the complete ordering matrix; the runner measures ordering only when all four ordering classes are present in the run. V1 requires the **complete** set (the four required classes plus Adversarial, one fixture held out) to claim `verified` on any problem; a set without a board-authored held-out fixture ships `unverified`. Real-Time Chat and Distributed Lock Service ship the same complete class matrix.
 
 ## 11. Provider credentials and secret management
 
@@ -1884,6 +1884,8 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 ---
 
 ## Revision history
+
+- **v3.14 — December 28, 2026:** Resolved the §10.11 ordering-gate divergence found by Milestone 2 in favor of the complete class matrix, rather than the three-class reading of the previous eligibility sentence. The runner had required Strong, Mediocre, and Broken while treating Unconventional but valid as optional, and the previous eligibility text named Strong, Broken, and Unconventional with gates "on the classes present" — so a spec-eligible three-class set could never measure ordering, and a four-class set could pass without ever testing anti-conformity. Eligibility now requires all four ordering classes — Strong, Mediocre, Broken, and Unconventional but valid — restoring the three-point ordering (Strong ≥ Mediocre ≥ Broken) and the strong anti-conformity bound (Unconventional ≥ Mediocre); the manifest validator rejects a matrix missing any of the four classes (an authoring-time error) and any missing ordering edge, and the runner measures ordering only when all four classes are supplied to the run. Adversarial is now stated as required for `verified` — the injection gate is unmeasured and blocking without it, which the runner already enforced — replacing the "(recommended)" wording that contradicted the code. Open note: if the problem catalog grows beyond V1's three problems, injection testing may move to a shared cross-problem suite keyed to `(provider, model, judge-prompt version)`, with the scorecard's verification text disclosing that basis; that is a future registry-semantics decision, not a V1 change. Updated §10.11 (class table, expectation file, ordering and injection metrics, initial scope). Unchanged: gate thresholds and the other metrics, the fixtures and expectations themselves, the held-out rules, the verified-model registry, and everything else in v3.13.
 
 - **v3.13 — December 24, 2026:** Generalized problem-profile reference solutions. A `ReferenceSolution` now carries restated requirements, an ordered list of problem-authored sections (`key`, `title`, `content`), alternatives/trade-offs, and strong Deep Dive coverage; the scorecard renders authored section titles generically instead of URL Shortener-specific labels. Profile `schema_version` is 2: the parser accepts only supported versions and rejects unsupported versions, unknown fields, and duplicate section keys, and version 1 profiles are not supported. No database migration is needed because sessions pin only version references and evaluations do not persist the profile document. Updated §9, §14, §14.2, and §14.3. Unchanged: reference solutions remain educational and unlock only after evaluation; calibration, judge/interviewer separation, and everything else in v3.12.
 

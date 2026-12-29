@@ -34,6 +34,7 @@ from groundwork.calibration.judge_calibration import (
     EvidenceSupportInput,
     FixtureRun,
     _injection_metric,
+    _ordering_metric,
     _PreparedFixture,
     fixture_authorship_basis,
     render_markdown,
@@ -535,6 +536,171 @@ async def test_ordering_violation_fails_the_ordering_gate() -> None:
         mode="mocked",
     )
     assert report.gates.ordering.passed is False
+
+
+async def test_ordering_does_not_pass_when_a_requested_run_is_skipped() -> None:
+    """A failed run leaves the ordering gate incomplete (spec §10.11).
+
+    The ordering must hold in every requested run. A run with no completed
+    result for one fixture is skipped from the comparison, so partial data is
+    reported but the gate does not pass — the same completeness rule the
+    agreement and stability gates apply.
+    """
+
+    responses = _responses(2, extra_for_first_strong=["not json", "still not json"])
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(responses),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=2,
+        mode="mocked",
+    )
+
+    ordering = report.gates.ordering
+    assert ordering.measured is True
+    assert ordering.runs_compared == 1
+    assert ordering.passed is False
+    assert "1 of 2 requested runs were comparable" in ordering.detail
+    # The failed run also fails agreement; the overall gates stay failed.
+    assert report.gates.overall_passed is False
+
+
+_ORDERING_SCORES: dict[FixtureClass, float] = {
+    FixtureClass.STRONG: 1.0,
+    FixtureClass.MEDIOCRE: 0.5,
+    FixtureClass.BROKEN: 0.0,
+    FixtureClass.UNCONVENTIONAL_VALID: 1.0,
+}
+
+
+def _ordering_entries(drop: FixtureClass | None = None) -> list[FixtureEntry]:
+    return [
+        FixtureEntry(
+            fixture_id=f"synthetic_{fixture_class.value}",
+            fixture_class=fixture_class,
+            held_out=False,
+            line=1,
+        )
+        for fixture_class in _ORDERING_SCORES
+        if fixture_class is not drop
+    ]
+
+
+def _ordering_prepared(
+    entries: list[FixtureEntry],
+) -> list[_PreparedFixture]:
+    return [
+        _PreparedFixture(
+            entry=entry,
+            expectations=FixtureExpectations(
+                source=Path("synthetic-expectations.md"),
+                fixture_id=entry.fixture_id,
+                fixture_class=entry.fixture_class,
+                criteria=(),
+            ),
+            snapshot=None,  # type: ignore[arg-type]
+            projection=None,  # type: ignore[arg-type]
+        )
+        for entry in entries
+    ]
+
+
+def _ordering_runs(
+    prepared: list[_PreparedFixture],
+    scores: dict[FixtureClass, float],
+) -> list[FixtureRun]:
+    return [
+        FixtureRun(
+            fixture_id=fixture.entry.fixture_id,
+            fixture_class=fixture.entry.fixture_class.value,
+            run_index=0,
+            status="completed",
+            statuses={"criterion": "pass"},
+            aggregate_score=scores[fixture.entry.fixture_class],
+        )
+        for fixture in prepared
+    ]
+
+
+def test_ordering_measures_the_required_pairs_in_order() -> None:
+    prepared = _ordering_prepared(_ordering_entries())
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, _ORDERING_SCORES), requested=1
+    )
+
+    assert metric.measured is True
+    assert metric.passed is True
+    assert [
+        (pair.higher_fixture_id, pair.lower_fixture_id) for pair in metric.pairs
+    ] == [
+        ("synthetic_strong", "synthetic_mediocre"),
+        ("synthetic_mediocre", "synthetic_broken"),
+        ("synthetic_unconventional_valid", "synthetic_mediocre"),
+    ]
+
+
+def test_ordering_fails_when_a_required_pair_is_inverted() -> None:
+    prepared = _ordering_prepared(_ordering_entries())
+    inverted = dict(_ORDERING_SCORES)
+    inverted[FixtureClass.STRONG] = 0.5
+    inverted[FixtureClass.MEDIOCRE] = 1.0
+
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, inverted), requested=1
+    )
+
+    assert metric.measured is True
+    assert metric.passed is False
+
+
+@pytest.mark.parametrize("drop", list(_ORDERING_SCORES))
+def test_ordering_is_not_measured_when_a_required_class_is_missing(
+    drop: FixtureClass,
+) -> None:
+    """A missing ordering class leaves the gate unmeasured (spec §10.11).
+
+    The manifest validator rejects an incomplete matrix at authoring time, so
+    this path is the runner-side backstop — for example, a run that does not
+    supply the held-out fixture carrying one of the classes.
+    """
+
+    prepared = _ordering_prepared(_ordering_entries(drop))
+    metric = _ordering_metric(
+        prepared, _ordering_runs(prepared, _ORDERING_SCORES), requested=1
+    )
+
+    assert metric.measured is False
+    assert metric.passed is False
+    assert metric.pairs == []
+    assert (
+        "strong, mediocre, broken, and unconventional but valid" in metric.detail
+    )
+
+
+async def test_ordering_keeps_the_with_mediocre_comparisons_on_a_full_set() -> None:
+    """A four-class set measures the three required pairs end to end."""
+
+    report = await run_judge_calibration(
+        target=_target(),
+        transport=FakeTransport(_responses(1)),
+        registry=_registry(),
+        set_dir=FIXTURE_ROOT,
+        runs=1,
+        mode="mocked",
+    )
+
+    assert report.gates.ordering.measured is True
+    assert report.gates.ordering.passed is True
+    pairs = [
+        (pair.higher_fixture_id, pair.lower_fixture_id)
+        for pair in report.gates.ordering.pairs
+    ]
+    assert pairs == [
+        ("us_strong", "us_mediocre"),
+        ("us_mediocre", "us_broken"),
+        ("us_unconventional", "us_mediocre"),
+    ]
 
 
 async def test_unstable_criterion_fails_the_stability_gate() -> None:

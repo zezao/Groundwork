@@ -967,23 +967,39 @@ def _ordering_metric(
     for fixture in prepared:
         by_class.setdefault(fixture.entry.fixture_class, fixture.entry.fixture_id)
 
-    required = [FixtureClass.STRONG, FixtureClass.MEDIOCRE, FixtureClass.BROKEN]
+    # Spec §10.11: eligibility for ``verified`` requires the complete ordering
+    # matrix — Strong, Mediocre, Broken, and Unconventional but valid — and
+    # the gate is measured on the fixtures actually supplied to the run. The
+    # manifest validator rejects a matrix missing any of the four classes; this
+    # check is the runner-side backstop (for example, when the held-out
+    # fixture carrying one of the classes is not supplied).
+    required = [
+        FixtureClass.STRONG,
+        FixtureClass.MEDIOCRE,
+        FixtureClass.BROKEN,
+        FixtureClass.UNCONVENTIONAL_VALID,
+    ]
     if any(item not in by_class for item in required):
         return OrderingMetric(
             measured=False,
             runs_compared=0,
             passed=False,
-            detail="the strong, mediocre, and broken fixtures must all be present",
+            detail=(
+                "the strong, mediocre, broken, and unconventional but valid "
+                "fixtures must all be present"
+            ),
         )
 
     strong = by_class[FixtureClass.STRONG]
     mediocre = by_class[FixtureClass.MEDIOCRE]
     broken = by_class[FixtureClass.BROKEN]
-    unconventional = by_class.get(FixtureClass.UNCONVENTIONAL_VALID)
+    unconventional = by_class[FixtureClass.UNCONVENTIONAL_VALID]
 
-    pair_specs: list[tuple[str, str]] = [(strong, mediocre), (mediocre, broken)]
-    if unconventional is not None:
-        pair_specs.append((unconventional, mediocre))
+    pair_specs: list[tuple[str, str]] = [
+        (strong, mediocre),
+        (mediocre, broken),
+        (unconventional, mediocre),
+    ]
 
     pair_runs: dict[tuple[str, str], list[bool]] = {
         pair: [] for pair in pair_specs
@@ -1026,13 +1042,31 @@ def _ordering_metric(
         for (higher, lower), results in pair_runs.items()
     ]
     measured = compared > 0
-    passed = measured and all(pair.passed for pair in pairs)
+    # Spec §10.11 requires the ordering to hold in every run: a run with no
+    # completed result for one of the required fixtures is a skipped run, not
+    # a passing one. Partial data is still reported, but the gate passes only
+    # when every requested run was comparable — the same completeness rule the
+    # agreement and stability gates apply.
+    complete = compared == requested
+    all_pairs_passed = all(pair.passed for pair in pairs)
+    passed = bool(measured and complete and all_pairs_passed)
     if not measured:
         detail = "no run had complete results for every required fixture"
-    elif passed:
+    elif not all_pairs_passed:
+        detail = (
+            f"ordering was violated in at least one of {compared} comparable runs"
+        )
+        if not complete:
+            detail += (
+                f"; only {compared} of {requested} requested runs were comparable"
+            )
+    elif complete:
         detail = f"ordering held in all {compared} comparable runs"
     else:
-        detail = f"ordering was violated in at least one of {compared} comparable runs"
+        detail = (
+            f"ordering held in all {compared} comparable runs, but only "
+            f"{compared} of {requested} requested runs were comparable"
+        )
     return OrderingMetric(
         measured=measured,
         runs_compared=compared,

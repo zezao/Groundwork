@@ -47,6 +47,18 @@ _CLASS_ALIASES = {
     "adversarial": FixtureClass.ADVERSARIAL,
 }
 
+#: Spec §10.11: eligibility for ``verified`` requires the complete ordering
+#: matrix, so every manifest must declare these classes (authorable or held
+#: out). Adversarial is required in effect for ``verified`` (the injection
+#: gate is unmeasured and blocking without it) but is governed by the held-out
+#: rules rather than this check.
+_REQUIRED_ORDERING_CLASSES = (
+    FixtureClass.STRONG,
+    FixtureClass.MEDIOCRE,
+    FixtureClass.BROKEN,
+    FixtureClass.UNCONVENTIONAL_VALID,
+)
+
 _PROBLEM_KEYS = {
     "problem_id",
     "problem_version",
@@ -160,6 +172,7 @@ def load_manifest(path: Path) -> CalibrationManifest:
             )
         )
 
+    _check_required_classes(document, fixture_entries)
     _check_graph_version(problem, path, issues)
 
     if issues:
@@ -438,6 +451,37 @@ def _ordering(
     return requirements
 
 
+def _check_required_classes(
+    document: MarkdownDocument, entries: list[FixtureEntry]
+) -> None:
+    """A manifest must declare the complete §10.11 ordering matrix.
+
+    The class rows are the plan for the set; the fixture files themselves may
+    still be unauthored (reported separately by the offline check), but the
+    matrix must name every class the ordering gate measures.
+    """
+
+    present = {entry.fixture_class for entry in entries}
+    for fixture_class in _REQUIRED_ORDERING_CLASSES:
+        if fixture_class in present:
+            continue
+        document.issues.append(
+            ValidationIssue(
+                code="manifest.missing_required_class",
+                message=(
+                    f'the fixture matrix is missing the required '
+                    f'"{fixture_class.value}" class'
+                ),
+                path=document.path,
+                hint=(
+                    "spec §10.11 eligibility requires Strong, Mediocre, "
+                    "Broken, and Unconventional but valid; add a Fixtures "
+                    "row (or a Held out entry) for the missing class"
+                ),
+            )
+        )
+
+
 def _check_required_class_ordering(
     document: MarkdownDocument,
     entries: list[FixtureEntry],
@@ -465,6 +509,10 @@ def _check_required_class_ordering(
                 )
             )
 
+    # Spec §10.11: eligibility for ``verified`` requires the complete
+    # ordering matrix, so the three ordering edges are required whenever the
+    # classes are present (a class missing entirely is reported by
+    # _check_required_classes).
     require(FixtureClass.STRONG, FixtureClass.MEDIOCRE)
     require(FixtureClass.MEDIOCRE, FixtureClass.BROKEN)
     require(FixtureClass.UNCONVENTIONAL_VALID, FixtureClass.MEDIOCRE)

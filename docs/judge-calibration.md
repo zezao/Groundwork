@@ -36,7 +36,8 @@ over one problem's human-readable fixtures (`calibration/fixtures/url_shortener/
 or `calibration/fixtures/real-time-chat/`, selected with `--set`), N = 5 times
 per fixture by default, and computes the §10.11 metrics:
 
-- ordering (Strong ≥ Mediocre ≥ Broken; Unconventional not below Mediocre);
+- ordering (Strong ≥ Mediocre ≥ Broken; Unconventional not below Mediocre;
+  measured only when all four ordering classes are present in the run);
 - agreement with the per-criterion acceptable status sets;
 - stability (modal status share and no `pass`/`fail` flip);
 - evidence integrity, including the removal and normalization-rescue shares;

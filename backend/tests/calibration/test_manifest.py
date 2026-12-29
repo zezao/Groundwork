@@ -116,6 +116,32 @@ def test_missing_required_ordering_edge_is_actionable(copied_set: Path):
     assert "Required ordering" in (issue.hint or "")
 
 
+@pytest.mark.parametrize(
+    ("row", "fixture_class"),
+    [
+        ("| us_strong | strong |\n", "strong"),
+        ("| us_mediocre | mediocre |\n", "mediocre"),
+        ("| us_broken | broken |\n", "broken"),
+        ("| us_unconventional | unconventional_valid |\n", "unconventional_valid"),
+    ],
+)
+def test_missing_required_class_is_actionable(
+    copied_set: Path, row: str, fixture_class: str
+):
+    """The manifest must declare the complete §10.11 ordering matrix."""
+
+    path = copied_set / "manifest.md"
+    text = path.read_text(encoding="utf-8")
+    assert row in text
+    path.write_text(text.replace(row, ""), encoding="utf-8")
+
+    with pytest.raises(CalibrationInputError) as raised:
+        load_manifest(path)
+    issue = _find(raised.value, "manifest.missing_required_class")
+    assert fixture_class in issue.message
+    assert "Strong, Mediocre, Broken, and Unconventional" in (issue.hint or "")
+
+
 def test_two_held_out_fixtures_are_rejected(copied_set: Path):
     path = copied_set / "manifest.md"
     text = path.read_text(encoding="utf-8")
