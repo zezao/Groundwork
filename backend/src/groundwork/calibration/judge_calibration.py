@@ -95,8 +95,8 @@ CALIBRATION_REPORT_SCHEMA = "groundwork.calibration.report.v1"
 #: verified by omission, and these entries must not be changed on the
 #: implementer's say-so.
 FIXTURE_AUTHORSHIP_BASES: dict[str, FixtureBasis] = {
-    "url-shortener": FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
-    "real-time-chat": FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
+    "url-shortener": FixtureBasis.BOARD_REVIEWED,
+    "real-time-chat": FixtureBasis.BOARD_REVIEWED,
 }
 DEFAULT_FIXTURE_AUTHORSHIP_BASIS = FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
 

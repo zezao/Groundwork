@@ -342,9 +342,9 @@ async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> Non
     assert report.gates.overall_passed is False
 
     assert report.verification.status == "unverified"
-    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.fixture_basis is FixtureBasis.BOARD_REVIEWED
     assert report.verification.held_out_fixture_used is False
-    assert any("not independently reviewed" in item for item in report.verification.reasons)
+    assert any("held-out fixture" in item for item in report.verification.reasons)
 
     assert len(report.fixtures) == 4
 
@@ -385,15 +385,11 @@ async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
     assert report.gates.overall_passed is False
 
     assert report.verification.status == "unverified"
-    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.fixture_basis is FixtureBasis.BOARD_REVIEWED
     assert report.verification.held_out_fixture_used is False
     assert any(
-        "not independently reviewed by the board" in reason
+        "no independent held-out fixture was used" in reason
         for reason in report.verification.reasons
-    )
-    assert any(
-        "agent-authored" in note and "not reviewed by the board" in note
-        for note in report.notes
     )
     assert any(
         "No independent held-out fixture was used" in note
@@ -411,8 +407,7 @@ async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
     markdown = markdown_path.read_text(encoding="utf-8")
     assert markdown.startswith("# Judge calibration report — Real-Time Chat")
     assert "Status: **unverified**" in markdown
-    assert "Fixture authorship basis: `agent_authored_no_board_review`" in markdown
-    assert "not reviewed by the board" in markdown
+    assert "Fixture authorship basis: `board_reviewed`" in markdown
     assert "No independent held-out fixture was used" in markdown
 
 
@@ -437,15 +432,9 @@ async def test_mocked_real_time_chat_per_dimension_merges_all_criteria() -> None
         assert len(run.statuses) == 12
 
 
-def test_fixture_authorship_basis_defaults_to_unreviewed() -> None:
-    assert (
-        fixture_authorship_basis("url-shortener")
-        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
-    )
-    assert (
-        fixture_authorship_basis("real-time-chat")
-        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
-    )
+def test_fixture_authorship_basis_reflects_the_recorded_board_review() -> None:
+    assert fixture_authorship_basis("url-shortener") is FixtureBasis.BOARD_REVIEWED
+    assert fixture_authorship_basis("real-time-chat") is FixtureBasis.BOARD_REVIEWED
     assert (
         fixture_authorship_basis("not-yet-authored")
         is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
@@ -1168,11 +1157,36 @@ def test_checked_in_registry_records_real_time_chat_as_unverified() -> None:
 
 
 @pytest.mark.parametrize(
-    "rubric_id", ["url-shortener-rubric", "real-time-chat-rubric"]
+    ("rubric_id", "fixture_basis", "held_out_used", "note_fragment"),
+    [
+        (
+            "url-shortener-rubric",
+            FixtureBasis.BOARD_REVIEWED,
+            True,
+            "explicit decision to proceed",
+        ),
+        (
+            "real-time-chat-rubric",
+            FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
+            False,
+            "no independent held-out fixture was used",
+        ),
+    ],
 )
-def test_checked_in_registry_records_the_current_prompt_as_unverified(
+def test_checked_in_registry_records_the_current_prompt_basis(
     rubric_id: str,
+    fixture_basis: FixtureBasis,
+    held_out_used: bool,
+    note_fragment: str,
 ) -> None:
+    """The current prompt entries record each set's latest acceptance state.
+
+    URL Shortener had its board-reviewed acceptance run with the held-out
+    fixture (recorded unverified: stability failed on the adversarial
+    fixture); Real-Time Chat's acceptance run is still pending, so its entry
+    keeps the pre-review development basis.
+    """
+
     registry = load_registry()
     status = resolve_calibration_status(
         provider="deepseek",
@@ -1192,12 +1206,12 @@ def test_checked_in_registry_records_the_current_prompt_as_unverified(
     )
     assert entry is not None
     assert entry.verified is False
-    assert entry.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
-    assert entry.held_out_fixture_used is False
+    assert entry.fixture_basis is fixture_basis
+    assert entry.held_out_fixture_used is held_out_used
     assert entry.report_path is not None
     assert entry.report_path.endswith(".json")
     assert "unverified" in entry.notes
-    assert "stability failed" not in entry.notes
+    assert note_fragment in entry.notes
 
 
 def test_verified_registry_entry_requires_board_reviewed_held_out_basis() -> None:
