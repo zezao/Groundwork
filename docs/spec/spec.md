@@ -3,7 +3,7 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.14
+**Revision:** v3.15
 **Last updated:** December 28, 2026
 
 ---
@@ -1862,7 +1862,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 18. Reference solutions unlock after evaluation completes, regardless of the candidate's score.
 19. Attempt history, timer persistence, JSON export, and additive restore work, including Deep Dive records.
 20. The LLM gateway uses LiteLLM behind the transport interface; the import-boundary, egress, and telemetry tests pass; and LiteLLM is pinned in a hash-verified lockfile with an ADR (§10.1).
-21. Calibration (§10.11): the full URL Shortener fixture set exists with a held-out fixture; a calibration report for the default model meets the gates (or the owner has recorded an explicit decision to ship it as unverified); the minimum sets exist for the other two problems; and the scorecard shows the evaluator and its verified/unverified label.
+21. Calibration (§10.11): the full URL Shortener fixture set exists, with held-out handling per §10.11 — a set without a board-authored held-out fixture ships `unverified` rather than blocking release; a calibration report for the default model meets the gates (or the owner has recorded an explicit decision to ship it as unverified); the minimum sets exist for the other two problems; and the scorecard shows the evaluator and its verified/unverified label.
 22. Automated tests cover the areas listed in §15.
 23. Documentation explains local deployment, which host receives LLM requests and what is sent, key-store limitations, how to add a provider, backup and restore, interviewer behavior, the graph contract, how calibration works and how to run it, and the single-user security model.
 24. The early workload probe and Checkpoint B (§16.1) are complete and their recorded findings are on file, including the first tier-2 rejection rate observed on the real provider and whether the structured artifact workload proved tolerable for a human, whether Deep Dive questions felt grounded in the submitted design, and whether the scorecard read as evidence rather than a verdict. The frozen narrow contracts are able to represent the walkthrough material in `docs/walkthrough/`, and the tier-1/tier-2 checks over that material pass in the test suite.
@@ -1884,6 +1884,8 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 ---
 
 ## Revision history
+
+- **v3.15 — December 28, 2026:** Removed the release-checklist contradiction with the calibration milestones, found while resolving the Milestone 2 ordering-gate divergence: §18 item 21 required the URL Shortener fixture set to exist "with a held-out fixture," while Milestone 2 explicitly allows proceeding without a board-authored held-out fixture (the report states that none was used and the result is `unverified`). Item 21 now defers held-out handling to §10.11, the authoritative section: a set without a board-authored held-out fixture ships `unverified` rather than blocking release. Updated §18 item 21. Unchanged: the §10.11 gates, metrics, and class requirements as revised in v3.14, the verified-model registry, and everything else in v3.14.
 
 - **v3.14 — December 28, 2026:** Resolved the §10.11 ordering-gate divergence found by Milestone 2 in favor of the complete class matrix, rather than the three-class reading of the previous eligibility sentence. The runner had required Strong, Mediocre, and Broken while treating Unconventional but valid as optional, and the previous eligibility text named Strong, Broken, and Unconventional with gates "on the classes present" — so a spec-eligible three-class set could never measure ordering, and a four-class set could pass without ever testing anti-conformity. Eligibility now requires all four ordering classes — Strong, Mediocre, Broken, and Unconventional but valid — restoring the three-point ordering (Strong ≥ Mediocre ≥ Broken) and the strong anti-conformity bound (Unconventional ≥ Mediocre); the manifest validator rejects a matrix missing any of the four classes (an authoring-time error) and any missing ordering edge, and the runner measures ordering only when all four classes are supplied to the run. Adversarial is now stated as required for `verified` — the injection gate is unmeasured and blocking without it, which the runner already enforced — replacing the "(recommended)" wording that contradicted the code. Open note: if the problem catalog grows beyond V1's three problems, injection testing may move to a shared cross-problem suite keyed to `(provider, model, judge-prompt version)`, with the scorecard's verification text disclosing that basis; that is a future registry-semantics decision, not a V1 change. Updated §10.11 (class table, expectation file, ordering and injection metrics, initial scope). Unchanged: gate thresholds and the other metrics, the fixtures and expectations themselves, the held-out rules, the verified-model registry, and everything else in v3.13.
 
