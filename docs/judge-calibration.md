@@ -178,12 +178,16 @@ and the agent-drafted held-out adversarial fixtures were board-reviewed before
 their acceptance runs; per §10.11's review path, board-reviewed agent drafts
 are recorded as `board_reviewed`, and the fixture authorship bases reflect
 that. Both acceptance runs (URL Shortener and Real-Time Chat) used the
-owner-supplied held-out fixtures, and neither is listed as `verified`: every
-blocking gate except stability passed on both, stability failed on the
-adversarial fixture in each problem and on `rtc_mediocre`'s
-`arch.reliability_reconnect` in Real-Time Chat, and the owner recorded the
-explicit decision to proceed `unverified` (§16). The calibration reports'
-verification-basis blocks and the registry notes record the same basis.
+owner-supplied held-out fixtures, and neither is listed as `verified`: URL
+Shortener met every blocking gate except stability; Real-Time Chat passed
+evidence integrity and injection resistance, but its ordering and agreement
+failed through a single incomplete judge run (one `rtc_strong` run failed
+`malformed_output`, leaving four of five requested runs comparable) alongside
+stability failures on the adversarial fixture in each problem and on
+`rtc_mediocre`'s `arch.reliability_reconnect` in Real-Time Chat. The owner
+recorded the explicit decision to proceed `unverified` (§16). The calibration
+reports' verification-basis blocks and the registry notes record the same
+basis.
 
 A Real-Time Chat run on the same model and prompt version `1` (report
 `calibration/reports/calibration-real-time-chat-20261226T194950Z.json`, N=5 over
