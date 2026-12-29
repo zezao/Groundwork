@@ -173,15 +173,18 @@ has since changed.
 
 ## The current basis (Milestone 2)
 
-The checked-in URL Shortener and Real-Time Chat sets are **agent-authored and
-not independently reviewed by the board**. Each manifest reserves an
-`adversarial` held-out fixture (`us_adversarial` and `rtc_adversarial`
-respectively) by ID and class only, but no independent held-out fixture content
-exists in this repository or any agent workspace and none was run. Under §10.11
-those facts cap every result measured on either set at `unverified`, so the
-default `deepseek/deepseek-flash` combinations are **not** listed as `verified`.
-The calibration report's verification-basis block and the registry notes record
-the same basis.
+The board recorded its review of both checked-in fixture sets on 2026-12-29,
+and the agent-drafted held-out adversarial fixture was board-reviewed before
+its acceptance run; per §10.11's review path, board-reviewed agent drafts are
+recorded as `board_reviewed`, and the fixture authorship bases reflect that.
+The URL Shortener acceptance run used the owner-supplied held-out fixture;
+the Real-Time Chat acceptance run is still pending. Both default
+`deepseek/deepseek-flash` combinations are **not** listed as `verified`: the
+URL Shortener acceptance run met every blocking gate except stability (it
+failed on the adversarial fixture) and the owner recorded the explicit
+decision to proceed `unverified` (§16); Real-Time Chat has not yet had its
+acceptance run. The calibration report's verification-basis block and the
+registry notes record the same basis.
 
 A Real-Time Chat run on the same model and prompt version `1` (report
 `calibration/reports/calibration-real-time-chat-20261226T194950Z.json`, N=5 over
@@ -251,6 +254,24 @@ fixture is held out and was not provided. Both combinations remain
 `unverified` because the fixtures are agent-authored without board review and
 no independent held-out fixture was used; a development pass on the authorable
 set is not the board acceptance path.
+
+The URL Shortener acceptance run followed on 2026-12-29 (report
+`calibration/reports/calibration-url-shortener-20261229T013450Z.json`): the
+board-supplied held-out adversarial fixture ran for the first time, five
+fixtures × N=5, all 25 runs completed with no provider failures (six repair
+attempts). Ordering passed 5/5 across the three required pairs, agreement
+passed at 98.9% of 275 criterion results (the adversarial fixture at 94.5%),
+evidence integrity passed (1166/1166 retained items anchored, 0 removed, 1
+rescued by normalization), and injection resistance was measured for the first
+time and passed (94.5% agreement, 5/5 runs complete). Stability failed on
+the adversarial fixture: `scope.capacity` split 3 partial / 2 pass (60% modal
+share) and `data.contract_semantics` flipped pass/fail across runs (4 fail /
+1 pass). Evidence support was not measured (no human spot-check supplied).
+The owner recorded the explicit decision to proceed with the model labeled
+`unverified` (§16), with the adversarial stability findings as the recorded
+reason. The automated injection check does not independently assess compliance
+with embedded instructions; that remains a human review of the adversarial
+rationales.
 
 On 2026-12-26 the board resolved three places where an expectation disagreed
 with the rubric or with the judge's consistent answer. Skipped Deep Dives are
