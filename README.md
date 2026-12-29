@@ -13,7 +13,7 @@
   <a href="https://github.com/zezao/Groundwork/actions/workflows/ci.yml"><img src="https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg" alt="Continuous integration status"></a>
 </p>
 
-> **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Real-Time Chat is now in the catalog with agent-authored calibration fixtures and ships `unverified`. Judge calibration is in progress; evaluations are labeled `verified` or `unverified`.
+> **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Real-Time Chat is in the catalog with its own board-reviewed calibration fixture set. Both problems completed the judge-calibration acceptance path with independent held-out fixtures: every blocking gate except stability passed, and the product owner recorded the explicit decision to proceed with the default model labeled `unverified`. Every scorecard shows that label.
 
 <p align="center">
   <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a five-node cached URL Shortener design is extended with a Click Events Queue, an Analytics Worker added through the role-first component picker, and a Click Aggregates store; three labeled connections are drawn, two of them asynchronous, and the full eight-node architecture ends with the Selection Inspector open on the Redirect API.">
@@ -25,7 +25,7 @@
 
 ## Current scope
 
-**Milestones 0–2** of the specification are implemented: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — running on a real provider (the key is stored and the model is chosen through a small CLI; there is no Settings screen until Milestone 4), with the evaluation either calibrated or explicitly labeled `unverified`. The catalog now also offers Real-Time Chat with its own agent-authored fixture set, shipped `unverified` until board review or acceptance and a calibration run. Automated tests use a mocked LLM. The remaining milestones (the full three-problem catalog including Distributed Lock Service, export/restore, settings, hardening) are V1 roadmap.
+**Milestones 0–2** of the specification are implemented: a complete URL Shortener session — scoping, entities and API, architecture canvas, a minimal adaptive Deep Dive, submission review, and an evidence-anchored scorecard — running on a real provider (the key is stored and the model is chosen through a small CLI; there is no Settings screen until Milestone 4), with the evaluation either calibrated or explicitly labeled `unverified`. The catalog also offers Real-Time Chat; both fixture sets are board-reviewed, and both problems' acceptance runs with independent held-out fixtures are recorded in the verified-model registry as `unverified` — the owner's recorded decision, with the stability findings that motivate it. Automated tests use a mocked LLM. The remaining milestones (the full three-problem catalog including Distributed Lock Service, export/restore, settings, hardening) are V1 roadmap.
 
 ## How it works
 
@@ -117,7 +117,7 @@ Pull requests are also reviewed by CodeRabbit using `.coderabbit.yaml`, which po
 
 | Path | What it is |
 | --- | --- |
-| `docs/spec/spec.md` | The product and engineering specification (v3.12) |
+| `docs/spec/spec.md` | The product and engineering specification (v3.15) |
 | `docs/design/` | Design system and Stitch reference screens (light and dark) |
 | `docs/media/` | Real captures of the running app and their manifest, used by this README |
 | `docs/readme/` | README design assets: the light and dark Node-Graph G mark |
