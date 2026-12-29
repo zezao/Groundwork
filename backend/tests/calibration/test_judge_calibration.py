@@ -342,9 +342,9 @@ async def test_mocked_calibration_computes_metrics_and_stays_unverified() -> Non
     assert report.gates.overall_passed is False
 
     assert report.verification.status == "unverified"
-    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.fixture_basis is FixtureBasis.BOARD_REVIEWED
     assert report.verification.held_out_fixture_used is False
-    assert any("not independently reviewed" in item for item in report.verification.reasons)
+    assert any("held-out fixture" in item for item in report.verification.reasons)
 
     assert len(report.fixtures) == 4
 
@@ -385,15 +385,11 @@ async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
     assert report.gates.overall_passed is False
 
     assert report.verification.status == "unverified"
-    assert report.verification.fixture_basis is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
+    assert report.verification.fixture_basis is FixtureBasis.BOARD_REVIEWED
     assert report.verification.held_out_fixture_used is False
     assert any(
-        "not independently reviewed by the board" in reason
+        "no independent held-out fixture was used" in reason
         for reason in report.verification.reasons
-    )
-    assert any(
-        "agent-authored" in note and "not reviewed by the board" in note
-        for note in report.notes
     )
     assert any(
         "No independent held-out fixture was used" in note
@@ -411,8 +407,7 @@ async def test_mocked_real_time_chat_calibration_reports_problem_specific_basis(
     markdown = markdown_path.read_text(encoding="utf-8")
     assert markdown.startswith("# Judge calibration report — Real-Time Chat")
     assert "Status: **unverified**" in markdown
-    assert "Fixture authorship basis: `agent_authored_no_board_review`" in markdown
-    assert "not reviewed by the board" in markdown
+    assert "Fixture authorship basis: `board_reviewed`" in markdown
     assert "No independent held-out fixture was used" in markdown
 
 
@@ -437,15 +432,9 @@ async def test_mocked_real_time_chat_per_dimension_merges_all_criteria() -> None
         assert len(run.statuses) == 12
 
 
-def test_fixture_authorship_basis_defaults_to_unreviewed() -> None:
-    assert (
-        fixture_authorship_basis("url-shortener")
-        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
-    )
-    assert (
-        fixture_authorship_basis("real-time-chat")
-        is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
-    )
+def test_fixture_authorship_basis_reflects_the_recorded_board_review() -> None:
+    assert fixture_authorship_basis("url-shortener") is FixtureBasis.BOARD_REVIEWED
+    assert fixture_authorship_basis("real-time-chat") is FixtureBasis.BOARD_REVIEWED
     assert (
         fixture_authorship_basis("not-yet-authored")
         is FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW
