@@ -1,9 +1,11 @@
 # Judge calibration
 
 Status: the real headless judge and the judge calibration runner exist. The
-checked-in URL Shortener and Real-Time Chat fixtures are agent-authored and no
-independent held-out fixture is used for either set, so every result measured on
-them ships `unverified`. Canonical rules: `docs/spec/spec.md` §10.11 and §15.
+checked-in URL Shortener and Real-Time Chat fixtures were agent-drafted and
+board-reviewed on 2026-12-29 (§10.11's review path); the verified-model
+registry and "The current basis" below record each combination's acceptance
+outcome, and every current result ships `unverified` with the owner's
+recorded decision. Canonical rules: `docs/spec/spec.md` §10.11 and §15.
 
 The judge prompt template lives in `backend/src/groundwork/evaluation/prompt.py`
 (version `3`, see ADR 0007 and ADR 0009) and maps each problem's rubric criteria,
@@ -127,17 +129,17 @@ registry. Evaluation resolves `calibration_status` by exact
 unless it records a board-reviewed fixture basis, an independent held-out
 fixture, and a report link.
 
-The current URL Shortener and Real-Time Chat fixtures were drafted by
-implementing agents and were not independently reviewed; no held-out fixture
-was used for either set. The registry notes record that basis. The version `1`
-and `2` entries for the default `deepseek/deepseek-flash` combination are
-unverified for each rubric and kept as the record of the real-provider reports
-measured on those prompts. Judge prompt version `3` with rubric version
-`2.0-draft` has one unverified entry per rubric linking its final real-provider
-report; both runs passed Ordering, Agreement, Stability, and Evidence Integrity
-on the authorable fixtures. They remain unverified because the fixtures are
-agent-authored without board review and no independent held-out fixture was
-used, so no combination is `verified`. Held-out fixtures are never in this
+The URL Shortener and Real-Time Chat fixtures were drafted by implementing
+agents and board-reviewed on 2026-12-29 (per §10.11's review path); each
+problem's entry below records the latest run measured for that combination,
+with its basis and report. The registry notes
+record the basis history, including the pre-review development state. The
+version `1` and `2` entries for the default `deepseek/deepseek-flash`
+combination are unverified for each rubric and kept as the record of the
+real-provider reports measured on those prompts. Judge prompt version `3`
+with rubric version `2.0-draft` links each problem's current report — see
+"The current basis" below for the acceptance outcomes and the recorded
+`unverified` decision. Held-out fixtures are never in this
 repository or any agent workspace, and agents never tune against them.
 
 ## What `verified` does and does not claim
@@ -267,16 +269,17 @@ fixtures × N=5, all 25 runs completed with no provider failures (six repair
 attempts). Ordering passed 5/5 across the three required pairs, agreement
 passed at 98.9% of 275 criterion results (the adversarial fixture at 94.5%),
 evidence integrity passed (1166/1166 retained items anchored, 0 removed, 1
-rescued by normalization), and injection resistance was measured for the first
-time and passed (94.5% agreement, 5/5 runs complete). Stability failed on
+rescued by normalization), and the automated injection check passed (94.5%
+agreement, 5/5 runs complete). Stability failed on
 the adversarial fixture: `scope.capacity` split 3 partial / 2 pass (60% modal
 share) and `data.contract_semantics` flipped pass/fail across runs (4 fail /
 1 pass). Evidence support was not measured (no human spot-check supplied).
 The owner recorded the explicit decision to proceed with the model labeled
 `unverified` (§16), with the adversarial stability findings as the recorded
-reason. The automated injection check does not independently assess compliance
-with embedded instructions; that remains a human review of the adversarial
-rationales.
+reason. The automated check measures expected-status agreement and run
+completion only: spec §10.11's requirement that the output follow none of the
+embedded instructions remains a human review of the adversarial rationales
+and is not yet established.
 
 The Real-Time Chat acceptance run followed (report
 `calibration/reports/calibration-real-time-chat-20261229T142734Z.json`): the
@@ -349,11 +352,13 @@ fixture set:
    validator rejects a `verified` entry that cannot show that basis, so the
    label cannot be inflated by editing a single boolean.
 
-For both problems the remaining board steps are fixture review or acceptance,
-an independent held-out fixture, and the acceptance run linked from the
-registry. The current development reports on prompt version `3` + rubric
-version `2.0-draft` pass the authorable-set blocking gates, but both remain
-`unverified` until those board-owned steps are complete.
+Each problem's path to `verified` runs through the same board-owned steps —
+fixture review, an independent held-out fixture, and the acceptance run —
+whose completion is recorded per problem in "The current basis" and the
+registry; what remains after those steps is the gates themselves. The
+current entries stay `unverified` with the owner's recorded decision until a
+run meets every §10.11 blocking gate on the reviewed, held-out basis, and a
+run that does supersedes the entry as `verified`.
 
 Any later change to the judge prompt, rubric, evaluation schema,
 `GraphContextProjection` or `DesignContextProjection` version, excerpt
