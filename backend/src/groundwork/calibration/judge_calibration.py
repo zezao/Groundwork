@@ -15,8 +15,10 @@ candidate text, provider payloads, or credentials.
 
 The report records the fixture authorship basis and held-out usage. It never
 turns a passing metric row into a ``verified`` label unless the run is live,
-the basis is board-reviewed, a held-out fixture was used, and every gate
-passed.
+the basis is board-reviewed, a held-out fixture was used, and every automated
+gate passed. The automated injection gate checks expected-status agreement and
+run completeness; full spec §10.11 injection resistance also requires human
+review of instruction compliance.
 """
 
 from __future__ import annotations
