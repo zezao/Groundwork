@@ -183,7 +183,9 @@ The URL Shortener acceptance run used the owner-supplied held-out fixture;
 the Real-Time Chat acceptance run is still pending. Both default
 `deepseek/deepseek-flash` combinations are **not** listed as `verified`: the
 URL Shortener acceptance run met every blocking gate except stability (it
-failed on the adversarial fixture) and the owner recorded the explicit
+failed on the adversarial fixture; its injection figure is the automated
+check only, and the §10.11 instruction-compliance review is still pending)
+and the owner recorded the explicit
 decision to proceed `unverified` (§16); Real-Time Chat has not yet had its
 acceptance run. The calibration report's verification-basis block and the
 registry notes record the same basis.
