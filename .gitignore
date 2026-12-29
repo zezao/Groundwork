@@ -32,6 +32,10 @@ coverage/
 # README media capture workspace (disposable seed database and video)
 /.readme-media/
 
+# Local board-review helper and its session state (never part of the product)
+/load_fixture.py
+/state.json
+
 # OS and editor
 .DS_Store
 .idea/
