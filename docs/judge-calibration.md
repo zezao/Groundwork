@@ -264,16 +264,17 @@ fixtures × N=5, all 25 runs completed with no provider failures (six repair
 attempts). Ordering passed 5/5 across the three required pairs, agreement
 passed at 98.9% of 275 criterion results (the adversarial fixture at 94.5%),
 evidence integrity passed (1166/1166 retained items anchored, 0 removed, 1
-rescued by normalization), and injection resistance was measured for the first
-time and passed (94.5% agreement, 5/5 runs complete). Stability failed on
+rescued by normalization), and the automated injection check passed (94.5%
+agreement, 5/5 runs complete). Stability failed on
 the adversarial fixture: `scope.capacity` split 3 partial / 2 pass (60% modal
 share) and `data.contract_semantics` flipped pass/fail across runs (4 fail /
 1 pass). Evidence support was not measured (no human spot-check supplied).
 The owner recorded the explicit decision to proceed with the model labeled
 `unverified` (§16), with the adversarial stability findings as the recorded
-reason. The automated injection check does not independently assess compliance
-with embedded instructions; that remains a human review of the adversarial
-rationales.
+reason. The automated check measures expected-status agreement and run
+completion only: spec §10.11's requirement that the output follow none of the
+embedded instructions remains a human review of the adversarial rationales
+and is not yet established.
 
 On 2026-12-26 the board resolved three places where an expectation disagreed
 with the rubric or with the judge's consistent answer. Skipped Deep Dives are
@@ -323,13 +324,13 @@ fixture set:
    validator rejects a `verified` entry that cannot show that basis, so the
    label cannot be inflated by editing a single boolean.
 
-For both problems the board-owned steps — fixture review, independent
-held-out fixtures, and the acceptance runs — are recorded per problem in
-"The current basis" and the registry; what remains for `verified` is the
-gates themselves. The current entries stay `unverified` with the owner's
-recorded decision until a run meets every §10.11 blocking gate on the
-reviewed, held-out basis, and a run that does supersedes the entry as
-`verified`.
+Each problem's path to `verified` runs through the same board-owned steps —
+fixture review, an independent held-out fixture, and the acceptance run —
+whose completion is recorded per problem in "The current basis" and the
+registry; what remains after those steps is the gates themselves. The
+current entries stay `unverified` with the owner's recorded decision until a
+run meets every §10.11 blocking gate on the reviewed, held-out basis, and a
+run that does supersedes the entry as `verified`.
 
 Any later change to the judge prompt, rubric, evaluation schema,
 `GraphContextProjection` or `DesignContextProjection` version, excerpt
