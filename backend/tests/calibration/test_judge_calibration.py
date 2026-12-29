@@ -1157,34 +1157,22 @@ def test_checked_in_registry_records_real_time_chat_as_unverified() -> None:
 
 
 @pytest.mark.parametrize(
-    ("rubric_id", "fixture_basis", "held_out_used", "note_fragment"),
+    ("rubric_id", "note_fragment"),
     [
-        (
-            "url-shortener-rubric",
-            FixtureBasis.BOARD_REVIEWED,
-            True,
-            "explicit decision to proceed",
-        ),
-        (
-            "real-time-chat-rubric",
-            FixtureBasis.AGENT_AUTHORED_NO_BOARD_REVIEW,
-            False,
-            "no independent held-out fixture was used",
-        ),
+        ("url-shortener-rubric", "explicit decision to proceed"),
+        ("real-time-chat-rubric", "explicit decision to proceed"),
     ],
 )
 def test_checked_in_registry_records_the_current_prompt_basis(
     rubric_id: str,
-    fixture_basis: FixtureBasis,
-    held_out_used: bool,
     note_fragment: str,
 ) -> None:
-    """The current prompt entries record each set's latest acceptance state.
+    """Both acceptance runs are recorded with the board-reviewed basis.
 
-    URL Shortener had its board-reviewed acceptance run with the held-out
-    fixture (recorded unverified: stability failed on the adversarial
-    fixture); Real-Time Chat's acceptance run is still pending, so its entry
-    keeps the pre-review development basis.
+    URL Shortener and Real-Time Chat each had their board-reviewed acceptance
+    run with the owner-supplied held-out fixture, and each is recorded
+    unverified with the owner's explicit decision (stability findings; see
+    the entry notes).
     """
 
     registry = load_registry()
@@ -1206,8 +1194,8 @@ def test_checked_in_registry_records_the_current_prompt_basis(
     )
     assert entry is not None
     assert entry.verified is False
-    assert entry.fixture_basis is fixture_basis
-    assert entry.held_out_fixture_used is held_out_used
+    assert entry.fixture_basis is FixtureBasis.BOARD_REVIEWED
+    assert entry.held_out_fixture_used is True
     assert entry.report_path is not None
     assert entry.report_path.endswith(".json")
     assert "unverified" in entry.notes

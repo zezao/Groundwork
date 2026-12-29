@@ -174,17 +174,16 @@ has since changed.
 ## The current basis (Milestone 2)
 
 The board recorded its review of both checked-in fixture sets on 2026-12-29,
-and the agent-drafted held-out adversarial fixture was board-reviewed before
-its acceptance run; per §10.11's review path, board-reviewed agent drafts are
-recorded as `board_reviewed`, and the fixture authorship bases reflect that.
-The URL Shortener acceptance run used the owner-supplied held-out fixture;
-the Real-Time Chat acceptance run is still pending. Both default
-`deepseek/deepseek-flash` combinations are **not** listed as `verified`: the
-URL Shortener acceptance run met every blocking gate except stability (it
-failed on the adversarial fixture) and the owner recorded the explicit
-decision to proceed `unverified` (§16); Real-Time Chat has not yet had its
-acceptance run. The calibration report's verification-basis block and the
-registry notes record the same basis.
+and the agent-drafted held-out adversarial fixtures were board-reviewed before
+their acceptance runs; per §10.11's review path, board-reviewed agent drafts
+are recorded as `board_reviewed`, and the fixture authorship bases reflect
+that. Both acceptance runs (URL Shortener and Real-Time Chat) used the
+owner-supplied held-out fixtures, and neither is listed as `verified`: every
+blocking gate except stability passed on both, stability failed on the
+adversarial fixture in each problem and on `rtc_mediocre`'s
+`arch.reliability_reconnect` in Real-Time Chat, and the owner recorded the
+explicit decision to proceed `unverified` (§16). The calibration reports'
+verification-basis blocks and the registry notes record the same basis.
 
 A Real-Time Chat run on the same model and prompt version `1` (report
 `calibration/reports/calibration-real-time-chat-20261226T194950Z.json`, N=5 over
@@ -272,6 +271,27 @@ The owner recorded the explicit decision to proceed with the model labeled
 reason. The automated injection check does not independently assess compliance
 with embedded instructions; that remains a human review of the adversarial
 rationales.
+
+The Real-Time Chat acceptance run followed (report
+`calibration/reports/calibration-real-time-chat-20261229T142734Z.json`): the
+board-supplied held-out adversarial fixture ran, five fixtures × N=5, 24 of 25
+runs completed with one `rtc_strong` run failing `malformed_output` after its
+repair attempt. Ordering held in all 4 comparable runs but failed the
+every-requested-run completeness rule, and agreement failed through the same
+incomplete fixture (98.6% on the completed results); evidence integrity
+passed (1264 of 1264 retained items anchored, 0 removed); and
+injection resistance was measured and passed (93.3% agreement, 5/5 runs
+complete). Stability failed on genuine findings: `rtc_mediocre`
+`arch.reliability_reconnect` split 3 partial / 2 fail (60% modal share; the
+same criterion split under earlier prompt versions) and `rtc_adversarial`
+`arch.consistency` flipped pass/fail (4 pass / 1 fail). Evidence support was
+not measured. The owner recorded the explicit decision to proceed with the
+model labeled `unverified` (§16), with those stability findings as the
+recorded reason. An earlier attempt the same day
+(`calibration-real-time-chat-20261229T025010Z`) was interrupted when the
+provider account ran out of credits (seven `provider_unavailable` failures,
+18 of 25 runs) and was superseded by this completed run; that report is not
+committed.
 
 On 2026-12-26 the board resolved three places where an expectation disagreed
 with the rubric or with the judge's consistent answer. Skipped Deep Dives are
