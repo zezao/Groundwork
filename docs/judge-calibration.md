@@ -181,9 +181,9 @@ their acceptance runs; per §10.11's review path, board-reviewed agent drafts
 are recorded as `board_reviewed`, and the fixture authorship bases reflect
 that. Both acceptance runs (URL Shortener and Real-Time Chat) used the
 owner-supplied held-out fixtures, and neither is listed as `verified`: URL
-Shortener met every blocking gate except stability (its injection figure is
-the automated check only, and the §10.11 instruction-compliance review is
-still pending); Real-Time Chat passed
+Shortener passed every automated gate except stability, while its injection
+figure is the automated check only and the §10.11 instruction-compliance
+review is still pending; Real-Time Chat passed
 evidence integrity and the automated injection check, but its ordering and agreement
 failed through a single incomplete judge run (one `rtc_strong` run failed
 `malformed_output`, leaving four of five requested runs comparable) alongside

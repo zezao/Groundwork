@@ -148,9 +148,10 @@ Registry and basis:
 - `backend/src/groundwork/calibration/data/verified_models.json` — the checked-in
   verified-model registry. Evaluation resolves `calibration_status` by exact
   `(provider, model, judge-prompt version, rubric id, rubric version)` lookup.
-- The URL Shortener fixtures are agent-authored and were not independently
-  reviewed; no independent held-out fixture is used. The registry records that
-  basis and lists the combination as `unverified`.
+- The URL Shortener and Real-Time Chat fixture sets are `board_reviewed`; both
+  acceptance runs used an owner-supplied held-out fixture and remain
+  `unverified` under the owner's recorded decision. See
+  `docs/judge-calibration.md`.
 - `--held-out-dir PATH` runs a board-held-out fixture kept outside the repository.
 - `--evidence-support PATH` supplies aggregate human spot-check counts, so the
   report never contains evidence text.
@@ -161,13 +162,14 @@ Registry and basis:
 
 `docs/judge-calibration.md` owns the full wording. In short:
 
-- **Current basis.** The checked-in URL Shortener fixtures were drafted by
-  implementing agents and were not independently reviewed by the board, and no
-  independent held-out fixture exists or was run (the manifest reserves
-  `us_adversarial` as the held-out class but its content is not in this
-  repository). Under §10.11 this caps every result on the set at `unverified`,
-  and the default `deepseek/deepseek-flash` combination is not listed as
-  `verified`.
+- **Current basis.** The URL Shortener and Real-Time Chat fixture sets were
+  board-reviewed on 2026-12-29, and each acceptance run used an owner-supplied
+  independent held-out adversarial fixture. URL Shortener passed every
+  automated gate except stability; Real-Time Chat also failed ordering and
+  agreement through one incomplete run and failed stability. The product owner
+  recorded the explicit decision to proceed with the default
+  `deepseek/deepseek-flash` combination labeled `unverified`, satisfying the
+  Milestone 2 exit clause; no combination is listed as `verified`.
 - **What `verified` claims.** For one exact `(provider, model, judge-prompt,
   rubric)` combination, that it met the §10.11 gates on a small board-reviewed
   set that included an independent held-out fixture, measured through the real

@@ -13,8 +13,8 @@ The catalog currently ships two profiles:
 - `url_shortener.json` — URL Shortener, easy, problem and knowledge profile
   versions `1.0-draft`, rubric version `2.0-draft` (ADR 0008).
 - `real_time_chat.json` — Real-Time Chat, medium, problem and knowledge
-  profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored; not
-  board-reviewed; ADR 0008).
+  profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored
+  profile; fixture set board-reviewed 2026-12-29; ADR 0008).
 
 The third V1 problem, Distributed Lock Service, is not yet in the catalog.
 
@@ -49,9 +49,9 @@ be covered by a concern. Canonical authoring requirements remain in spec §14.3.
 ## Real-Time Chat authoring inputs (§14.3)
 
 The Real-Time Chat profile is `backend/src/groundwork/catalog/data/real_time_chat.json`.
-It is agent-authored rather than board-reviewed, and its fixture set is
-agent-authored; see "Calibration fixture basis" below for what that means for
-the `verified` label.
+The profile is agent-authored; the board recorded its review of the fixture set
+and expectations on 2026-12-29. See "Calibration fixture basis" below for what
+that means for the `verified` label.
 
 - **Identity and versions.** `problem_id: real-time-chat`, title `Real-Time
   Chat`, difficulty `medium`; `problem_version` and
@@ -112,25 +112,26 @@ the `verified` label.
 
 ### Calibration fixture basis and `unverified` status
 
-The Real-Time Chat profile, its fixtures, and its expectations are
-**agent-authored and not board-reviewed**. The held-out adversarial fixture
-content does not exist in this repository or in any agent workspace; the
-manifest records only its ID and class. The agent-authored fixtures are
+The Real-Time Chat profile is agent-authored. The board recorded its review of
+the draft fixtures and expectations on 2026-12-29 (`fixture_basis:
+board_reviewed`), and the acceptance run used the board-supplied independent
+held-out adversarial fixture. The held-out fixture content does not exist in
+this repository or in any agent workspace; the manifest records only its ID and
+class. The checked-in fixture directories are
 `calibration/fixtures/real-time-chat/rtc_strong/`, `rtc_mediocre/`,
 `rtc_broken/`, and `rtc_unconventional/` (each has `fixture.md` and
 `expectations.md`). The judge model is never used to generate fixtures.
 
-Under spec §10.11 this basis caps every result measured on this set at
-`unverified`. The profile ships with an `unverified` registry entry
-(`fixture_basis: agent_authored_no_board_review`, `held_out_fixture_used:
-false`) that links its real-provider report
-`calibration/reports/calibration-real-time-chat-20261227T182336Z.json`, and
-makes no `verified` claim. To change that, the board
-must review or accept the fixtures and expectations, provide an independent
-held-out fixture kept outside the repository and every agent workspace, and run
-a real-provider calibration that meets every blocking §10.11 gate and writes a
-report linked from the registry. Real-provider runs are manual and never part of
-CI; `make calibration-check` validates and converts both checked-in sets
+The acceptance run did not meet every blocking §10.11 gate (ordering and
+agreement failed through one incomplete `rtc_strong` run; stability failed on
+`rtc_mediocre` `arch.reliability_reconnect` and `rtc_adversarial`
+`arch.consistency`), and the product owner recorded the explicit decision to
+proceed `unverified`. The registry entry records `fixture_basis:
+board_reviewed`, `held_out_fixture_used: true`, and links
+`calibration/reports/calibration-real-time-chat-20261229T142734Z.json`. A later
+real-provider run that meets every blocking gate on this reviewed, held-out
+basis can supersede it as `verified`. Real-provider runs are manual and never
+part of CI; `make calibration-check` validates and converts both checked-in sets
 offline under the network guard.
 
 Authoring workflow for the Real-Time Chat set:

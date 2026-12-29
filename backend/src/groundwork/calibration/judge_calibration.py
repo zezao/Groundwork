@@ -13,10 +13,10 @@ against a canned transport and validates the fixture and report schemas. The
 report contains counts, versions, and criterion statuses only — never prompts,
 candidate text, provider payloads, or credentials.
 
-The fixtures are currently agent-authored and no independent held-out fixture
-was used, so every result is ``unverified`` regardless of the metric outcomes.
-The report records that basis; it never turns a passing metric row into a
-``verified`` label.
+The report records the fixture authorship basis and held-out usage. It never
+turns a passing metric row into a ``verified`` label unless the run is live,
+the basis is board-reviewed, a held-out fixture was used, and every gate
+passed.
 """
 
 from __future__ import annotations
