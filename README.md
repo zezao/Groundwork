@@ -13,7 +13,7 @@
   <a href="https://github.com/zezao/Groundwork/actions/workflows/ci.yml"><img src="https://github.com/zezao/Groundwork/actions/workflows/ci.yml/badge.svg" alt="Continuous integration status"></a>
 </p>
 
-> **Status: pre-release (Milestone 2).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Real-Time Chat is in the catalog with its own board-reviewed calibration fixture set. Both problems completed the judge-calibration acceptance path with independent held-out fixtures: URL Shortener passed every automated gate except stability (its injection figure is the automated check only, and the §10.11 instruction-compliance review is still pending), Real-Time Chat also failed ordering and agreement through one incomplete judge run, and the product owner recorded the explicit decision to proceed with the default model labeled `unverified`. Every scorecard shows that label.
+> **Status: pre-release (Milestone 3).** The URL Shortener vertical slice runs locally end to end — four phases, the architecture canvas, a Deep Dive, and an evidence-linked scorecard — against a real DeepSeek key. Real-Time Chat is in the catalog with its own board-reviewed calibration fixture set. Both problems completed the judge-calibration acceptance path with independent held-out fixtures: URL Shortener passed every automated gate except stability (its injection figure is the automated check only, and the §10.11 instruction-compliance review is still pending), Real-Time Chat also failed ordering and agreement through one incomplete judge run, and the product owner recorded the explicit decision to proceed with the default model labeled `unverified`. Every scorecard shows that label.
 
 <p align="center">
   <img src="docs/media/hero.gif" width="880" alt="Animated recording of the Groundwork workbench: a five-node cached URL Shortener design is extended with a Click Events Queue, an Analytics Worker added through the role-first component picker, and a Click Aggregates store; three labeled connections are drawn, two of them asynchronous, and the full eight-node architecture ends with the Selection Inspector open on the Redirect API.">
@@ -101,7 +101,7 @@ Every verdict links to the artifact it came from. PASS and PARTIAL appear as sep
   <img src="docs/media/scorecard-crop.png" width="880" alt="Evidence-linked scorecard for the read-optimized URL Shortener revision: rubric criteria with PASS and PARTIAL counts, cited artifact evidence, static findings, and an unverified evaluator label.">
 </p>
 
-<p align="center"><sub>Every criterion cites an artifact; the evaluator is unverified because the active model is not in the calibration registry. <a href="docs/media/scorecard.png">Open the full scorecard</a>.</sub></p>
+<p align="center"><sub>Every criterion cites an artifact; the evaluator is unverified because its model entry has not met Groundwork's calibration gates. <a href="docs/media/scorecard.png">Open the full scorecard</a>.</sub></p>
 
 ## How this repository is built
 

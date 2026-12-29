@@ -2,7 +2,7 @@
 
 Groundwork is a local-first, desktop-only web app for practicing system design interviews: four phases, an adaptive architecture-aware interviewer, and an evidence-linked scorecard. It is an open-source portfolio project built by AI agents coordinated in Paperclip, under a human product owner (the "board").
 
-**Current milestone: 2 — Judge calibration spike (real provider).** (The Technical Lead updates this line when a milestone exits. Milestones and exit conditions: spec §16. Milestone 1 exited 2026-12-08: Checkpoint B completed and QA's final exit verification passed on `main`.)
+**Current milestone: 3 — Widen Deep Dives and the problem catalog.** (The Technical Lead updates this line when a milestone exits. Milestones and exit conditions: spec §16. Milestone 1 exited 2026-12-08: Checkpoint B completed and QA's final exit verification passed on `main`. Milestone 2 exited 2026-12-29: the product owner recorded the explicit decision to proceed with the default model labeled `unverified` under spec §16, with the acceptance-run findings as the recorded reasons; the board-reviewed, held-out acceptance runs are recorded in the verified-model registry.)
 
 ## Source of truth
 
