@@ -147,7 +147,7 @@ export function ShellHeader({
               strokeLinecap="round"
             />
           </svg>
-          Deep Dives
+          <span className="font-mono text-mono-sm">Deep Dives</span>
         </Button>
         <div
           className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
@@ -162,7 +162,7 @@ export function ShellHeader({
               strokeLinecap="round"
             />
           </svg>
-          <span className="font-mono text-mono-md text-on-surface">90:00</span>
+          <span className="font-mono text-mono-sm text-on-surface">90:00</span>
         </div>
         <Button
           variant="ghost"
