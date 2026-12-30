@@ -24,6 +24,7 @@ export interface CanvasEdgeData extends Record<string, unknown> {
   edge: GraphEdge;
   highlighted: boolean;
   parallelOffset: number;
+  labelOffset: number;
 }
 
 export type CanvasNode = Node<CanvasNodeData, "groundwork">;
@@ -126,6 +127,15 @@ export function edgeAriaLabel(
   return `Connection${name} from ${source} to ${target}, ${pattern}.`;
 }
 
+function pairKey(edge: GraphEdge): string {
+  const [first, second] = [edge.source_node_id, edge.target_node_id].sort();
+  return `${first}\u0000${second}`;
+}
+
+function directionSign(edge: GraphEdge): 1 | -1 {
+  return edge.source_node_id <= edge.target_node_id ? 1 : -1;
+}
+
 export function toFlowEdges(
   document: GraphDocument,
   selection: CanvasSelection | null,
@@ -139,7 +149,12 @@ export function toFlowEdges(
   );
   const parallelGroups = new Map<string, GraphEdge[]>();
   for (const edge of document.edges) {
-    const key = `${edge.source_node_id}\u0000${edge.target_node_id}`;
+    /*
+     * Group both directions between two nodes. The geometry normal flips with
+     * edge direction, so multiply the lane position by the direction sign to
+     * keep opposite-direction edges on distinct sides instead of overlapping.
+     */
+    const key = pairKey(edge);
     const group = parallelGroups.get(key);
     if (group === undefined) {
       parallelGroups.set(key, [edge]);
@@ -148,9 +163,12 @@ export function toFlowEdges(
     }
   }
   const laneByEdgeId = new Map<string, number>();
+  const labelByEdgeId = new Map<string, number>();
   for (const group of parallelGroups.values()) {
     group.forEach((edge, index) => {
-      laneByEdgeId.set(edge.id, parallelLaneOffset(index, group.length));
+      const visualOffset = parallelLaneOffset(index, group.length);
+      laneByEdgeId.set(edge.id, visualOffset * directionSign(edge));
+      labelByEdgeId.set(edge.id, visualOffset);
     });
   }
   return document.edges.map((edge) => {
@@ -165,6 +183,7 @@ export function toFlowEdges(
         edge,
         highlighted: isHighlighted,
         parallelOffset: laneByEdgeId.get(edge.id) ?? 0,
+        labelOffset: labelByEdgeId.get(edge.id) ?? 0,
       },
       selected: isSelected,
       ariaLabel: edgeAriaLabel(edge, document),

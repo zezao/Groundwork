@@ -111,7 +111,7 @@ describe("React Flow adapter", () => {
     );
   });
 
-  it("assigns separate lanes to edges with the same source and target", () => {
+  it("assigns separate visual lanes to edges in both directions", () => {
     const parallel = {
       ...edge,
       id: "edge_2",
@@ -122,6 +122,7 @@ describe("React Flow adapter", () => {
       id: "edge_3",
       source_node_id: "node_2",
       target_node_id: "node_1",
+      label: "Push rule version",
     };
     const edges = toFlowEdges(
       { ...document, edges: [edge, parallel, reverse] },
@@ -129,10 +130,23 @@ describe("React Flow adapter", () => {
       NO_HIGHLIGHT,
     );
 
-    expect(edges.map((entry) => entry.data?.parallelOffset)).toEqual([
-      -PARALLEL_EDGE_SPACING / 2,
-      PARALLEL_EDGE_SPACING / 2,
+    /*
+     * The normal flips for a reverse edge, so multiply by the direction sign
+     * to compare the visual side of the line.
+     */
+    const visualOffsets = edges.map((entry) => {
+      const sign = entry.source <= entry.target ? 1 : -1;
+      return sign * (entry.data?.parallelOffset ?? 0);
+    });
+    expect(visualOffsets).toEqual([
+      -PARALLEL_EDGE_SPACING,
       0,
+      PARALLEL_EDGE_SPACING,
+    ]);
+    expect(edges.map((entry) => entry.data?.labelOffset)).toEqual([
+      -PARALLEL_EDGE_SPACING,
+      0,
+      PARALLEL_EDGE_SPACING,
     ]);
   });
 

@@ -1,7 +1,11 @@
 import { getBezierPath, Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 
-import { edgePath, parallelLaneOffset } from "./edgeGeometry";
+import {
+  PARALLEL_EDGE_SPACING,
+  edgePath,
+  parallelLaneOffset,
+} from "./edgeGeometry";
 
 const horizontalEdge = {
   sourceX: 176,
@@ -110,6 +114,22 @@ describe("edge geometry", () => {
     const readBox = labelBox("Read link", readLane);
     const writeBox = labelBox("Write link", writeLane);
     expect(boxesOverlap(readBox, writeBox)).toBe(false);
+  });
+
+  it("stacks labels by labelOffset independently of mirrored path lanes", () => {
+    const upper = edgePath({
+      ...horizontalEdge,
+      laneOffset: -PARALLEL_EDGE_SPACING / 2,
+      labelOffset: -PARALLEL_EDGE_SPACING / 2,
+    });
+    const lower = edgePath({
+      ...horizontalEdge,
+      laneOffset: -PARALLEL_EDGE_SPACING / 2,
+      labelOffset: PARALLEL_EDGE_SPACING / 2,
+    });
+
+    expect(upper.path).toBe(lower.path);
+    expect(lower.labelY - upper.labelY).toBeGreaterThan(20);
   });
 
   it("keeps diagonal parallel labels within disjoint bounds", () => {
