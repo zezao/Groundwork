@@ -9,7 +9,10 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
-import { installFakeApi } from "./test/fakeApi";
+import type { GraphEdge, GraphNode } from "./contracts";
+import { installFakeApi, makeSession } from "./test/fakeApi";
+
+const SESSION_KEY = "groundwork-session-id";
 
 function dispatchMouse(
   target: EventTarget,
@@ -300,5 +303,88 @@ describe("architecture canvas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete 2 selected" }));
     expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+  });
+
+  it("auto-arranges components into layered columns without changing the graph", async () => {
+    const service: GraphNode = {
+      id: "node_1",
+      role: "service",
+      custom_role_name: null,
+      label: "Redirect service",
+      technology: null,
+      subtitle: null,
+      icon_key: null,
+      annotations: [],
+    };
+    const database: GraphNode = {
+      id: "node_2",
+      role: "database",
+      custom_role_name: null,
+      label: "Link store",
+      technology: null,
+      subtitle: null,
+      icon_key: null,
+      annotations: [],
+    };
+    const connection: GraphEdge = {
+      id: "edge_1",
+      source_node_id: "node_1",
+      target_node_id: "node_2",
+      label: null,
+      protocol: null,
+      interaction_pattern: "unspecified",
+      custom_interaction_name: null,
+      purpose: null,
+      annotations: [],
+    };
+    const session = makeSession({
+      current_phase: 3,
+      unlocked_phase: 3,
+      graph_document: {
+        schema_version: 1,
+        nodes: [service, database],
+        edges: [connection],
+      },
+      graph_layout: {
+        schema_version: 1,
+        positions: {
+          node_1: { x: 900, y: 700 },
+          node_2: { x: -400, y: 20 },
+        },
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    const autoArrange = await screen.findByRole("button", {
+      name: "Auto-arrange",
+    });
+    fireEvent.click(autoArrange);
+
+    await waitFor(
+      () => {
+        const last = api.graphSaves[api.graphSaves.length - 1];
+        expect(last?.layout.positions).toEqual({
+          node_1: { x: 160, y: 120 },
+          node_2: { x: 480, y: 120 },
+        });
+      },
+      { timeout: 4000 },
+    );
+    const last = api.graphSaves[api.graphSaves.length - 1];
+    expect(last?.document).toEqual(session.graph_document);
+  });
+
+  it("disables auto-arrange when the canvas has no components", async () => {
+    const session = makeSession({ current_phase: 3, unlocked_phase: 3 });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    const autoArrange = await screen.findByRole("button", {
+      name: "Auto-arrange",
+    });
+    expect(autoArrange).toBeDisabled();
   });
 });

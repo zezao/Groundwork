@@ -2,11 +2,13 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   applyEdgeChanges,
   applyNodeChanges,
+  useReactFlow,
   useStoreApi,
   type Connection,
   type EdgeTypes,
@@ -16,10 +18,18 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
+import { Button } from "../Button";
 import {
   EMPTY_SELECTION,
   toFlowEdges,
@@ -28,6 +38,7 @@ import {
   type CanvasNode,
   type CanvasSelectionState,
 } from "./adapter";
+import { autoArrangePositions } from "./autoLayout";
 import { FlowEdge } from "./FlowEdge";
 import { NodeCard } from "./NodeCard";
 
@@ -66,6 +77,8 @@ function CanvasInner({
   onDeleteEdges,
 }: ArchitectureCanvasProps) {
   const store = useStoreApi();
+  const { fitView } = useReactFlow<CanvasNode, CanvasFlowEdge>();
+  const pendingFitRef = useRef(false);
   const derivedNodes = useMemo(
     () => toFlowNodes(document, layout, null, highlight, selection.nodes),
     [document, layout, selection.nodes, highlight],
@@ -84,6 +97,37 @@ function CanvasInner({
   useEffect(() => {
     setFlowEdges(derivedEdges);
   }, [derivedEdges]);
+
+  useEffect(() => {
+    if (!pendingFitRef.current || flowNodes !== derivedNodes) {
+      return;
+    }
+    pendingFitRef.current = false;
+    if (flowNodes.length > 0) {
+      void fitView({ padding: 0.3 });
+    }
+  }, [derivedNodes, fitView, flowNodes]);
+
+  const handleAutoArrange = useCallback(() => {
+    const moves = autoArrangePositions(document, layout.positions);
+    if (moves.length === 0) {
+      return;
+    }
+    const changed = moves.some(({ id, position }) => {
+      const current = layout.positions[id];
+      return (
+        current === undefined ||
+        current.x !== position.x ||
+        current.y !== position.y
+      );
+    });
+    if (!changed) {
+      void fitView({ padding: 0.3 });
+      return;
+    }
+    pendingFitRef.current = true;
+    onMoveNodes(moves);
+  }, [document, fitView, layout.positions, onMoveNodes]);
 
   const handleNodesChange: OnNodesChange<CanvasNode> = useCallback(
     (changes) => {
@@ -249,6 +293,60 @@ function CanvasInner({
         size={1}
         color="var(--gw-outline-variant)"
       />
+      <Panel position="top-right">
+        <div className="flex items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-1 shadow-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleAutoArrange}
+            disabled={document.nodes.length === 0}
+            title="Align components left to right by connection flow"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect
+                x="3"
+                y="4"
+                width="6"
+                height="6"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <rect
+                x="15"
+                y="3"
+                width="6"
+                height="7"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <rect
+                x="15"
+                y="14"
+                width="6"
+                height="7"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <path
+                d="M9 7h6M9 7l4 10"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            Auto-arrange
+          </Button>
+        </div>
+      </Panel>
       <Controls showInteractive={false} position="bottom-right" />
     </ReactFlow>
   );
