@@ -199,6 +199,56 @@ describe("React Flow adapter", () => {
     });
   });
 
+  it("recomputes the shared normal when live node positions change", () => {
+    const forward = {
+      ...edge,
+      id: "edge_forward",
+      source_node_id: "node_2",
+      target_node_id: "node_1",
+    };
+    const reverse = {
+      ...forward,
+      id: "edge_reverse",
+      source_node_id: "node_1",
+      target_node_id: "node_2",
+    };
+    const graph = { ...document, edges: [forward, reverse] };
+
+    const horizontal = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: {
+          node_1: { x: 0, y: 0 },
+          node_2: { x: 440, y: 0 },
+        },
+      },
+    );
+    const vertical = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: {
+          node_1: { x: 0, y: 0 },
+          node_2: { x: 0, y: 400 },
+        },
+      },
+    );
+
+    expect(horizontal[0]?.data?.laneNormal).toEqual({ x: 0, y: 1 });
+    expect(vertical[0]?.data?.laneNormal).toEqual({ x: -1, y: 0 });
+    expect(vertical.map((entry) => entry.data?.labelOffset)).toEqual([
+      -PARALLEL_EDGE_SPACING / 2,
+      PARALLEL_EDGE_SPACING / 2,
+    ]);
+  });
+
   it("keeps labels aligned with paths for mixed-direction edges", () => {
     const forward = {
       ...edge,

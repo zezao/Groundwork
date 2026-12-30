@@ -70,11 +70,21 @@ function CanvasInner({
     () => toFlowNodes(document, layout, null, highlight, selection.nodes),
     [document, layout, selection.nodes, highlight],
   );
-  const derivedEdges = useMemo(
-    () => toFlowEdges(document, null, highlight, selection.edges, layout),
-    [document, layout, selection.edges, highlight],
-  );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
+  const liveLayout = useMemo<GraphLayout>(
+    () => ({
+      schema_version: layout.schema_version,
+      positions: Object.fromEntries(
+        flowNodes.map((node) => [node.id, node.position]),
+      ),
+    }),
+    [flowNodes, layout.schema_version],
+  );
+  const derivedEdges = useMemo(
+    () =>
+      toFlowEdges(document, null, highlight, selection.edges, liveLayout),
+    [document, liveLayout, selection.edges, highlight],
+  );
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
 
   useEffect(() => {
