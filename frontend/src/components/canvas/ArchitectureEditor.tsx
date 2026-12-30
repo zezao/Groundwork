@@ -18,7 +18,6 @@ import {
 import type { Workbench } from "../../lib/useWorkbench";
 import { ArchitectureCanvas } from "./ArchitectureCanvas";
 import type { CanvasSelectionState } from "./adapter";
-import { CanvasGate } from "./CanvasGate";
 import { EdgeLegend } from "./EdgeLegend";
 import { RolePalette } from "./RolePalette";
 import { SelectionInspector } from "./SelectionInspector";
@@ -121,14 +120,7 @@ export function ArchitectureEditor({
             </div>
           ) : null}
 
-          <CanvasGate
-            gate={workbench.session?.gates.phase_3}
-            className="absolute bottom-3 left-3 z-10"
-          />
-        </div>
-
-        <div className="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-1">
-          <EdgeLegend />
+          <EdgeLegend className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)]" />
         </div>
       </div>
 

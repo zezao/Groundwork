@@ -149,7 +149,7 @@ describe("architecture canvas", () => {
     );
 
     expect(
-      await screen.findByLabelText("Architecture gate: satisfied"),
+      await screen.findByLabelText("Architecture gate: passed"),
     ).toBeInTheDocument();
   });
 
