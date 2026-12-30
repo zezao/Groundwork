@@ -121,6 +121,21 @@ export function ShellHeader({
           </svg>
         </Button>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <div
+          className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
+          aria-label="Session timer placeholder"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="1.8" />
+            <path
+              d="M12 9v4l2.5 1.5M9 2.5h6"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="font-mono text-mono-sm text-on-surface">90:00</span>
+        </div>
         <Button
           variant={deepDiveAvailable ? "primary" : "secondary"}
           size="sm"
@@ -149,21 +164,6 @@ export function ShellHeader({
           </svg>
           Deep Dives
         </Button>
-        <div
-          className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
-          aria-label="Session timer placeholder"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="1.8" />
-            <path
-              d="M12 9v4l2.5 1.5M9 2.5h6"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="font-mono text-mono-sm text-on-surface">90:00</span>
-        </div>
         <Button
           variant="ghost"
           size="sm"
