@@ -13,6 +13,7 @@ export interface EdgePathInput {
   targetPosition: Position;
   laneOffset?: number;
   labelOffset?: number;
+  normalizeLaneDirection?: boolean;
 }
 
 export interface EdgePathGeometry {
@@ -86,6 +87,7 @@ export function edgePath({
   targetPosition,
   laneOffset = 0,
   labelOffset,
+  normalizeLaneDirection = false,
 }: EdgePathInput): EdgePathGeometry {
   const labelLaneOffset = labelOffset ?? laneOffset;
   const sourceControl = controlPoint(
@@ -111,8 +113,16 @@ export function edgePath({
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
   const length = Math.hypot(dx, dy);
-  const normalX = length === 0 ? 0 : -dy / length;
-  const normalY = length === 0 ? 1 : dx / length;
+  let normalX = length === 0 ? 0 : -dy / length;
+  let normalY = length === 0 ? 1 : dx / length;
+  if (normalizeLaneDirection) {
+    const flip =
+      Math.abs(normalX) >= Math.abs(normalY) ? normalX < 0 : normalY < 0;
+    if (flip) {
+      normalX = -normalX;
+      normalY = -normalY;
+    }
+  }
   const offsetX = normalX * laneOffset;
   const offsetY = normalY * laneOffset;
 

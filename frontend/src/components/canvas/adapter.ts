@@ -25,6 +25,7 @@ export interface CanvasEdgeData extends Record<string, unknown> {
   highlighted: boolean;
   parallelOffset: number;
   labelOffset: number;
+  normalizeLaneDirection: boolean;
 }
 
 export type CanvasNode = Node<CanvasNodeData, "groundwork">;
@@ -164,11 +165,21 @@ export function toFlowEdges(
   }
   const laneByEdgeId = new Map<string, number>();
   const labelByEdgeId = new Map<string, number>();
+  const normalizeByEdgeId = new Map<string, boolean>();
   for (const group of parallelGroups.values()) {
+    /*
+     * Same-direction groups keep the original lane order. Mixed-direction
+     * groups canonicalize the geometry normal in edgePath so lanes and labels
+     * stay on a consistent visual side regardless of node-id ordering.
+     */
+    const mixed = group.some(
+      (edge) => directionSign(edge) !== directionSign(group[0]),
+    );
     group.forEach((edge, index) => {
       const visualOffset = parallelLaneOffset(index, group.length);
-      laneByEdgeId.set(edge.id, visualOffset * directionSign(edge));
+      laneByEdgeId.set(edge.id, visualOffset);
       labelByEdgeId.set(edge.id, visualOffset);
+      normalizeByEdgeId.set(edge.id, mixed);
     });
   }
   return document.edges.map((edge) => {
@@ -184,6 +195,7 @@ export function toFlowEdges(
         highlighted: isHighlighted,
         parallelOffset: laneByEdgeId.get(edge.id) ?? 0,
         labelOffset: labelByEdgeId.get(edge.id) ?? 0,
+        normalizeLaneDirection: normalizeByEdgeId.get(edge.id) ?? false,
       },
       selected: isSelected,
       ariaLabel: edgeAriaLabel(edge, document),
