@@ -71,8 +71,8 @@ function CanvasInner({
     [document, layout, selection.nodes, highlight],
   );
   const derivedEdges = useMemo(
-    () => toFlowEdges(document, null, highlight, selection.edges),
-    [document, selection.edges, highlight],
+    () => toFlowEdges(document, null, highlight, selection.edges, layout),
+    [document, layout, selection.edges, highlight],
   );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);

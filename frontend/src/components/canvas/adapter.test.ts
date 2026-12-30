@@ -129,6 +129,8 @@ describe("React Flow adapter", () => {
       { ...document, edges: [edge, parallel, reverse] },
       null,
       NO_HIGHLIGHT,
+      undefined,
+      layout,
     );
 
     expect(edges.map((entry) => entry.data?.parallelOffset)).toEqual([
@@ -141,9 +143,11 @@ describe("React Flow adapter", () => {
       0,
       PARALLEL_EDGE_SPACING,
     ]);
-    expect(
-      edges.map((entry) => entry.data?.normalizeLaneDirection),
-    ).toEqual([true, true, true]);
+    expect(edges.map((entry) => entry.data?.laneNormal)).toEqual([
+      { x: 0, y: 1 },
+      { x: 0, y: 1 },
+      { x: 0, y: 1 },
+    ]);
   });
 
   it("keeps labels aligned with paths for descending-id same-direction edges", () => {
@@ -174,7 +178,7 @@ describe("React Flow adapter", () => {
         targetPosition: Position.Left,
         laneOffset: entry.data?.parallelOffset ?? 0,
         labelOffset: entry.data?.labelOffset ?? 0,
-        normalizeLaneDirection: entry.data?.normalizeLaneDirection ?? false,
+        laneNormal: entry.data?.laneNormal ?? undefined,
       }),
     );
     const pathMidpoints = geometries.map((geometry) => {
@@ -214,6 +218,8 @@ describe("React Flow adapter", () => {
       { ...document, edges: [forward, reverse] },
       null,
       NO_HIGHLIGHT,
+      undefined,
+      layout,
     );
     const geometries = edges.map((entry, index) =>
       edgePath({
@@ -225,7 +231,7 @@ describe("React Flow adapter", () => {
         targetPosition: Position.Left,
         laneOffset: entry.data?.parallelOffset ?? 0,
         labelOffset: entry.data?.labelOffset ?? 0,
-        normalizeLaneDirection: entry.data?.normalizeLaneDirection ?? false,
+        laneNormal: entry.data?.laneNormal ?? undefined,
       }),
     );
     const pathMidpoints = geometries.map((geometry) => {

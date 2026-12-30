@@ -61,6 +61,30 @@ function boxesOverlap(
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+function pathMidpoint(path: string): { x: number; y: number } {
+  const match =
+    /^M(-?[\d.]+),(-?[\d.]+) C(-?[\d.]+),(-?[\d.]+) (-?[\d.]+),(-?[\d.]+) (-?[\d.]+),(-?[\d.]+)$/.exec(
+      path,
+    );
+  if (match === null) {
+    throw new Error(`unexpected path: ${path}`);
+  }
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = match
+    .slice(1)
+    .map(Number) as [number, number, number, number, number, number, number, number];
+  return {
+    x: 0.125 * x0 + 0.375 * x1 + 0.375 * x2 + 0.125 * x3,
+    y: 0.125 * y0 + 0.375 * y1 + 0.375 * y2 + 0.125 * y3,
+  };
+}
+
+function distance(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
 describe("edge geometry", () => {
   it("matches React Flow's default bezier path when there is no lane offset", () => {
     const [expectedPath, expectedLabelX, expectedLabelY] = getBezierPath(
@@ -130,6 +154,63 @@ describe("edge geometry", () => {
 
     expect(upper.path).toBe(lower.path);
     expect(lower.labelY - upper.labelY).toBeGreaterThan(20);
+  });
+
+  it("keeps opposite-direction lanes stable when a handle moves one pixel", () => {
+    const length = Math.hypot(440, 263);
+    const laneNormal = { x: -263 / length, y: 440 / length };
+    const forward = {
+      sourceX: 176,
+      sourceY: 100,
+      sourcePosition: Position.Right,
+      targetX: 440,
+      targetY: 363,
+      targetPosition: Position.Left,
+      laneOffset: -PARALLEL_EDGE_SPACING / 2,
+      labelOffset: -PARALLEL_EDGE_SPACING / 2,
+      laneNormal,
+    };
+    const reverse = {
+      sourceX: 616,
+      sourceY: 363,
+      sourcePosition: Position.Right,
+      targetX: 0,
+      targetY: 100,
+      targetPosition: Position.Left,
+      laneOffset: PARALLEL_EDGE_SPACING / 2,
+      labelOffset: PARALLEL_EDGE_SPACING / 2,
+      laneNormal,
+    };
+
+    const forwardGeometry = edgePath(forward);
+    const reverseGeometry = edgePath(reverse);
+    const before = distance(
+      pathMidpoint(forwardGeometry.path),
+      pathMidpoint(reverseGeometry.path),
+    );
+    const after = distance(
+      pathMidpoint(edgePath({ ...forward, targetY: 364 }).path),
+      pathMidpoint(edgePath({ ...reverse, sourceY: 364 }).path),
+    );
+
+    expect(before).toBeGreaterThan(30);
+    expect(after).toBeGreaterThan(30);
+    expect(Math.abs(after - before)).toBeLessThan(2);
+
+    const forwardLabel = {
+      x: forwardGeometry.labelX,
+      y: forwardGeometry.labelY - 14,
+    };
+    const reverseLabel = {
+      x: reverseGeometry.labelX,
+      y: reverseGeometry.labelY - 14,
+    };
+    expect(
+      distance(forwardLabel, pathMidpoint(forwardGeometry.path)),
+    ).toBeLessThan(distance(forwardLabel, pathMidpoint(reverseGeometry.path)));
+    expect(
+      distance(reverseLabel, pathMidpoint(reverseGeometry.path)),
+    ).toBeLessThan(distance(reverseLabel, pathMidpoint(forwardGeometry.path)));
   });
 
   it("keeps diagonal parallel labels within disjoint bounds", () => {

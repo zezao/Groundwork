@@ -4,6 +4,11 @@ export const PARALLEL_EDGE_SPACING = 44;
 const PARALLEL_LABEL_SPACING = 32;
 const DEFAULT_CURVATURE = 0.25;
 
+export interface LaneNormal {
+  x: number;
+  y: number;
+}
+
 export interface EdgePathInput {
   sourceX: number;
   sourceY: number;
@@ -13,7 +18,7 @@ export interface EdgePathInput {
   targetPosition: Position;
   laneOffset?: number;
   labelOffset?: number;
-  normalizeLaneDirection?: boolean;
+  laneNormal?: LaneNormal;
 }
 
 export interface EdgePathGeometry {
@@ -87,7 +92,7 @@ export function edgePath({
   targetPosition,
   laneOffset = 0,
   labelOffset,
-  normalizeLaneDirection = false,
+  laneNormal,
 }: EdgePathInput): EdgePathGeometry {
   const labelLaneOffset = labelOffset ?? laneOffset;
   const sourceControl = controlPoint(
@@ -113,16 +118,8 @@ export function edgePath({
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
   const length = Math.hypot(dx, dy);
-  let normalX = length === 0 ? 0 : -dy / length;
-  let normalY = length === 0 ? 1 : dx / length;
-  if (normalizeLaneDirection) {
-    const flip =
-      Math.abs(normalX) >= Math.abs(normalY) ? normalX < 0 : normalY < 0;
-    if (flip) {
-      normalX = -normalX;
-      normalY = -normalY;
-    }
-  }
+  const normalX = laneNormal?.x ?? (length === 0 ? 0 : -dy / length);
+  const normalY = laneNormal?.y ?? (length === 0 ? 1 : dx / length);
   const offsetX = normalX * laneOffset;
   const offsetY = normalY * laneOffset;
 
