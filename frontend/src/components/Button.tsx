@@ -2,7 +2,12 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 import { cn } from "../lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "add";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "add"
+  | "danger";
 export type ButtonSize = "sm" | "md";
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -14,6 +19,8 @@ const variantClasses: Record<ButtonVariant, string> = {
     "bg-transparent text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:hover:bg-transparent",
   add:
     "border border-outline-variant bg-surface-container-low text-primary hover:border-primary disabled:hover:border-outline-variant",
+  danger:
+    "border border-error bg-surface-container-lowest text-error hover:border-error disabled:hover:border-error",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

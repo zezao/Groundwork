@@ -79,7 +79,7 @@ def _profile_mismatch(error: ClarificationProfileMismatchError) -> HTTPException
         status_code=409,
         detail=_detail(
             "clarification.profile_version_mismatch",
-            "the session's pinned problem version is not available in the catalog",
+            "The session's pinned problem version is not available in the catalog",
             problem_id=error.problem_id,
         ),
     )
