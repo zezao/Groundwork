@@ -20,7 +20,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   add:
     "border border-outline-variant bg-surface-container-low text-primary hover:border-primary disabled:hover:border-outline-variant",
   danger:
-    "border border-error bg-surface-container-lowest text-error hover:border-error disabled:hover:border-error",
+    "bg-error text-on-error hover:bg-error disabled:hover:bg-error",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
