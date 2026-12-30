@@ -122,7 +122,7 @@ export function ShellHeader({
         </Button>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <Button
-          variant={deepDiveOpen ? "primary" : "secondary"}
+          variant={deepDiveAvailable ? "primary" : "secondary"}
           size="sm"
           aria-pressed={deepDiveOpen}
           onClick={onToggleDeepDive}
@@ -147,7 +147,7 @@ export function ShellHeader({
               strokeLinecap="round"
             />
           </svg>
-          <span className="font-mono text-mono-sm">Deep Dives</span>
+          Deep Dives
         </Button>
         <div
           className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
