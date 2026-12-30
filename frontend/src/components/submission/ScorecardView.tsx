@@ -221,7 +221,7 @@ export function ScorecardView({
             /
           </span>
           <span className="truncate font-title text-title-md">{problemTitle}</span>
-          <span className="hidden shrink-0 rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant xl:inline">
+          <span className="hidden shrink-0 items-center rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant xl:inline-flex">
             Phase 4 · Evaluation
           </span>
         </div>
@@ -261,7 +261,7 @@ export function ScorecardView({
 
         <section className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm">
+            <span className="inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm">
               PHASE 4 · EVALUATION {scorecard.evaluation_status.toUpperCase()}
             </span>
             <span className="font-mono text-mono-sm text-on-surface-variant">
@@ -347,7 +347,7 @@ export function ScorecardView({
                   role="tab"
                   aria-selected={filter === "all"}
                   onClick={() => setFilter("all")}
-                  className={`rounded-full px-3 py-1 font-label text-label-sm motion-state ${
+                  className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm motion-state ${
                     filter === "all"
                       ? "bg-primary text-on-primary"
                       : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-primary"
@@ -362,7 +362,7 @@ export function ScorecardView({
                     role="tab"
                     aria-selected={filter === dimension.dimension}
                     onClick={() => setFilter(dimension.dimension)}
-                    className={`rounded-full px-3 py-1 font-label text-label-sm motion-state ${
+                    className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm motion-state ${
                       filter === dimension.dimension
                         ? "bg-primary text-on-primary"
                         : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-primary"
