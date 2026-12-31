@@ -93,12 +93,13 @@ def resolve_generation_settings(
 ) -> GenerationSettings:
     """Resolve the one model-level generation configuration for a call.
 
-    Precedence for both settings is: an explicit per-call override, then a
-    value already pinned on the target (for example a calibration override),
-    then the selected model's registry capability data, then the model-neutral
-    fallback (``DEFAULT_MAX_OUTPUT_TOKENS`` and no reasoning effort). The gateway
-    applies this to every named operation so product paths cannot drift from
-    calibration or each other.
+    Reasoning effort uses: an explicit override, then a value already pinned on
+    the target (for example a calibration override), then the selected model's
+    registry capability data, then no effort. The completion budget uses only:
+    the explicit ``max_tokens`` override, then the selected model's registry
+    capability data, then ``DEFAULT_MAX_OUTPUT_TOKENS``; a target cannot pin a
+    budget. The gateway applies both settings to every named operation so
+    product paths cannot drift from calibration or each other.
     """
 
     if max_output_tokens is not None and max_output_tokens < 1:

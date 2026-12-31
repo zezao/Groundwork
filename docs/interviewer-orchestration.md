@@ -84,5 +84,9 @@ Earlier conformance reports under the previous per-operation budgets and
 no-effort call shape remain in `calibration/reports/` as historical evidence;
 they are not the current call shape. The runner records the effective reasoning
 effort, output budget, and a call-shape note in new reports.
-`make conformance ARGS="--reasoning-effort high"` remains an optional
-calibration-only override for comparison and does not change product code.
+`--reasoning-effort` remains a calibration-only flag: it can enable thinking
+for a model whose registry entry sends no effort, but with `deepseek-flash` it
+does not change the request, because the registry already records `high` and
+LiteLLM's DeepSeek mapping only toggles thinking on for any non-`none` value.
+A meaningful call-shape comparison therefore needs a model with different
+registry settings.

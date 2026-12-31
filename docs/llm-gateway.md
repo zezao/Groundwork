@@ -136,13 +136,20 @@ trusts the provider or LiteLLM to guarantee the shape.
 
 All four named operations resolve their completion budget and reasoning effort
 through one function, `resolve_generation_settings`, inside the gateway. There
-are no per-operation output-token constants. Precedence for both values is:
+are no per-operation output-token constants. The two settings have separate
+precedence rules:
 
-1. an explicit per-call or calibration override;
-2. a value already pinned on `ModelTarget` (for example a calibration target);
-3. the selected model's registry entry;
-4. the model-neutral fallback: `DEFAULT_MAX_OUTPUT_TOKENS` (4,096) and no
-   reasoning effort.
+- **Reasoning effort:** an explicit per-call or calibration override, then a
+  value already pinned on `ModelTarget.reasoning_effort` (for example a
+  calibration target), then the selected model's registry entry, then no
+  effort.
+- **Completion budget:** the caller's `max_tokens` override, then the selected
+  model's registry entry, then the model-neutral fallback
+  (`DEFAULT_MAX_OUTPUT_TOKENS`, 4,096).
+
+`ModelTarget` carries no output-budget field, so callers pass a budget through
+the named operation's `max_tokens` argument rather than pinning it on the
+target.
 
 The registry currently defines:
 

@@ -90,8 +90,6 @@ separately as informational, while the FP/FN rates stay decision-level
 
 ```
 make conformance
-# calibration-only comparison: send a reasoning effort instead of the product shape
-make conformance ARGS="--reasoning-effort high"
 # or, equivalently:
 uv run calibration conformance --out calibration/reports
 ```
@@ -99,10 +97,13 @@ uv run calibration conformance --out calibration/reports
 The command reads the active provider/model and the provider key the same way
 `make smoke-deep-dive` does, and exits with a clear, non-secret message when no
 key is configured. The product configuration resolves `reasoning_effort` and
-`max_output_tokens` from the model registry through the gateway's shared helper;
-the optional flag is for measurement only. The report records the effective
-effort, output budget, and a call-shape note. **Real provider calls stay out of
-CI.** CI exercises the same runner against a canned transport
+`max_output_tokens` from the model registry through the gateway's shared helper.
+`--reasoning-effort` is a measurement-only override that is useful for a model
+whose registry entry sends no effort; with `deepseek-flash` it does not change
+the request, because the registry already records `high` and LiteLLM's DeepSeek
+mapping only toggles thinking on for any non-`none` value. The report records
+the effective effort, output budget, and a call-shape note. **Real provider
+calls stay out of CI.** CI exercises the same runner against a canned transport
 (`backend/tests/calibration/test_conformance.py`) and validates the report
 schema and accounting offline.
 
@@ -130,16 +131,18 @@ make calibration-judge
 make calibration-judge ARGS="--provider deepseek --model deepseek-flash --runs 5"
 # or, equivalently:
 uv run calibration judge --runs 5 --out calibration/reports
-# calibration-only call-shape override for a comparison run
-make calibration-judge ARGS="--provider deepseek --model deepseek-flash --reasoning-effort high --runs 5"
+# calibration-only output-budget override for a comparison run
+make calibration-judge ARGS="--provider deepseek --model deepseek-flash --judge-max-output-tokens 32768 --runs 5"
 ```
 
-`--reasoning-effort {low,high,max}` overrides the registry effort for one
-calibration run; LiteLLM turns any non-`none` effort into DeepSeek's
-thinking-enabled mode. `--judge-max-output-tokens` overrides the registry
-output budget. Without overrides, the same model-level policy used by every
-product operation applies, including headroom for thinking tokens; the report
-records both effective values.
+`--judge-max-output-tokens` overrides the registry output budget for a
+comparison run. `--reasoning-effort {low,high,max}` overrides the registry
+effort and is useful for a model whose registry entry sends no effort; for
+DeepSeek, LiteLLM turns any non-`none` value into the same thinking-enabled
+request, so it is not a meaningful comparison lever for `deepseek-flash`.
+Without overrides, the same model-level policy used by every product operation
+applies, including headroom for thinking tokens; the report records both
+effective values.
 
 The command reads the active provider/model and key the same way the smoke and
 conformance commands do, and exits with a clear, non-secret message when no key
