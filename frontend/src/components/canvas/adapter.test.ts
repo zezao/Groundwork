@@ -301,7 +301,7 @@ describe("React Flow adapter", () => {
     });
   });
 
-  it("encodes the interaction pattern with line style, not color alone", () => {
+  it("encodes the interaction pattern with line style and matching color", () => {
     expect(edgeDashArray("synchronous")).toBeUndefined();
     expect(edgeDashArray("unspecified")).toBeUndefined();
     expect(edgeDashArray("asynchronous")).toBe("6 4");
@@ -309,11 +309,73 @@ describe("React Flow adapter", () => {
     expect(edgeStrokeColor(false, false)).toBe(
       "var(--gw-on-surface-variant)",
     );
-    expect(edgeStrokeColor(true, false)).toBe("var(--gw-primary)");
-    expect(edgeStrokeColor(false, true)).toBe("var(--gw-info)");
+    expect(edgeStrokeColor(false, false, "synchronous")).toBe(
+      "var(--gw-on-surface)",
+    );
+    expect(edgeStrokeColor(false, false, "asynchronous")).toBe(
+      "var(--gw-primary)",
+    );
+    expect(edgeStrokeColor(false, false, "streaming")).toBe(
+      "var(--gw-info)",
+    );
+    expect(edgeStrokeColor(true, false, "asynchronous")).toBe(
+      "var(--gw-primary)",
+    );
+    expect(edgeStrokeColor(false, true, "streaming")).toBe("var(--gw-info)");
   });
 
-  it("colors the edge marker for selection and contextual highlight", () => {
+  it("chooses handles that face the other node", () => {
+    const forward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      layout,
+    )[0];
+    expect(forward?.sourceHandle).toBe("source-right");
+    expect(forward?.targetHandle).toBe("target-left");
+
+    const backward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 400, y: 60 }, node_2: { x: 40, y: 60 } },
+      },
+    )[0];
+    expect(backward?.sourceHandle).toBe("source-left");
+    expect(backward?.targetHandle).toBe("target-right");
+
+    const downward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 0 }, node_2: { x: 40, y: 400 } },
+      },
+    )[0];
+    expect(downward?.sourceHandle).toBe("source-bottom");
+    expect(downward?.targetHandle).toBe("target-top");
+
+    const upward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 400 }, node_2: { x: 40, y: 0 } },
+      },
+    )[0];
+    expect(upward?.sourceHandle).toBe("source-top");
+    expect(upward?.targetHandle).toBe("target-bottom");
+  });
+
+  it("colors the edge marker for pattern, selection, and contextual highlight", () => {
     const selected = toFlowEdges(
       document,
       { kind: "edge", id: "edge_1" },
@@ -323,11 +385,22 @@ describe("React Flow adapter", () => {
       nodes: [],
       edges: ["edge_1"],
     })[0];
+    const asyncEdge = toFlowEdges(
+      {
+        ...document,
+        edges: [{ ...edge, interaction_pattern: "asynchronous" }],
+      },
+      null,
+      NO_HIGHLIGHT,
+    )[0];
     expect(selected?.markerEnd).toMatchObject({
       color: "var(--gw-primary)",
     });
     expect(highlighted?.markerEnd).toMatchObject({
       color: "var(--gw-info)",
+    });
+    expect(asyncEdge?.markerEnd).toMatchObject({
+      color: "var(--gw-primary)",
     });
   });
 });

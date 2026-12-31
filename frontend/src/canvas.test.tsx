@@ -289,8 +289,8 @@ describe("architecture canvas", () => {
     const database = await screen.findByTestId("gw-node-node_2");
 
     fireEvent.click(service);
-    expect(service.className).toContain("w-44");
-    expect(service.className).not.toContain("w-48");
+    expect(service.className).toContain("w-52");
+    expect(service.className).not.toContain("w-44");
     expect(screen.getByRole("button", { name: "Delete component" })).toBeInTheDocument();
 
     fireEvent.click(database, { ctrlKey: true });

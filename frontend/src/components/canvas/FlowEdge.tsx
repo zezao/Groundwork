@@ -28,8 +28,8 @@ export function FlowEdge({
     return null;
   }
   const highlighted = data?.highlighted === true;
-  const color = edgeStrokeColor(Boolean(selected), highlighted);
   const pattern = edge.interaction_pattern;
+  const color = edgeStrokeColor(Boolean(selected), highlighted, pattern);
   const { path, labelX, labelY } = edgePath({
     sourceX,
     sourceY,
@@ -46,8 +46,8 @@ export function FlowEdge({
     selected === true
       ? "rounded-full border border-primary bg-primary px-2 py-0.5 text-on-primary shadow-sm"
       : highlighted
-        ? "text-info"
-        : "text-on-surface-variant";
+        ? "rounded-sm bg-surface-container-low px-1.5 py-0.5 text-info"
+        : "rounded-sm bg-surface-container-low px-1.5 py-0.5 text-on-surface-variant";
 
   return (
     <>

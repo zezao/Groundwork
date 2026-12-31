@@ -226,4 +226,9 @@
     border: 2px solid var(--gw-surface-container-lowest);
     background: var(--gw-outline);
   }
+
+  .gw-handle-hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
 }

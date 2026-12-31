@@ -10,6 +10,7 @@ import type {
   GraphLayout,
   GraphNode,
   InteractionPattern,
+  NodePosition,
 } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import { displayRole } from "../../lib/graph";
@@ -64,9 +65,20 @@ export function edgeDashArray(
   return undefined;
 }
 
+export type HandleSide = "left" | "right" | "top" | "bottom";
+
+export function sourceHandleId(side: HandleSide): string {
+  return `source-${side}`;
+}
+
+export function targetHandleId(side: HandleSide): string {
+  return `target-${side}`;
+}
+
 export function edgeStrokeColor(
   selected: boolean,
   highlighted: boolean,
+  pattern?: InteractionPattern,
 ): string {
   if (selected) {
     return "var(--gw-primary)";
@@ -74,7 +86,35 @@ export function edgeStrokeColor(
   if (highlighted) {
     return "var(--gw-info)";
   }
+  if (pattern === "asynchronous") {
+    return "var(--gw-primary)";
+  }
+  if (pattern === "streaming") {
+    return "var(--gw-info)";
+  }
+  if (pattern === "synchronous") {
+    return "var(--gw-on-surface)";
+  }
   return "var(--gw-on-surface-variant)";
+}
+
+export function edgeHandleSides(
+  source: NodePosition | undefined,
+  target: NodePosition | undefined,
+): { source: HandleSide; target: HandleSide } {
+  if (source === undefined || target === undefined) {
+    return { source: "right", target: "left" };
+  }
+  const dx = target.x - source.x;
+  const dy = target.y - source.y;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0
+      ? { source: "right", target: "left" }
+      : { source: "left", target: "right" };
+  }
+  return dy >= 0
+    ? { source: "bottom", target: "top" }
+    : { source: "top", target: "bottom" };
 }
 
 const INTERACTION_LABEL: Record<InteractionPattern, string> = {
@@ -213,11 +253,17 @@ export function toFlowEdges(
   return document.edges.map((edge) => {
     const isHighlighted = highlighted.has(edge.id);
     const isSelected = selected.has(edge.id);
+    const sides = edgeHandleSides(
+      layout?.positions[edge.source_node_id],
+      layout?.positions[edge.target_node_id],
+    );
     return {
       id: edge.id,
       type: "groundwork" as const,
       source: edge.source_node_id,
       target: edge.target_node_id,
+      sourceHandle: sourceHandleId(sides.source),
+      targetHandle: targetHandleId(sides.target),
       data: {
         edge,
         highlighted: isHighlighted,
@@ -232,11 +278,7 @@ export function toFlowEdges(
         width: 12,
         height: 12,
         strokeWidth: 0,
-        color: isSelected
-          ? "var(--gw-primary)"
-          : isHighlighted
-            ? "var(--gw-info)"
-            : "var(--gw-on-surface-variant)",
+        color: edgeStrokeColor(isSelected, isHighlighted, edge.interaction_pattern),
       },
     };
   });

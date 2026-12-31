@@ -103,19 +103,19 @@ export const ROLE_OPTIONS: Array<{ value: NodeRole; label: string }> =
   }));
 
 /**
- * Role-first palette tint. The palette uses the semantic accent that matches
- * each role family, while node cards use the cobalt focus color.
+ * Role-first palette tint. Roles use the brand primary/secondary accents;
+ * semantic status hues stay reserved for status and never decorate roles.
  */
 const ROLE_PALETTE_TONE: Record<NodeRole, string> = {
   client: "text-primary",
   service: "text-primary",
   api_gateway: "text-primary",
   load_balancer: "text-secondary",
-  database: "text-success",
-  cache: "text-warning",
-  event_broker: "text-info",
-  message_queue: "text-info",
-  object_storage: "text-success",
+  database: "text-secondary",
+  cache: "text-secondary",
+  event_broker: "text-secondary",
+  message_queue: "text-secondary",
+  object_storage: "text-secondary",
   worker: "text-secondary",
   cdn: "text-secondary",
   search_index: "text-secondary",
