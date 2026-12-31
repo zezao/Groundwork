@@ -375,7 +375,17 @@ describe("architecture canvas", () => {
       await screen.findByRole("button", { name: "Delete 2 selected" }),
     ).toBeInTheDocument();
 
-    // A second Ctrl/Cmd+Enter removes it again, keeping Service selected.
+    // Holding the key repeats the keydown; repeats must not toggle it back.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+      repeat: true,
+    });
+    expect(
+      screen.getByRole("button", { name: "Delete 2 selected" }),
+    ).toBeInTheDocument();
+
+    // A separate Ctrl/Cmd+Enter press removes it again, keeping Service selected.
     fireEvent.keyDown(databaseWrapper as Element, {
       key: "Enter",
       ctrlKey: true,

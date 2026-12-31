@@ -211,15 +211,21 @@ function CanvasInner({
    * the same modifier-aware selection a click uses: plain activation selects
    * the focused element, Ctrl/Cmd+Enter toggles it in the current selection
    * (spec §4: expose accessible keyboard and selection behavior for core
-   * operations).
+   * operations). Run in the capture phase so a held key's repeats are
+   * swallowed before React Flow's own wrapper handler sees them; a toggle
+   * must fire once per press, not undo itself on repeat.
    */
-  const handleKeyDown = useCallback(
+  const handleKeyDownCapture = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       const target = keyboardSelectionTarget(event);
       if (target === null) {
         return;
       }
       event.preventDefault();
+      if (event.repeat) {
+        event.stopPropagation();
+        return;
+      }
       onSelectionChange(
         applySelectionTarget(
           selection,
@@ -287,7 +293,7 @@ function CanvasInner({
       edgeTypes={edgeTypes}
       onNodesChange={handleNodesChange}
       onEdgesChange={handleEdgesChange}
-      onKeyDown={handleKeyDown}
+      onKeyDownCapture={handleKeyDownCapture}
       onNodeClick={handleNodeClick}
       onEdgeClick={handleEdgeClick}
       onPaneClick={() => onSelectionChange(EMPTY_SELECTION)}
