@@ -148,8 +148,8 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     expect(screen.getByLabelText("Requirements gate: passed")).toBeInTheDocument();
     expect(screen.queryByText(/satisfy the Phase 1 gate/)).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Continue to Phase 2/ }),
-    ).not.toBeDisabled();
+      screen.queryByRole("button", { name: /Continue to Phase 2/ }),
+    ).toBeNull();
 
     const lastSave = api.saves[api.saves.length - 1];
     expect(lastSave?.functional_requirements).toHaveLength(2);
@@ -168,11 +168,6 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       () => expect(screen.getByLabelText("Schema & API gate: passed")).toBeInTheDocument(),
       { timeout: 3000 },
     );
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /Continue to Phase 3/ }),
-    );
-    await waitFor(() => expect(api.phaseCalls).toContain(3), { timeout: 3000 });
     expect(
       screen.queryByRole("button", { name: /Continue to Phase 3/ }),
     ).toBeNull();

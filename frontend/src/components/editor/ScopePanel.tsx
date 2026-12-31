@@ -229,7 +229,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     (nfr) => nfrHasNumericTarget(nfr),
   );
   const phase2Unlocked = (workbench.session?.unlocked_phase ?? 1) >= 2;
-  const atPhase2 = (workbench.session?.current_phase ?? 1) >= 2;
   const phase1Gate = workbench.session?.gates.phase_1;
   const phase2Blocker =
     phase1Gate?.issues[0] !== undefined
@@ -833,26 +832,22 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           </AddButton>
         </section>
 
-        {atPhase2 ? null : (
+        {phase2Unlocked ? null : (
           <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
             <SectionHeader title="Next phase" />
             <p className="font-body text-body-sm text-on-surface-variant">
               Phase 2 · Core Entities &amp; API. Define the system&rsquo;s nouns
               and the contracts clients use.
             </p>
-            {phase2Unlocked ? null : (
-              <p className="font-body text-body-sm text-on-surface-variant">
-                {phase2Blocker}
-              </p>
-            )}
+            <p className="font-body text-body-sm text-on-surface-variant">
+              {phase2Blocker}
+            </p>
             <Button
               className="self-start"
-              disabled={!phase2Unlocked || workbench.changingPhase}
+              disabled
               onClick={() => void workbench.changePhase(2)}
             >
-              {workbench.changingPhase
-                ? "Opening Phase 2…"
-                : "Continue to Phase 2 · Entities & API"}
+              Continue to Phase 2 · Entities &amp; API
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M5 12h14M14 7l5 5-5 5"
