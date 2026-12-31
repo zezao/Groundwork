@@ -54,6 +54,32 @@ export function ArchitectureCanvas(props: ArchitectureCanvasProps) {
   );
 }
 
+function positionsFromNodes(nodes: CanvasNode[]): Record<string, NodePosition> {
+  return Object.fromEntries(
+    nodes.map((node) => [node.id, { x: node.position.x, y: node.position.y }]),
+  );
+}
+
+function samePositions(
+  left: Record<string, NodePosition>,
+  right: Record<string, NodePosition>,
+): boolean {
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) {
+    return false;
+  }
+  return leftKeys.every((id) => {
+    const first = left[id];
+    const second = right[id];
+    return (
+      first !== undefined &&
+      second !== undefined &&
+      first.x === second.x &&
+      first.y === second.y
+    );
+  });
+}
+
 function CanvasInner({
   document,
   layout,
@@ -70,16 +96,32 @@ function CanvasInner({
     () => toFlowNodes(document, layout, null, highlight, selection.nodes),
     [document, layout, selection.nodes, highlight],
   );
-  const derivedEdges = useMemo(
-    () => toFlowEdges(document, null, highlight, selection.edges),
-    [document, selection.edges, highlight],
-  );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
+  const [livePositions, setLivePositions] = useState(() =>
+    positionsFromNodes(derivedNodes),
+  );
+  const liveLayout = useMemo<GraphLayout>(
+    () => ({
+      schema_version: layout.schema_version,
+      positions: livePositions,
+    }),
+    [livePositions, layout.schema_version],
+  );
+  const derivedEdges = useMemo(
+    () =>
+      toFlowEdges(document, null, highlight, selection.edges, liveLayout),
+    [document, liveLayout, selection.edges, highlight],
+  );
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
 
   useEffect(() => {
     setFlowNodes(derivedNodes);
   }, [derivedNodes]);
+
+  useEffect(() => {
+    const next = positionsFromNodes(flowNodes);
+    setLivePositions((current) => (samePositions(current, next) ? current : next));
+  }, [flowNodes]);
 
   useEffect(() => {
     setFlowEdges(derivedEdges);

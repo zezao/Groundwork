@@ -1,3 +1,4 @@
+import { Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 
 import type { GraphDocument, GraphEdge, GraphLayout, GraphNode } from "../../contracts";
@@ -9,7 +10,7 @@ import {
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
-import { PARALLEL_EDGE_SPACING } from "./edgeGeometry";
+import { PARALLEL_EDGE_SPACING, edgePath } from "./edgeGeometry";
 
 const service: GraphNode = {
   id: "node_1",
@@ -111,7 +112,7 @@ describe("React Flow adapter", () => {
     );
   });
 
-  it("assigns separate lanes to edges with the same source and target", () => {
+  it("assigns separate visual lanes to edges in both directions", () => {
     const parallel = {
       ...edge,
       id: "edge_2",
@@ -122,18 +123,182 @@ describe("React Flow adapter", () => {
       id: "edge_3",
       source_node_id: "node_2",
       target_node_id: "node_1",
+      label: "Push rule version",
     };
     const edges = toFlowEdges(
       { ...document, edges: [edge, parallel, reverse] },
       null,
       NO_HIGHLIGHT,
+      undefined,
+      layout,
     );
 
     expect(edges.map((entry) => entry.data?.parallelOffset)).toEqual([
+      -PARALLEL_EDGE_SPACING,
+      0,
+      PARALLEL_EDGE_SPACING,
+    ]);
+    expect(edges.map((entry) => entry.data?.labelOffset)).toEqual([
+      -PARALLEL_EDGE_SPACING,
+      0,
+      PARALLEL_EDGE_SPACING,
+    ]);
+    expect(edges.map((entry) => entry.data?.laneNormal)).toEqual([
+      { x: 0, y: 1 },
+      { x: 0, y: 1 },
+      { x: 0, y: 1 },
+    ]);
+  });
+
+  it("keeps labels aligned with paths for descending-id same-direction edges", () => {
+    const read = {
+      ...edge,
+      id: "edge_read",
+      source_node_id: "node_2",
+      target_node_id: "node_1",
+      label: "Read link",
+    };
+    const write = {
+      ...read,
+      id: "edge_write",
+      label: "Write link",
+    };
+    const edges = toFlowEdges(
+      { ...document, edges: [read, write] },
+      null,
+      NO_HIGHLIGHT,
+    );
+    const geometries = edges.map((entry) =>
+      edgePath({
+        sourceX: 176,
+        sourceY: 174,
+        sourcePosition: Position.Right,
+        targetX: 440,
+        targetY: 174,
+        targetPosition: Position.Left,
+        laneOffset: entry.data?.parallelOffset ?? 0,
+        labelOffset: entry.data?.labelOffset ?? 0,
+        laneNormal: entry.data?.laneNormal ?? undefined,
+      }),
+    );
+    const pathMidpoints = geometries.map((geometry) => {
+      const [source, target] = (geometry.path.split(" C")[1] ?? "").split(" ");
+      const [, sourceControlY] = (source ?? "").split(",").map(Number);
+      const [, targetControlY] = (target ?? "").split(",").map(Number);
+      return 0.125 * 174 * 2 + 0.375 * (sourceControlY ?? 0) + 0.375 * (targetControlY ?? 0);
+    });
+
+    expect(geometries.map((entry) => entry.labelY - 14)).toHaveLength(2);
+    geometries.forEach((geometry, index) => {
+      const labelY = geometry.labelY - 14;
+      const ownPathY = pathMidpoints[index] ?? Number.NaN;
+      const otherPathY = pathMidpoints[1 - index] ?? Number.NaN;
+      expect(Math.abs(labelY - ownPathY)).toBeLessThan(
+        Math.abs(labelY - otherPathY),
+      );
+    });
+  });
+
+  it("recomputes the shared normal when live node positions change", () => {
+    const forward = {
+      ...edge,
+      id: "edge_forward",
+      source_node_id: "node_2",
+      target_node_id: "node_1",
+    };
+    const reverse = {
+      ...forward,
+      id: "edge_reverse",
+      source_node_id: "node_1",
+      target_node_id: "node_2",
+    };
+    const graph = { ...document, edges: [forward, reverse] };
+
+    const horizontal = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: {
+          node_1: { x: 0, y: 0 },
+          node_2: { x: 440, y: 0 },
+        },
+      },
+    );
+    const vertical = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: {
+          node_1: { x: 0, y: 0 },
+          node_2: { x: 0, y: 400 },
+        },
+      },
+    );
+
+    expect(horizontal[0]?.data?.laneNormal).toEqual({ x: 0, y: 1 });
+    expect(vertical[0]?.data?.laneNormal).toEqual({ x: -1, y: 0 });
+    expect(vertical.map((entry) => entry.data?.labelOffset)).toEqual([
       -PARALLEL_EDGE_SPACING / 2,
       PARALLEL_EDGE_SPACING / 2,
-      0,
     ]);
+  });
+
+  it("keeps labels aligned with paths for mixed-direction edges", () => {
+    const forward = {
+      ...edge,
+      id: "edge_forward",
+      source_node_id: "node_2",
+      target_node_id: "node_1",
+      label: "Read cached rule",
+    };
+    const reverse = {
+      ...forward,
+      id: "edge_reverse",
+      source_node_id: "node_1",
+      target_node_id: "node_2",
+      label: "Push rule version",
+    };
+    const edges = toFlowEdges(
+      { ...document, edges: [forward, reverse] },
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      layout,
+    );
+    const geometries = edges.map((entry, index) =>
+      edgePath({
+        sourceX: index === 0 ? 176 : 616,
+        sourceY: 174,
+        sourcePosition: Position.Right,
+        targetX: index === 0 ? 440 : 0,
+        targetY: 174,
+        targetPosition: Position.Left,
+        laneOffset: entry.data?.parallelOffset ?? 0,
+        labelOffset: entry.data?.labelOffset ?? 0,
+        laneNormal: entry.data?.laneNormal ?? undefined,
+      }),
+    );
+    const pathMidpoints = geometries.map((geometry) => {
+      const [source, target] = (geometry.path.split(" C")[1] ?? "").split(" ");
+      const [, sourceControlY] = (source ?? "").split(",").map(Number);
+      const [, targetControlY] = (target ?? "").split(",").map(Number);
+      return 0.125 * 174 * 2 + 0.375 * (sourceControlY ?? 0) + 0.375 * (targetControlY ?? 0);
+    });
+
+    geometries.forEach((geometry, index) => {
+      const labelY = geometry.labelY - 14;
+      const ownPathY = pathMidpoints[index] ?? Number.NaN;
+      const otherPathY = pathMidpoints[1 - index] ?? Number.NaN;
+      expect(Math.abs(labelY - ownPathY)).toBeLessThan(
+        Math.abs(labelY - otherPathY),
+      );
+    });
   });
 
   it("encodes the interaction pattern with line style, not color alone", () => {

@@ -4,6 +4,11 @@ export const PARALLEL_EDGE_SPACING = 44;
 const PARALLEL_LABEL_SPACING = 32;
 const DEFAULT_CURVATURE = 0.25;
 
+export interface LaneNormal {
+  x: number;
+  y: number;
+}
+
 export interface EdgePathInput {
   sourceX: number;
   sourceY: number;
@@ -12,6 +17,8 @@ export interface EdgePathInput {
   targetY: number;
   targetPosition: Position;
   laneOffset?: number;
+  labelOffset?: number;
+  laneNormal?: LaneNormal;
 }
 
 export interface EdgePathGeometry {
@@ -84,7 +91,10 @@ export function edgePath({
   targetY,
   targetPosition,
   laneOffset = 0,
+  labelOffset,
+  laneNormal,
 }: EdgePathInput): EdgePathGeometry {
+  const labelLaneOffset = labelOffset ?? laneOffset;
   const sourceControl = controlPoint(
     sourcePosition,
     sourceX,
@@ -108,8 +118,8 @@ export function edgePath({
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
   const length = Math.hypot(dx, dy);
-  const normalX = length === 0 ? 0 : -dy / length;
-  const normalY = length === 0 ? 1 : dx / length;
+  const normalX = laneNormal?.x ?? (length === 0 ? 0 : -dy / length);
+  const normalY = laneNormal?.y ?? (length === 0 ? 1 : dx / length);
   const offsetX = normalX * laneOffset;
   const offsetY = normalY * laneOffset;
 
@@ -146,7 +156,8 @@ export function edgePath({
    * stay disjoint regardless of edge angle or label width.
    */
   const labelY =
-    baseLabelY + (laneOffset / PARALLEL_EDGE_SPACING) * PARALLEL_LABEL_SPACING;
+    baseLabelY +
+    (labelLaneOffset / PARALLEL_EDGE_SPACING) * PARALLEL_LABEL_SPACING;
 
   return {
     path: `M${sourceX},${sourceY} C${sourceControlX},${sourceControlY} ${targetControlX},${targetControlY} ${targetX},${targetY}`,

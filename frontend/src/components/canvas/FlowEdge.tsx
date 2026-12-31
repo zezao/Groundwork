@@ -38,6 +38,8 @@ export function FlowEdge({
     sourcePosition,
     targetPosition,
     laneOffset: data?.parallelOffset ?? 0,
+    labelOffset: data?.labelOffset ?? 0,
+    laneNormal: data?.laneNormal ?? undefined,
   });
 
   const labelClasses =
