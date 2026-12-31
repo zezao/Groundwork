@@ -3,6 +3,7 @@ import {
   EdgeLabelRenderer,
   type EdgeProps,
 } from "@xyflow/react";
+import { useState } from "react";
 
 import {
   edgeDashArray,
@@ -10,6 +11,10 @@ import {
   type CanvasFlowEdge,
 } from "./adapter";
 import { edgePath } from "./edgeGeometry";
+import {
+  HoverDetailsPopover,
+  type HoverDetailSection,
+} from "./HoverDetailsPopover";
 
 export function FlowEdge({
   id,
@@ -23,6 +28,7 @@ export function FlowEdge({
   targetPosition,
   markerEnd,
 }: EdgeProps<CanvasFlowEdge>) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const edge = data?.edge;
   if (edge === undefined) {
     return null;
@@ -30,6 +36,18 @@ export function FlowEdge({
   const highlighted = data?.highlighted === true;
   const pattern = edge.interaction_pattern;
   const color = edgeStrokeColor(Boolean(selected), highlighted, pattern);
+  const purpose = (edge.purpose ?? "").trim();
+  const annotations = edge.annotations
+    .map((annotation) => annotation.trim())
+    .filter((annotation) => annotation.length > 0);
+  const sections: HoverDetailSection[] = [];
+  if (purpose.length > 0) {
+    sections.push({ label: "Purpose", entries: [purpose] });
+  }
+  if (annotations.length > 0) {
+    sections.push({ label: "Notes", entries: annotations });
+  }
+  const hasDetails = sections.length > 0;
   const { path, labelX, labelY } = edgePath({
     sourceX,
     sourceY,
@@ -66,12 +84,33 @@ export function FlowEdge({
         id={id}
         path={path}
         markerEnd={markerEnd}
+        interactionWidth={0}
         style={{
           stroke: color,
           strokeWidth: selected || highlighted ? 2.4 : 1.8,
           strokeDasharray: edgeDashArray(pattern),
           strokeLinecap: pattern === "streaming" ? "round" : undefined,
         }}
+      />
+      {/*
+       * Widened hit area for hover details and edge selection. Replaces the
+       * BaseEdge interaction path so one path owns pointer events; clicks
+       * bubble to React Flow's edge wrapper and still select the edge.
+       */}
+      <path
+        d={path}
+        data-testid={`gw-edge-hit-${id}`}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={20}
+        strokeLinecap="round"
+        pointerEvents="stroke"
+        onMouseEnter={() => {
+          if (hasDetails) {
+            setDetailsOpen(true);
+          }
+        }}
+        onMouseLeave={() => setDetailsOpen(false)}
       />
       {edge.label ? (
         <EdgeLabelRenderer>
@@ -86,6 +125,19 @@ export function FlowEdge({
           >
             {edge.label}
           </div>
+        </EdgeLabelRenderer>
+      ) : null}
+      {detailsOpen && hasDetails ? (
+        <EdgeLabelRenderer>
+          <HoverDetailsPopover
+            sections={sections}
+            className="w-64"
+            style={{
+              transform: `translate(-50%, 0) translate(${labelX}px, ${
+                labelY + 4
+              }px)`,
+            }}
+          />
         </EdgeLabelRenderer>
       ) : null}
     </>

@@ -246,4 +246,13 @@
     opacity: 0;
     pointer-events: none;
   }
+
+  /*
+   * Hover details float above the node card. React Flow elevates only
+   * selected nodes (inline z-index 1000), so raise the hovered node so its
+   * details card is never covered by a selected sibling.
+   */
+  .gw-flow .react-flow__node:hover {
+    z-index: 1001 !important;
+  }
 }

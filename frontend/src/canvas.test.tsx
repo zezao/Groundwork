@@ -297,6 +297,32 @@ describe("architecture canvas", () => {
     expect(database).toBeInTheDocument();
   });
 
+  it("keeps node annotations off the resting canvas and reveals them on hover", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    fireEvent.change(screen.getByLabelText("Annotations 1"), {
+      target: { value: "Handles redirects" },
+    });
+    expect(within(service).queryByText("Handles redirects")).toBeNull();
+
+    fireEvent.mouseOver(service);
+    expect(within(service).getByText("Notes")).toBeInTheDocument();
+    expect(within(service).getByText("Handles redirects")).toBeInTheDocument();
+
+    fireEvent.mouseOut(service);
+    expect(within(service).queryByText("Handles redirects")).toBeNull();
+    expect(within(service).queryByText("Notes")).toBeNull();
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);
