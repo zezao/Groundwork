@@ -57,7 +57,7 @@ export function ShellHeader({
     <header className="sticky top-0 z-40 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-4">
       <div className="flex min-w-0 items-center gap-3">
         <Wordmark problemTitle={problemTitle} />
-        <span className="hidden shrink-0 items-center rounded-full border border-primary-container bg-primary-container px-2 py-0.5 font-mono text-mono-sm text-on-primary-container xl:inline-flex">
+        <span className="hidden shrink-0 items-center rounded-full border border-primary bg-primary px-2 py-0.5 font-mono text-mono-sm text-on-primary xl:inline-flex">
           {phaseName}
         </span>
       </div>
