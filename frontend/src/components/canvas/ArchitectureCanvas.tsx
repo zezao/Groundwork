@@ -55,6 +55,32 @@ export function ArchitectureCanvas(props: ArchitectureCanvasProps) {
   );
 }
 
+function positionsFromNodes(nodes: CanvasNode[]): Record<string, NodePosition> {
+  return Object.fromEntries(
+    nodes.map((node) => [node.id, { x: node.position.x, y: node.position.y }]),
+  );
+}
+
+function samePositions(
+  left: Record<string, NodePosition>,
+  right: Record<string, NodePosition>,
+): boolean {
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) {
+    return false;
+  }
+  return leftKeys.every((id) => {
+    const first = left[id];
+    const second = right[id];
+    return (
+      first !== undefined &&
+      second !== undefined &&
+      first.x === second.x &&
+      first.y === second.y
+    );
+  });
+}
+
 function CanvasInner({
   document,
   layout,
@@ -72,14 +98,15 @@ function CanvasInner({
     [document, layout, selection.nodes, highlight],
   );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
+  const [livePositions, setLivePositions] = useState(() =>
+    positionsFromNodes(derivedNodes),
+  );
   const liveLayout = useMemo<GraphLayout>(
     () => ({
       schema_version: layout.schema_version,
-      positions: Object.fromEntries(
-        flowNodes.map((node) => [node.id, node.position]),
-      ),
+      positions: livePositions,
     }),
-    [flowNodes, layout.schema_version],
+    [livePositions, layout.schema_version],
   );
   const derivedEdges = useMemo(
     () =>
@@ -89,15 +116,26 @@ function CanvasInner({
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
   /*
    * Tracks the last committed edge selection. React Flow emits selection
-   * changes before the pointer is released, so geometry-only refreshes must
-   * preserve the live `selected` flags; a new `selection.edges` commit
-   * replaces the edges wholesale.
+   * changes before the pointer is released, so refreshes that do not come
+   * from a selection commit must preserve the live `selected` flags; a new
+   * `selection.edges` commit replaces the edges wholesale.
    */
   const selectionEdgesRef = useRef(selection.edges);
 
   useEffect(() => {
     setFlowNodes(derivedNodes);
   }, [derivedNodes]);
+
+  /*
+   * Keep `livePositions` stable when only selection flags change, so a box
+   * selection does not rebuild edges on every node React Flow marks selected.
+   */
+  useEffect(() => {
+    const next = positionsFromNodes(flowNodes);
+    setLivePositions((current) =>
+      samePositions(current, next) ? current : next,
+    );
+  }, [flowNodes]);
 
   useEffect(() => {
     const selectionEdgesChanged = selectionEdgesRef.current !== selection.edges;
