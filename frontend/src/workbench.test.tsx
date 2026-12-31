@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import {
@@ -391,25 +391,37 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     await screen.findByRole("button", { name: "Add requirement" });
 
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
-    // Let the add's committed save land so the assertions below isolate the
-    // draft-typing behavior.
+    // Let the add's committed save land before switching to the controlled
+    // clock so the assertions below isolate the draft-typing behavior.
     await waitFor(() => expect(api.saves.length).toBeGreaterThan(0));
     const baseline = api.saves.length;
 
-    changeByLabel("Functional requirement 1", "Create short links");
-    // The old behavior fired a save ~700 ms after a keystroke; a draft must
-    // now stay client-side well past that window.
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    expect(api.saves.length).toBe(baseline);
+    vi.useFakeTimers();
+    try {
+      changeByLabel("Functional requirement 1", "Create short links");
+      // A pending draft is reported as unsaved, never as an in-flight save.
+      expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Saving")).toBeNull();
 
-    // The idle safety net persists the partial draft with no Done click, so
-    // an abandoned open row cannot lose more than a few seconds of typing.
-    await waitFor(() => expect(api.saves.length).toBeGreaterThan(baseline), {
-      timeout: 3000,
-    });
-    expect(
-      api.saves[api.saves.length - 1]?.functional_requirements[0]?.text,
-    ).toBe("Create short links");
+      // Just before the 3 s idle deadline nothing has been sent.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(api.saves.length).toBe(baseline);
+      expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
+
+      // Crossing the deadline persists exactly one snapshot.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(api.saves.length).toBe(baseline + 1);
+      expect(
+        api.saves[api.saves.length - 1]?.functional_requirements[0]?.text,
+      ).toBe("Create short links");
+      expect(screen.getByLabelText("Saved")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   }, 10000);
 
   it("saves immediately when Done commits a drafted row", async () => {
@@ -423,6 +435,7 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     const baseline = api.saves.length;
 
     changeByLabel("Functional requirement 1", "Create short links");
+    expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done >" }));
     expect(screen.queryByLabelText("Functional requirement 1")).toBeNull();
 
@@ -434,6 +447,88 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
     );
   });
+
+  it("does not postpone a committed save when draft input follows", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    vi.useFakeTimers();
+    try {
+      // "Add requirement" is a committed change with a 700 ms deadline.
+      fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+      // Typing 100 ms later is draft input with its own 3 s idle deadline,
+      // but it must not push the committed save back.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      changeByLabel("Functional requirement 1", "Create short links");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(api.saves.length).toBe(1);
+      expect(api.saves[0]?.functional_requirements[0]?.text).toBe(
+        "Create short links",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it("waits for the idle window for drafts typed while a save is in flight", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(0));
+    const baseline = api.saves.length;
+
+    vi.useFakeTimers();
+    let releaseSave!: () => void;
+    api.saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    try {
+      changeByLabel("Functional requirement 1", "first");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      // The idle save is in flight and held at the gate.
+      expect(api.saves.length).toBe(baseline);
+
+      // Type while the request is pending, then let the response through.
+      changeByLabel("Functional requirement 1", "first second");
+      releaseSave();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+        for (let i = 0; i < 20; i += 1) {
+          await Promise.resolve();
+        }
+      });
+      // The in-flight save persisted the earlier snapshot; the newer draft
+      // must wait for its own idle window instead of saving again right away.
+      expect(api.saves.length).toBe(baseline + 1);
+      expect(api.saves[baseline]?.functional_requirements[0]?.text).toBe("first");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(api.saves.length).toBe(baseline + 1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(api.saves.length).toBe(baseline + 2);
+      expect(api.saves[baseline + 1]?.functional_requirements[0]?.text).toBe(
+        "first second",
+      );
+    } finally {
+      api.saveGate = null;
+      vi.useRealTimers();
+    }
+  }, 10000);
 });
 
 describe("clarification panel", () => {

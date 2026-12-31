@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { installFakeApi } from "./test/fakeApi";
@@ -308,29 +308,36 @@ describe("architecture canvas", () => {
       name: "Component palette",
     });
     fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
-    // Let the add's committed save land so the assertions below isolate the
-    // drag behavior.
+    // Let the add's committed save land before switching to the controlled
+    // clock so the assertions below isolate the drag behavior.
     await waitFor(() => expect(api.graphSaves.length).toBeGreaterThan(0));
     const baseline = api.graphSaves.length;
     const initial =
       api.graphSaves[baseline - 1]?.layout.positions.node_1;
     expect(initial).toBeDefined();
 
-    const service = screen.getByTestId("gw-node-node_1");
-    dragNode(service);
+    vi.useFakeTimers();
+    try {
+      const service = screen.getByTestId("gw-node-node_1");
+      dragNode(service);
 
-    // The old behavior fired a graph save ~700 ms after a drag; a pure layout
-    // move must now stay client-side well past that window.
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    expect(api.graphSaves.length).toBe(baseline);
+      // Just before the 3 s idle deadline nothing has been sent.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(api.graphSaves.length).toBe(baseline);
 
-    await waitFor(
-      () => expect(api.graphSaves.length).toBeGreaterThan(baseline),
-      { timeout: 3000 },
-    );
-    expect(
-      api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1,
-    ).not.toEqual(initial);
+      // Crossing the deadline persists exactly one snapshot.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(api.graphSaves.length).toBe(baseline + 1);
+      expect(
+        api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1,
+      ).not.toEqual(initial);
+    } finally {
+      vi.useRealTimers();
+    }
   }, 10000);
 
   it("keeps node annotations off the resting canvas and reveals them on hover", async () => {

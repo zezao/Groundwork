@@ -58,6 +58,15 @@ function SaveState({ workbench }: { workbench: Workbench }) {
     );
   }
 
+  if (workbench.saveStatus === "unsaved") {
+    return (
+      <div className="flex items-center gap-2" role="status" aria-label="Unsaved changes">
+        <Dot tone="neutral" />
+        <span>Unsaved changes</span>
+      </div>
+    );
+  }
+
   if (workbench.saveStatus === "saved") {
     return (
       <div className="flex items-center gap-2" role="status" aria-label="Saved">

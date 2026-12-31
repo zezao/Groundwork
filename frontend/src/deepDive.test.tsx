@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
@@ -318,9 +318,22 @@ describe("Deep Dive panel", () => {
     expect(api.deepDive.turns.length).toBe(turnsBefore);
 
     // Once the save succeeds, the retry submits the answer and the flushed
-    // rename rides along to the server.
+    // rename rides along to the server. Hold the save response so we can
+    // observe the ordering: no interviewer turn may be requested while the
+    // save is still unacknowledged (§5.2).
+    let releaseSave!: () => void;
+    api.saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
     const alert = screen.getByRole("alert");
     fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(api.deepDive.turns.length).toBe(turnsBefore);
+
+    releaseSave();
+    api.saveGate = null;
     await waitFor(() =>
       expect(api.deepDive.turns.length).toBeGreaterThan(turnsBefore),
     );

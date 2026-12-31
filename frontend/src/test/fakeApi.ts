@@ -550,6 +550,12 @@ export interface FakeApi {
   saves: SnapshotArtifacts[];
   graphSaves: Array<{ document: GraphDocument; layout: GraphLayout }>;
   saveExpectedRevisions: Array<number | null>;
+  /**
+   * When set, artifact and graph save responses wait for this promise before
+   * resolving, so tests can hold a save in flight and assert what the client
+   * does while the save is unacknowledged.
+   */
+  saveGate: Promise<void> | null;
   failNextSaveWith: number | null;
   failNextClarificationWith: number | null;
   failNextDeepDiveTurnWith: number | null;
@@ -623,6 +629,7 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     saves: [],
     graphSaves: [],
     saveExpectedRevisions: [],
+    saveGate: null,
     failNextSaveWith: null,
     failNextClarificationWith: null,
     failNextDeepDiveTurnWith: null,
@@ -676,6 +683,9 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     }
 
     if (method === "PUT" && tail === "/artifacts") {
+      if (api.saveGate !== null) {
+        await api.saveGate;
+      }
       if (api.failNextSaveWith !== null) {
         const status = api.failNextSaveWith;
         api.failNextSaveWith = null;
@@ -725,6 +735,9 @@ export function installFakeApi(options: FakeApiOptions = {}): FakeApi {
     }
 
     if (method === "PUT" && tail === "/graph") {
+      if (api.saveGate !== null) {
+        await api.saveGate;
+      }
       if (api.failNextSaveWith !== null) {
         const status = api.failNextSaveWith;
         api.failNextSaveWith = null;
