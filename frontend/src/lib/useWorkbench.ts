@@ -502,7 +502,11 @@ export function useWorkbench(): Workbench {
   const markDirty = useCallback(
     (commit: boolean) => {
       saveFailedRef.current = false;
-      setSaveStatus("unsaved");
+      // While a request is in flight the strip keeps reporting Saving; the
+      // pending state is only for edits awaiting a save that has not started.
+      if (saveRunRef.current === null) {
+        setSaveStatus("unsaved");
+      }
       const now = Date.now();
       if (commit) {
         const due = now + AUTOSAVE_COMMIT_DELAY_MS;

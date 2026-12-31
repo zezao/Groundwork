@@ -522,6 +522,19 @@ export function useDeepDive(
       return;
     }
     if (current.operation === "turn") {
+      const pending = pendingTurnRef.current;
+      const content = draft.trim();
+      if (
+        current.code === "session.save_required" &&
+        content.length > 0 &&
+        content !== pending?.content
+      ) {
+        // The failed flush never sent the captured turn, so an edited draft
+        // is a new answer: submit it with a fresh idempotency key instead of
+        // resending the old text and clearing the edit.
+        await submit();
+        return;
+      }
       await submitPendingTurn();
       return;
     }
@@ -534,7 +547,7 @@ export function useDeepDive(
       return;
     }
     await load();
-  }, [start, submitPendingTurn, skip, finish, load]);
+  }, [start, submitPendingTurn, submit, draft, skip, finish, load]);
 
   const revisit = useCallback(
     async (probeId: string): Promise<void> => {

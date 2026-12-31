@@ -501,6 +501,10 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
 
       // Type while the request is pending, then let the response through.
       changeByLabel("Functional requirement 1", "first second");
+      // A request is still in flight, so the strip keeps reporting Saving
+      // rather than dropping into the pending Unsaved changes state.
+      expect(screen.getByLabelText("Saving")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Unsaved changes")).toBeNull();
       releaseSave();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);

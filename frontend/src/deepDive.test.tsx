@@ -317,6 +317,14 @@ describe("Deep Dive panel", () => {
     );
     expect(api.deepDive.turns.length).toBe(turnsBefore);
 
+    // The candidate edits the answer before retrying; the retry must submit
+    // the current draft, not the text captured at the failed attempt.
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: {
+        value: "Replicate the hot key across cache shards and replicas.",
+      },
+    });
+
     // Once the save succeeds, the retry submits the answer and the flushed
     // rename rides along to the server. Hold the save response so we can
     // observe the ordering: no interviewer turn may be requested while the
@@ -336,6 +344,13 @@ describe("Deep Dive panel", () => {
     api.saveGate = null;
     await waitFor(() =>
       expect(api.deepDive.turns.length).toBeGreaterThan(turnsBefore),
+    );
+    const candidateTurns = api.deepDive.turns.filter(
+      (turn) => turn.role === "candidate",
+    );
+    expect(candidateTurns).toHaveLength(1);
+    expect(candidateTurns[0]?.content).toBe(
+      "Replicate the hot key across cache shards and replicas.",
     );
     expect(
       api.graphSaves[api.graphSaves.length - 1]?.document.nodes.find(
