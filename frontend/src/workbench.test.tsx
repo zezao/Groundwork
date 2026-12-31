@@ -512,6 +512,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       // must wait for its own idle window instead of saving again right away.
       expect(api.saves.length).toBe(baseline + 1);
       expect(api.saves[baseline]?.functional_requirements[0]?.text).toBe("first");
+      // The acknowledgement does not cover the newer draft, so the strip must
+      // not claim everything is saved.
+      expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2999);
@@ -524,8 +527,55 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       expect(api.saves[baseline + 1]?.functional_requirements[0]?.text).toBe(
         "first second",
       );
+      expect(screen.getByLabelText("Saved")).toBeInTheDocument();
     } finally {
       api.saveGate = null;
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it("persists both artifacts and graph when both are dirty in one window", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    const palette = screen.getByRole("region", { name: "Component palette" });
+
+    vi.useFakeTimers();
+    try {
+      // Two committed changes and a draft land in the same 700 ms window: a
+      // requirement row with text and a canvas component.
+      fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+      changeByLabel("Functional requirement 1", "Create short links");
+      fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+      expect(api.saves.length).toBe(0);
+      expect(api.graphSaves.length).toBe(0);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(700);
+        for (let i = 0; i < 20; i += 1) {
+          await Promise.resolve();
+        }
+      });
+      // The one scheduled pass must persist both resources; a graph-only
+      // pass would strand the artifact edit with no timer to save it.
+      expect(api.graphSaves.length).toBe(1);
+      expect(api.saves.length).toBe(1);
+      expect(api.saves[0]?.functional_requirements).toHaveLength(1);
+      expect(api.saves[0]?.functional_requirements[0]?.text).toBe(
+        "Create short links",
+      );
+      expect(api.graphSaves[0]?.document.nodes).toHaveLength(1);
+      expect(screen.getByLabelText("Saved")).toBeInTheDocument();
+
+      // Nothing else is pending, so no further saves happen.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(api.graphSaves.length).toBe(1);
+      expect(api.saves.length).toBe(1);
+    } finally {
       vi.useRealTimers();
     }
   }, 10000);

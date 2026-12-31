@@ -385,55 +385,66 @@ export function useWorkbench(): Workbench {
             graphDirtyRef.current ||
             layoutDirtyRef.current)
         ) {
-          const current = sessionRef.current;
-          if (!current) {
-            return;
-          }
-          // The snapshot taken below covers every change recorded so far, so
-          // the deadlines that scheduled this pass are satisfied. Input
-          // arriving during the request records fresh deadlines.
+          // Every resource dirty when the pass starts is included in it, so
+          // the deadlines that scheduled the pass are satisfied. Edits that
+          // arrive while the requests are in flight record fresh deadlines
+          // and wait for the next pass.
           commitDueRef.current = null;
           draftDueRef.current = null;
           clearScheduleTimer();
           setSaveStatus("saving");
           setSaveError(null);
-          const expected = forceRevisionRef.current ? null : current.revision;
-          const needsGraph = graphDirtyRef.current || layoutDirtyRef.current;
+
+          const saveGraphNow = graphDirtyRef.current || layoutDirtyRef.current;
+          const saveArtifactsNow = artifactsDirtyRef.current;
+          const graphVersion = graphVersionRef.current;
+          const layoutVersion = layoutVersionRef.current;
+          const graphSnapshot = saveGraphNow
+            ? serializableGraph(graphRef.current)
+            : null;
+          const artifactVersion = changeCounterRef.current;
+          const artifactSnapshot = saveArtifactsNow
+            ? serializableArtifacts(artifactsRef.current)
+            : null;
+
           try {
-            if (needsGraph) {
-              const graphVersion = graphVersionRef.current;
-              const layoutVersion = layoutVersionRef.current;
-              const snapshot = serializableGraph(graphRef.current);
+            if (graphSnapshot !== null) {
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
               const updated = await saveGraph(
                 current.id,
-                snapshot.document,
-                snapshot.layout,
-                expected,
+                graphSnapshot.document,
+                graphSnapshot.layout,
+                forceRevisionRef.current ? null : current.revision,
               );
               sessionRef.current = updated;
               setSession(updated);
               forceRevisionRef.current = false;
               saveFailedRef.current = false;
-              setSaveStatus("saved");
               if (graphVersionRef.current === graphVersion) {
                 graphDirtyRef.current = false;
               }
               if (layoutVersionRef.current === layoutVersion) {
                 layoutDirtyRef.current = false;
               }
-            } else {
-              const version = changeCounterRef.current;
+            }
+            if (artifactSnapshot !== null) {
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
               const updated = await saveArtifacts(
                 current.id,
-                serializableArtifacts(artifactsRef.current),
-                expected,
+                artifactSnapshot,
+                forceRevisionRef.current ? null : current.revision,
               );
               sessionRef.current = updated;
               setSession(updated);
               forceRevisionRef.current = false;
               saveFailedRef.current = false;
-              setSaveStatus("saved");
-              if (changeCounterRef.current === version) {
+              if (changeCounterRef.current === artifactVersion) {
                 artifactsDirtyRef.current = false;
               }
             }
@@ -443,8 +454,14 @@ export function useWorkbench(): Workbench {
               error.code === "session.revision_conflict" &&
               typeof error.detail.current_revision === "number"
             ) {
-              const latest = error.detail.current_revision;
-              sessionRef.current = { ...current, revision: latest };
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
+              sessionRef.current = {
+                ...current,
+                revision: error.detail.current_revision,
+              };
               forceRevisionRef.current = true;
               continue;
             }
@@ -453,15 +470,18 @@ export function useWorkbench(): Workbench {
             setSaveError(errorMessage(error));
             return;
           }
-          if (
-            !drain &&
-            (artifactsDirtyRef.current ||
-              graphDirtyRef.current ||
-              layoutDirtyRef.current)
-          ) {
-            // A scheduled autosave persists one snapshot. Changes that
-            // arrived while the request was in flight already recorded their
-            // own deadlines; let those fire instead of writing again now.
+
+          const stillDirty =
+            artifactsDirtyRef.current ||
+            graphDirtyRef.current ||
+            layoutDirtyRef.current;
+          // Only claim Saved when the acknowledged snapshots leave nothing
+          // pending; newer in-flight edits stay visibly unsaved until the
+          // pass that persists them completes (spec §5.2).
+          setSaveStatus(stillDirty ? "unsaved" : "saved");
+          if (!drain && stillDirty) {
+            // Whatever arrived in flight already recorded its own deadline;
+            // let that fire instead of writing again right away.
             armScheduleTimer();
             return;
           }
