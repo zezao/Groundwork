@@ -43,6 +43,15 @@ interface PendingTurn {
   probeId: string;
   content: string;
   key: string;
+  /**
+   * True once the turn has been sent to the backend at least once. A
+   * dispatched turn can no longer change content or key: the backend may
+   * already have committed it, and retrying with the same key resumes the
+   * interviewer turn without duplicating the candidate message
+   * (docs/api-contracts.md). Only a turn that was never sent (for example a
+   * flush failure before the request) can be replaced by an edited draft.
+   */
+  dispatched: boolean;
 }
 
 function messageOf(error: unknown): string {
@@ -391,6 +400,7 @@ export function useDeepDive(
       if (!(await flushPendingChanges("turn"))) {
         return;
       }
+      pending.dispatched = true;
       const next = await submitDeepDiveTurn(
         current.id,
         pending.probeId,
@@ -401,9 +411,15 @@ export function useDeepDive(
       if (!mountedRef.current) {
         return;
       }
-      draftsRef.current[pending.probeId] = "";
-      if (draftKeyRef.current === pending.probeId) {
-        setDraftState("");
+      // Clear the composer only when it still holds the submitted answer. If
+      // the candidate edited it while resuming a dispatched turn, keep the
+      // newer draft so it is not lost without being sent.
+      const currentDraft = draftsRef.current[pending.probeId] ?? "";
+      if (currentDraft.trim() === pending.content) {
+        draftsRef.current[pending.probeId] = "";
+        if (draftKeyRef.current === pending.probeId) {
+          setDraftState("");
+        }
       }
       applyState(next);
       setStatus("ready");
@@ -432,6 +448,7 @@ export function useDeepDive(
       probeId: active.probe_id,
       content,
       key: newIdempotencyKey(),
+      dispatched: false,
     };
     await submitPendingTurn();
   }, [draft, submitPendingTurn]);
@@ -526,12 +543,16 @@ export function useDeepDive(
       const content = draft.trim();
       if (
         current.code === "session.save_required" &&
+        pending !== null &&
+        !pending.dispatched &&
         content.length > 0 &&
-        content !== pending?.content
+        content !== pending.content
       ) {
-        // The failed flush never sent the captured turn, so an edited draft
-        // is a new answer: submit it with a fresh idempotency key instead of
-        // resending the old text and clearing the edit.
+        // The turn was never sent (the flush failed before the request), so
+        // an edited draft is a new answer: submit it with a fresh idempotency
+        // key instead of sending the old text. A dispatched turn must keep
+        // its content and key so replaying the retry cannot duplicate the
+        // candidate message.
         await submit();
         return;
       }

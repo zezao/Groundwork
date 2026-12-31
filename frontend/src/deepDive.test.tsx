@@ -359,6 +359,86 @@ describe("Deep Dive panel", () => {
     ).toBe("Web client");
   });
 
+  it("replays a dispatched turn with its original key after a flush failure", async () => {
+    const session = readySession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await startDive();
+
+    // Answer A is committed by the backend, then the provider fails. The turn
+    // is now dispatched: revisiting it must replay the same key and content
+    // instead of creating a second candidate message (docs/api-contracts.md).
+    api.failNextDeepDiveTurnWith = 502;
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "Replicate the hot key across cache shards." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit response" }));
+    await screen.findByText(/The interviewer didn't respond/);
+
+    // Edit both the architecture and the answer. The first Retry fails its
+    // flush, replacing the error with session.save_required while the turn
+    // stays dispatched.
+    fireEvent.click(screen.getByTestId("gw-node-node-a"));
+    fireEvent.change(screen.getByLabelText("Label"), {
+      target: { value: "Web client" },
+    });
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "An edited follow-up thought." },
+    });
+    api.failNextSaveWith = 500;
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }),
+    );
+    await screen.findByText("Save your pending changes before continuing.");
+    expect(
+      api.deepDive.turns.filter((turn) => turn.role === "candidate"),
+    ).toHaveLength(1);
+
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }),
+    );
+    await screen.findByText(/trade-offs would you accept/i);
+
+    const turnPosts = api.fetch.mock.calls
+      .filter(([input, init]) => {
+        const url = typeof input === "string" ? input : input.toString();
+        return url.endsWith("/deep-dive/turns") && init?.method === "POST";
+      })
+      .map(([, init]) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          content: string;
+        };
+        return { key: headers["Idempotency-Key"], content: body.content };
+      });
+    expect(turnPosts).toHaveLength(2);
+    expect(turnPosts[0]?.key).toBeTruthy();
+    expect(turnPosts[1]?.key).toBe(turnPosts[0]?.key);
+    expect(turnPosts[1]?.content).toBe(
+      "Replicate the hot key across cache shards.",
+    );
+
+    // The original answer remains the only candidate turn, and the edited
+    // draft is preserved in the composer for a follow-up.
+    const candidates = api.deepDive.turns.filter(
+      (turn) => turn.role === "candidate",
+    );
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.content).toBe(
+      "Replicate the hot key across cache shards.",
+    );
+    expect(screen.getByLabelText("Deep Dive response")).toHaveValue(
+      "An edited follow-up thought.",
+    );
+    expect(
+      api.graphSaves[api.graphSaves.length - 1]?.document.nodes.find(
+        (node) => node.id === "node-a",
+      )?.label,
+    ).toBe("Web client");
+  });
+
   it("skips the active probe and offers the next probe", async () => {
     const session = readySession();
     window.localStorage.setItem(SESSION_KEY, session.id);
