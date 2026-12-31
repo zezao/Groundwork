@@ -248,7 +248,7 @@ function InteractionFields({
               onClick={() => change(option.value)}
               className={
                 selected
-                  ? "rounded-md bg-surface-container-lowest py-1 font-bold text-primary shadow-sm"
+                  ? "rounded-md bg-surface-container-lowest py-1 font-semibold text-primary shadow-sm"
                   : "py-1 text-on-surface-variant motion-state hover:text-on-surface"
               }
             >
@@ -750,8 +750,8 @@ export function SelectionInspector({
             <span
               className={
                 singleEdge !== undefined
-                  ? "shrink-0 rounded-sm bg-info-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-info-container"
-                  : "shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary"
+                  ? "shrink-0 rounded-sm bg-info-container px-1.5 py-0.5 font-mono text-mono-xs font-medium text-on-info-container"
+                  : "shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-mono-xs font-medium text-primary"
               }
             >
               {kindLabel}
@@ -767,7 +767,7 @@ export function SelectionInspector({
                   target_node_id: singleEdge.source_node_id,
                 })
               }
-              className="shrink-0 rounded border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-primary motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              className="shrink-0 rounded border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-xs text-primary motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
               ⇄ Flip
             </button>

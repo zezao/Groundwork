@@ -271,13 +271,13 @@ export function ComponentPicker({ open, onClose, onAdd }: ComponentPickerProps) 
               <div className="drafting-grid flex items-center justify-center rounded-lg border border-outline-variant bg-surface-container-low p-4">
                 <div className="w-56 rounded-lg border-2 border-primary bg-surface-container-lowest px-3 py-2 shadow-sm">
                   <div className="mb-1 flex items-center justify-between gap-1">
-                    <span className="truncate font-mono text-[11px] font-bold uppercase tracking-wide text-primary">
+                    <span className="truncate font-mono text-mono-xs uppercase tracking-wide text-primary">
                       {selectedRole === "custom"
                         ? customRoleName.trim() || "Custom"
                         : ROLE_META[selectedRole].label}
                     </span>
                     {technology.trim() ? (
-                      <span className="max-w-[5rem] truncate rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
+                      <span className="max-w-[5rem] truncate rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-xs text-on-surface-variant">
                         {technology.trim()}
                       </span>
                     ) : null}

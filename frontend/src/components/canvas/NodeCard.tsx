@@ -68,7 +68,7 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
         <span
           className={cn(
             "line-clamp-2 break-words font-mono text-mono-sm uppercase tracking-wide",
-            selected ? "font-bold text-primary" : "text-on-surface-variant",
+            selected ? "font-semibold text-primary" : "text-on-surface-variant",
           )}
         >
           {displayRole(node)}

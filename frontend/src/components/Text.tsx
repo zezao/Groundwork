@@ -21,7 +21,8 @@ export type TextVariant =
   | "label-md"
   | "label-sm"
   | "mono-md"
-  | "mono-sm";
+  | "mono-sm"
+  | "mono-xs";
 
 const variantClasses: Record<TextVariant, string> = {
   "display-lg": "font-display text-display-lg",
@@ -38,6 +39,7 @@ const variantClasses: Record<TextVariant, string> = {
   "label-sm": "font-label text-label-sm",
   "mono-md": "font-mono text-mono-md",
   "mono-sm": "font-mono text-mono-sm",
+  "mono-xs": "font-mono text-mono-xs",
 };
 
 const defaultElements: Partial<Record<TextVariant, ElementType>> = {

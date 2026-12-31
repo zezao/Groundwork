@@ -8,7 +8,7 @@ the Vite build. No font is requested from a CDN at runtime.
 |---|---|---|---|---|
 | Display and section headings | Space Grotesk | 700 | `@fontsource/space-grotesk` | SIL Open Font License 1.1 |
 | Body, controls, labels | Commissioner | 400, 500, 600, 700 | `@fontsource/commissioner` | SIL Open Font License 1.1 |
-| API routes, types, timers, hashes | Space Mono | 400, 700 | `@fontsource/space-mono` | SIL Open Font License 1.1 |
+| API routes, types, timers, hashes | IBM Plex Mono | 400, 500, 600 | `@fontsource/ibm-plex-mono` | SIL Open Font License 1.1 |
 
 The licence text for each family is available in its Fontsource package
 (`node_modules/@fontsource/<family>/LICENSE`) and is distributed with the build

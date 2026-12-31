@@ -121,7 +121,7 @@ colors:
 
 ## Typography
 
-A bold, technical three-role type system: **Space Grotesk** (`700`) for geometric section headings, **Commissioner** (`500` body, `600`–`700` titles/labels) for crisp, high-presence UI controls and spec prose, and **Space Mono** (`500`–`600`) for API routes, schema types, capacity formulas, revision hashes, and timers. All numerical metrics, QPS targets, and timers use `tabular-nums`.
+A bold, technical three-role type system: **Space Grotesk** (`700`) for geometric section headings, **Commissioner** (`500` body, `600`–`700` titles/labels) for crisp, high-presence UI controls and spec prose, and **IBM Plex Mono** (`400`–`600`) for API routes, schema types, capacity formulas, revision hashes, and timers. All numerical metrics, QPS targets, and timers use `tabular-nums`.
 
 ```yaml
 typography:
@@ -198,16 +198,22 @@ typography:
     lineHeight: 14px
     letterSpacing: 0.3px
   mono-md:
-    fontFamily: "Space Mono"
+    fontFamily: "IBM Plex Mono"
     fontSize: 13px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 18px
     letterSpacing: 0px
   mono-sm:
-    fontFamily: "Space Mono"
+    fontFamily: "IBM Plex Mono"
     fontSize: 12px
     fontWeight: 400
     lineHeight: 16px
+    letterSpacing: 0px
+  mono-xs:
+    fontFamily: "IBM Plex Mono"
+    fontSize: 11px
+    fontWeight: 400
+    lineHeight: 14px
     letterSpacing: 0px
 ```
 
