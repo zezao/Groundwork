@@ -5,12 +5,30 @@ import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Table, TBody, TD, TH, THead, TR } from "./Table";
 import { Tabs } from "./Tabs";
+import { Text } from "./Text";
 
 describe("shared components", () => {
   it("renders a Badge with a status dot and label", () => {
     render(<Badge tone="success" dot>PASS</Badge>);
     expect(screen.getByText("PASS")).toBeInTheDocument();
     expect(document.querySelector(".bg-success")).not.toBeNull();
+  });
+
+  it("renders the monospace text variants with their scale classes", () => {
+    render(
+      <>
+        <Text variant="mono-xs">QPS</Text>
+        <Text variant="mono-sm">sha256</Text>
+        <Text variant="mono-md">/v1/orders</Text>
+      </>,
+    );
+
+    expect(screen.getByText("QPS")).toHaveClass("font-mono", "text-mono-xs");
+    expect(screen.getByText("sha256")).toHaveClass("font-mono", "text-mono-sm");
+    expect(screen.getByText("/v1/orders")).toHaveClass(
+      "font-mono",
+      "text-mono-md",
+    );
   });
 
   it("fires Button clicks and respects disabled", () => {
