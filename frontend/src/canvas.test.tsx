@@ -323,6 +323,31 @@ describe("architecture canvas", () => {
     expect(within(service).queryByText("Notes")).toBeNull();
   });
 
+  it("opens the inspector with the keyboard on a focused component", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+    const wrapper = service.closest(".react-flow__node");
+    expect(wrapper).not.toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close selection inspector" }),
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+
+    fireEvent.keyDown(wrapper as Element, { key: "Enter" });
+    expect(
+      await screen.findByLabelText("Selection inspector"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);

@@ -48,7 +48,7 @@ export function FlowEdge({
     sections.push({ label: "Notes", entries: annotations });
   }
   const hasDetails = sections.length > 0;
-  const { path, labelX, labelY } = edgePath({
+  const { path, labelX, labelY, midY } = edgePath({
     sourceX,
     sourceY,
     targetX,
@@ -59,6 +59,12 @@ export function FlowEdge({
     labelOffset: data?.labelOffset ?? 0,
     laneNormal: data?.laneNormal ?? undefined,
   });
+  /*
+   * Details sit below the label chip when the edge has one; unlabeled edges
+   * anchor at the drawn curve's midpoint instead of the label lane, which is
+   * re-ranked for parallel edges and can sit far from the actual line.
+   */
+  const detailsAnchorY = edge.label ? labelY : midY;
 
   const labelClasses =
     selected === true
@@ -134,7 +140,7 @@ export function FlowEdge({
             className="w-64"
             style={{
               transform: `translate(-50%, 0) translate(${labelX}px, ${
-                labelY + 4
+                detailsAnchorY + 4
               }px)`,
             }}
           />

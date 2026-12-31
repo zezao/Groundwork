@@ -27,13 +27,17 @@ const edge: GraphEdge = {
   annotations: [],
 };
 
-function renderEdge(overrides: Partial<GraphEdge> = {}) {
+function renderEdge(
+  overrides: Partial<GraphEdge> = {},
+  dataOverrides: Partial<CanvasFlowEdge["data"]> = {},
+) {
   const data: CanvasFlowEdge["data"] = {
     edge: { ...edge, ...overrides },
     highlighted: false,
     parallelOffset: 0,
     labelOffset: 0,
     laneNormal: null,
+    ...dataOverrides,
   };
   const props = {
     id: "edge_1",
@@ -98,5 +102,35 @@ describe("FlowEdge hover details", () => {
     expect(screen.getByTestId("gw-edge-hit-edge_1")).toBeInTheDocument();
     fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
     expect(screen.queryByText("Purpose")).toBeNull();
+  });
+
+  it("anchors unlabeled hover details at the drawn midpoint, not the label lane", () => {
+    renderEdge(
+      { purpose: "Replicate writes" },
+      { parallelOffset: -22, labelOffset: -44 },
+    );
+    fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
+    const popover = screen
+      .getByText("Purpose")
+      .closest('div[aria-hidden="true"]');
+    expect(popover).not.toBeNull();
+    expect((popover as HTMLElement).style.transform).toBe(
+      "translate(-50%, 0) translate(100px, -12.5px)",
+    );
+  });
+
+  it("keeps labeled hover details below the label chip's lane anchor", () => {
+    renderEdge(
+      { label: "Publish", purpose: "Fan-out" },
+      { parallelOffset: -22, labelOffset: -44 },
+    );
+    fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
+    const popover = screen
+      .getByText("Purpose")
+      .closest('div[aria-hidden="true"]');
+    expect(popover).not.toBeNull();
+    expect((popover as HTMLElement).style.transform).toBe(
+      "translate(-50%, 0) translate(100px, -28px)",
+    );
   });
 });

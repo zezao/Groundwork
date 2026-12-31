@@ -8,6 +8,7 @@ import {
   edgeDashArray,
   edgeStrokeColor,
   preserveEdgeSelection,
+  selectionFromKeyboardEvent,
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
@@ -482,5 +483,62 @@ describe("React Flow adapter", () => {
     );
 
     expect(preserveEdgeSelection(afterDelete, provisional)).toEqual([]);
+  });
+});
+
+describe("selectionFromKeyboardEvent", () => {
+  type KeyboardEventLike = Parameters<typeof selectionFromKeyboardEvent>[0];
+  /* This file shadows `document` with a GraphDocument fixture. */
+  const dom = globalThis.document;
+
+  function keyboardEvent(target: Element, key: string): KeyboardEventLike {
+    return { key, target };
+  }
+
+  it("maps Enter and Space on a node wrapper to a node selection", () => {
+    const wrapper = dom.createElement("div");
+    wrapper.className = "react-flow__node";
+    wrapper.setAttribute("data-id", "node_1");
+    const child = dom.createElement("span");
+    wrapper.appendChild(child);
+
+    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "Enter"))).toEqual(
+      { nodes: ["node_1"], edges: [] },
+    );
+    expect(selectionFromKeyboardEvent(keyboardEvent(child, " "))).toEqual({
+      nodes: ["node_1"],
+      edges: [],
+    });
+  });
+
+  it("maps Enter on an edge wrapper to an edge selection", () => {
+    const wrapper = dom.createElement("g");
+    wrapper.className = "react-flow__edge";
+    wrapper.setAttribute("data-id", "edge_1");
+
+    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "Enter"))).toEqual(
+      { nodes: [], edges: ["edge_1"] },
+    );
+  });
+
+  it("ignores other keys, elements outside element wrappers, and wrappers without an id", () => {
+    const wrapper = dom.createElement("div");
+    wrapper.className = "react-flow__node";
+    wrapper.setAttribute("data-id", "node_1");
+    expect(
+      selectionFromKeyboardEvent(keyboardEvent(wrapper, "Escape")),
+    ).toBeNull();
+    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "a"))).toBeNull();
+
+    const controlsButton = dom.createElement("button");
+    expect(
+      selectionFromKeyboardEvent(keyboardEvent(controlsButton, "Enter")),
+    ).toBeNull();
+
+    const anonymous = dom.createElement("div");
+    anonymous.className = "react-flow__node";
+    expect(
+      selectionFromKeyboardEvent(keyboardEvent(anonymous, "Enter")),
+    ).toBeNull();
   });
 });

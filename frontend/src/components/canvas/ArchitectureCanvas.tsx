@@ -16,13 +16,14 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
   EMPTY_SELECTION,
   preserveEdgeSelection,
+  selectionFromKeyboardEvent,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -210,6 +211,24 @@ function CanvasInner({
     store.setState({ userSelectionRect: null, userSelectionActive: false });
   }, [store, onSelectionChange]);
 
+  /*
+   * React Flow makes node and edge wrappers focusable and toggles its own
+   * selection flags on Enter/Space, but the Selection Inspector opens only
+   * from application-level selection. Forward keyboard activation to the
+   * same selection a click produces (spec §4: expose accessible keyboard
+   * and selection behavior for core operations).
+   */
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const selection = selectionFromKeyboardEvent(event);
+      if (selection !== null) {
+        event.preventDefault();
+        onSelectionChange(selection);
+      }
+    },
+    [onSelectionChange],
+  );
+
   useEffect(() => {
     const clearStaleSelectionRect = () => {
       if (store.getState().userSelectionRect) {
@@ -266,6 +285,7 @@ function CanvasInner({
       edgeTypes={edgeTypes}
       onNodesChange={handleNodesChange}
       onEdgesChange={handleEdgesChange}
+      onKeyDown={handleKeyDown}
       onNodeClick={handleNodeClick}
       onEdgeClick={handleEdgeClick}
       onPaneClick={() => onSelectionChange(EMPTY_SELECTION)}

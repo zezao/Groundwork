@@ -3,6 +3,7 @@ import {
   type Edge,
   type Node,
 } from "@xyflow/react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import type {
   GraphDocument,
@@ -326,6 +327,39 @@ export function selectionFromIds(
   }
   if (edgeIds.length > 0) {
     return { kind: "edge", id: edgeIds[edgeIds.length - 1] as string };
+  }
+  return null;
+}
+
+/**
+ * Maps Enter/Space pressed on a focused canvas element to the application
+ * selection a click would produce. React Flow makes node and edge wrappers
+ * focusable and toggles its own selection flags for these keys, but the
+ * Selection Inspector opens only from application-level selection, so the
+ * keyboard activation is forwarded here (spec §4 canvas behavior: expose
+ * accessible keyboard and selection behavior for core operations).
+ */
+export function selectionFromKeyboardEvent(
+  event: Pick<ReactKeyboardEvent<HTMLDivElement>, "key"> & {
+    target: EventTarget | null;
+  },
+): CanvasSelectionState | null {
+  if (event.key !== "Enter" && event.key !== " ") {
+    return null;
+  }
+  const target = event.target;
+  if (!(target instanceof Element)) {
+    return null;
+  }
+  const nodeWrapper = target.closest(".react-flow__node");
+  if (nodeWrapper !== null) {
+    const nodeId = nodeWrapper.getAttribute("data-id");
+    return nodeId === null ? null : { nodes: [nodeId], edges: [] };
+  }
+  const edgeWrapper = target.closest(".react-flow__edge");
+  if (edgeWrapper !== null) {
+    const edgeId = edgeWrapper.getAttribute("data-id");
+    return edgeId === null ? null : { nodes: [], edges: [edgeId] };
   }
   return null;
 }
