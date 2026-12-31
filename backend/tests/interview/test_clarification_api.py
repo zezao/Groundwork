@@ -456,6 +456,10 @@ async def test_a_pinned_problem_version_mismatch_is_rejected(
         response.json()["detail"]["code"]
         == "clarification.profile_version_mismatch"
     )
+    assert (
+        response.json()["detail"]["message"]
+        == "The session's pinned problem version is not available in the catalog"
+    )
 
 
 async def test_no_key_or_candidate_question_is_logged(

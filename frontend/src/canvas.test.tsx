@@ -149,8 +149,31 @@ describe("architecture canvas", () => {
     );
 
     expect(
-      await screen.findByLabelText("Architecture gate: satisfied"),
+      await screen.findByLabelText("Architecture gate: passed"),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the architecture gate instruction accessible after the first component", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+
+    // The centered empty-canvas hint is gone once a component exists, so the
+    // unmet gate must stay readable as real text, not a tooltip.
+    const issue = await screen.findByText(
+      "Connect at least two nodes with one edge.",
+      {},
+      { timeout: 4000 },
+    );
+    expect(issue.closest('[role="status"]')).not.toBeNull();
+    expect(
+      screen.queryByText("Add a component from the palette"),
+    ).toBeNull();
   });
 
   it("opens the role-first component picker and adds the selected role", async () => {
@@ -289,8 +312,8 @@ describe("architecture canvas", () => {
     const database = await screen.findByTestId("gw-node-node_2");
 
     fireEvent.click(service);
-    expect(service.className).toContain("w-44");
-    expect(service.className).not.toContain("w-48");
+    expect(service.className).toContain("w-52");
+    expect(service.className).not.toContain("w-44");
     expect(screen.getByRole("button", { name: "Delete component" })).toBeInTheDocument();
 
     fireEvent.click(database, { ctrlKey: true });

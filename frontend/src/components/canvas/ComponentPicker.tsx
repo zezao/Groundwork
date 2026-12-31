@@ -199,7 +199,7 @@ export function ComponentPicker({ open, onClose, onAdd }: ComponentPickerProps) 
                   aria-pressed={active}
                   onClick={() => setCategory(entry.id)}
                   className={cn(
-                    "rounded-full px-3 py-1 font-label text-label-sm motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+                    "inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
                     active
                       ? "bg-primary text-on-primary"
                       : "border border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary",

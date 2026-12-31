@@ -103,19 +103,19 @@ export const ROLE_OPTIONS: Array<{ value: NodeRole; label: string }> =
   }));
 
 /**
- * Role-first palette tint. The palette uses the semantic accent that matches
- * each role family, while node cards use the cobalt focus color.
+ * Role-first palette tint. Roles use the brand primary/secondary accents;
+ * semantic status hues stay reserved for status and never decorate roles.
  */
 const ROLE_PALETTE_TONE: Record<NodeRole, string> = {
   client: "text-primary",
   service: "text-primary",
   api_gateway: "text-primary",
   load_balancer: "text-secondary",
-  database: "text-success",
-  cache: "text-warning",
-  event_broker: "text-info",
-  message_queue: "text-info",
-  object_storage: "text-success",
+  database: "text-secondary",
+  cache: "text-secondary",
+  event_broker: "text-secondary",
+  message_queue: "text-secondary",
+  object_storage: "text-secondary",
   worker: "text-secondary",
   cdn: "text-secondary",
   search_index: "text-secondary",
@@ -420,11 +420,17 @@ export function removeEdges(
   return { document: { ...state.document, edges }, layout: state.layout };
 }
 
+/*
+ * Automatic placement grid. Row spacing must clear the tallest bounded card:
+ * NodeCard clamps every text area to two lines, which caps a card at ~168px,
+ * so 180px rows keep automatically placed cards from overlapping. The full
+ * text stays available in the Selection Inspector fields.
+ */
 export function nextPosition(state: GraphState): NodePosition {
   const index = state.document.nodes.length;
   return {
     x: 160 + (index % 3) * 230,
-    y: 120 + Math.floor(index / 3) * 150,
+    y: 120 + Math.floor(index / 3) * 180,
   };
 }
 

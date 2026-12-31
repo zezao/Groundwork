@@ -11,6 +11,7 @@ import {
   insertNode,
   moveNode,
   moveNodes,
+  nextPosition,
   removeNodes,
   serializableGraph,
   setNode,
@@ -174,6 +175,32 @@ describe("graph domain operations", () => {
       custom_name: "Custom",
     });
     expect(saved.document.edges[0]?.custom_interaction_name).toBe("Custom");
+  });
+
+  it("places automatically added components on a grid rows apart enough for bounded cards", () => {
+    const state = emptyGraphState();
+    const positions = [0, 1, 2, 3, 4].map((index) => {
+      const grown: GraphState = {
+        document: {
+          ...state.document,
+          nodes: Array.from({ length: index }, (_, slot) => ({
+            ...service,
+            id: `node_${slot + 1}`,
+          })),
+        },
+        layout: state.layout,
+      };
+      return nextPosition(grown);
+    });
+
+    expect(positions.slice(0, 3).map((position) => position.y)).toEqual([
+      120, 120, 120,
+    ]);
+    // Row 2 starts a full card height below row 1, so two-line-clamped cards
+    // (at most ~168px tall) never overlap an automatically placed neighbor.
+    expect(positions[3]?.y).toBe(300);
+    expect(positions[3]?.x).toBe(positions[0]?.x);
+    expect(positions[4]?.y).toBe(300);
   });
 });
 

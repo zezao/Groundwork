@@ -57,7 +57,7 @@ export function ShellHeader({
     <header className="sticky top-0 z-40 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-4">
       <div className="flex min-w-0 items-center gap-3">
         <Wordmark problemTitle={problemTitle} />
-        <span className="hidden shrink-0 rounded-full border border-primary-container bg-primary-container px-2 py-0.5 font-mono text-mono-sm text-on-primary-container xl:inline">
+        <span className="hidden shrink-0 items-center rounded-full border border-primary bg-primary px-2 py-0.5 font-mono text-mono-sm text-on-primary xl:inline-flex">
           {phaseName}
         </span>
       </div>
@@ -121,8 +121,23 @@ export function ShellHeader({
           </svg>
         </Button>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <div
+          className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
+          aria-label="Session timer placeholder"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="1.8" />
+            <path
+              d="M12 9v4l2.5 1.5M9 2.5h6"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="font-mono text-mono-sm text-on-surface">90:00</span>
+        </div>
         <Button
-          variant={deepDiveOpen ? "primary" : "secondary"}
+          variant={deepDiveAvailable ? "primary" : "secondary"}
           size="sm"
           aria-pressed={deepDiveOpen}
           onClick={onToggleDeepDive}
@@ -149,21 +164,6 @@ export function ShellHeader({
           </svg>
           Deep Dives
         </Button>
-        <div
-          className="hidden items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 tabular-nums sm:inline-flex"
-          aria-label="Session timer placeholder"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="1.8" />
-            <path
-              d="M12 9v4l2.5 1.5M9 2.5h6"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="font-mono text-mono-md text-on-surface">90:00</span>
-        </div>
         <Button
           variant="ghost"
           size="sm"

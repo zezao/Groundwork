@@ -322,16 +322,6 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     }
   }
 
-  function nfrSummary(nfr: NonFunctionalRequirement): string {
-    const parts = [nfr.metric, nfr.threshold, nfr.unit, nfr.scope]
-      .map((part) => part?.trim() ?? "")
-      .filter((part) => part.length > 0);
-    if (parts.length > 0) {
-      return parts.join(" · ");
-    }
-    return nfrHasNumericTarget(nfr) ? "Number in text" : "No numeric target";
-  }
-
   function updateAssumption(id: string, text: string): void {
     setAssumptions(
       artifacts.assumptions.map((item) => (item.id === id ? { ...item, text } : item)),
@@ -504,10 +494,12 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
               </Badge>
             }
           />
-          <Text variant="body-sm" className="text-on-surface-variant">
-            Write a number in the NFR text, or set a structured threshold, to
-            satisfy the Phase 1 gate.
-          </Text>
+          {phase1Gate?.passed ? null : (
+            <Text variant="body-sm" className="text-on-surface-variant">
+              Write a number in the NFR text, or set a structured threshold, to
+              satisfy the Phase 1 gate.
+            </Text>
+          )}
           {artifacts.non_functional_requirements.length === 0 ? (
             <Text variant="body-sm" className="text-on-surface-variant">
               No non-functional targets captured yet.
@@ -603,13 +595,8 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       onClick={() => setActiveNfrId(nfr.id)}
                       className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-body text-body-sm text-on-surface">
-                          {nfr.text.trim() || "Untitled NFR"}
-                        </span>
-                        <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
-                          {nfrSummary(nfr)}
-                        </span>
+                      <span className="min-w-0 flex-1 truncate font-body text-body-sm text-on-surface">
+                        {nfr.text.trim() || "Untitled NFR"}
                       </span>
                       <span
                         className="shrink-0 font-mono text-mono-sm text-primary"
@@ -845,36 +832,34 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
           </AddButton>
         </section>
 
-        <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
-          <SectionHeader title="Next phase" />
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Phase 2 · Core Entities &amp; API. Define the system&rsquo;s nouns
-            and the contracts clients use.
-          </p>
-          {phase2Unlocked ? null : (
+        {phase2Unlocked ? null : (
+          <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+            <SectionHeader title="Next phase" />
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Phase 2 · Core Entities &amp; API. Define the system&rsquo;s nouns
+              and the contracts clients use.
+            </p>
             <p className="font-body text-body-sm text-on-surface-variant">
               {phase2Blocker}
             </p>
-          )}
-          <Button
-            className="self-start"
-            disabled={!phase2Unlocked || workbench.changingPhase}
-            onClick={() => void workbench.changePhase(2)}
-          >
-            {workbench.changingPhase
-              ? "Opening Phase 2…"
-              : "Continue to Phase 2 · Entities & API"}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M5 12h14M14 7l5 5-5 5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Button>
-        </section>
+            <Button
+              className="self-start"
+              disabled
+              onClick={() => void workbench.changePhase(2)}
+            >
+              Continue to Phase 2 · Entities &amp; API
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M5 12h14M14 7l5 5-5 5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </Button>
+          </section>
+        )}
       </div>
     </div>
   );

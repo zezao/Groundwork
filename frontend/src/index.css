@@ -153,6 +153,21 @@
     outline: 2px solid var(--gw-primary);
     outline-offset: 2px;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  [role="tab"][aria-disabled="true"],
+  [role="menuitem"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
 @layer utilities {
@@ -225,5 +240,10 @@
     height: 8px;
     border: 2px solid var(--gw-surface-container-lowest);
     background: var(--gw-outline);
+  }
+
+  .gw-handle-hidden {
+    opacity: 0;
+    pointer-events: none;
   }
 }

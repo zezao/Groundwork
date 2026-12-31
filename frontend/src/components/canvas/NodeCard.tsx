@@ -2,8 +2,23 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 
 import { cn } from "../../lib/cn";
 import { displayRole, rolePaletteTone } from "../../lib/graph";
-import type { CanvasNode } from "./adapter";
+import {
+  sourceHandleId,
+  targetHandleId,
+  type CanvasNode,
+  type HandleSide,
+} from "./adapter";
 import { RoleGlyph } from "./RoleGlyph";
+
+const POSITIONS: Record<HandleSide, Position> = {
+  left: Position.Left,
+  right: Position.Right,
+  top: Position.Top,
+  bottom: Position.Bottom,
+};
+
+const HIDDEN_SOURCE_SIDES: HandleSide[] = ["left", "top", "bottom"];
+const HIDDEN_TARGET_SIDES: HandleSide[] = ["right", "top", "bottom"];
 
 export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
   const { node, highlighted } = data;
@@ -12,7 +27,7 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       data-testid={`gw-node-${id}`}
       data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "w-44 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
+        "w-52 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
         selected
           ? "border border-primary shadow-md ring-4 ring-primary/15"
           : highlighted
@@ -20,23 +35,46 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
             : "border border-outline-variant",
       )}
     >
+      {HIDDEN_TARGET_SIDES.map((side) => (
+        <Handle
+          key={`target-${side}`}
+          type="target"
+          id={targetHandleId(side)}
+          position={POSITIONS[side]}
+          isConnectable={false}
+          className="gw-handle gw-handle-hidden"
+          aria-hidden="true"
+        />
+      ))}
+      {HIDDEN_SOURCE_SIDES.map((side) => (
+        <Handle
+          key={`source-${side}`}
+          type="source"
+          id={sourceHandleId(side)}
+          position={POSITIONS[side]}
+          isConnectable={false}
+          className="gw-handle gw-handle-hidden"
+          aria-hidden="true"
+        />
+      ))}
       <Handle
         type="target"
+        id={targetHandleId("left")}
         position={Position.Left}
         className="gw-handle"
         aria-label={`${node.label} input`}
       />
-      <div className="flex items-center justify-between gap-1">
+      <div className="flex flex-col items-start gap-1">
         <span
           className={cn(
-            "truncate font-mono text-mono-sm uppercase tracking-wide",
+            "line-clamp-2 break-words font-mono text-mono-sm uppercase tracking-wide",
             selected ? "font-bold text-primary" : "text-on-surface-variant",
           )}
         >
           {displayRole(node)}
         </span>
         {node.technology ? (
-          <span className="max-w-[5.5rem] shrink-0 truncate rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
+          <span className="line-clamp-2 max-w-full break-words rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
             {node.technology}
           </span>
         ) : null}
@@ -49,18 +87,19 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
           className={cn("mt-0.5 shrink-0", rolePaletteTone(node.role))}
         />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-title text-title-sm text-on-surface">
+          <div className="line-clamp-2 break-words font-title text-title-sm text-on-surface">
             {node.label}
           </div>
         </div>
       </div>
       {node.subtitle ? (
-        <div className="mt-0.5 line-clamp-2 font-mono text-mono-sm text-on-surface-variant">
+        <div className="line-clamp-2 mt-0.5 break-words font-mono text-mono-sm text-on-surface-variant">
           {node.subtitle}
         </div>
       ) : null}
       <Handle
         type="source"
+        id={sourceHandleId("right")}
         position={Position.Right}
         className="gw-handle"
         aria-label={`${node.label} output`}

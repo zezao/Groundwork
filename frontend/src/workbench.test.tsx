@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
@@ -62,6 +62,67 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     expect(screen.queryByText("Phase 1 · Scoping")).toBeNull();
   });
 
+  it("shows only the NFR title when the row is collapsed", async () => {
+    const session = makeSession({
+      current_phase: 1,
+      unlocked_phase: 1,
+      artifacts: {
+        ...emptyArtifacts(),
+        non_functional_requirements: [
+          {
+            id: "nfr_1",
+            text: "The API must stay responsive under peak load",
+            metric: "p99 latency",
+            threshold: "200",
+            unit: "ms",
+            scope: "reads",
+          },
+        ],
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    const row = await screen.findByRole("button", {
+      name: "Edit non-functional requirement 1",
+    });
+    expect(
+      within(row).getByText("The API must stay responsive under peak load"),
+    ).toBeInTheDocument();
+    expect(within(row).queryByText(/p99 latency/)).toBeNull();
+  });
+
+  it("expands a collapsed data flow step from its row", async () => {
+    const session = makeSession({
+      current_phase: 2,
+      unlocked_phase: 2,
+      artifacts: {
+        ...emptyArtifacts(),
+        data_flow: {
+          steps: [
+            {
+              id: "step_1",
+              description: "Validate the token and resolve the target URL",
+            },
+          ],
+        },
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Edit data flow step 1",
+      }),
+    );
+    expect(screen.getByLabelText("Data flow step 1")).toHaveValue(
+      "Validate the token and resolve the target URL",
+    );
+  });
+
   it("expands a collapsed requirement by clicking its row, not only the arrow", async () => {
     installFakeApi();
     render(<App />);
@@ -87,6 +148,7 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     await screen.findByRole("button", { name: "Add requirement" });
     expect(screen.getByText(makeProblem().public_prompt)).toBeInTheDocument();
     expect(api.createCalls).toBe(1);
+    expect(screen.getByText(/satisfy the Phase 1 gate/)).toBeInTheDocument();
 
     const schemaTab = screen.getByRole("tab", { name: "Schema & API" });
     expect(schemaTab).toHaveAttribute("aria-disabled", "true");
@@ -114,9 +176,10 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       { timeout: 3000 },
     );
     expect(screen.getByLabelText("Requirements gate: passed")).toBeInTheDocument();
+    expect(screen.queryByText(/satisfy the Phase 1 gate/)).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Continue to Phase 2/ }),
-    ).not.toBeDisabled();
+      screen.queryByRole("button", { name: /Continue to Phase 2/ }),
+    ).toBeNull();
 
     const lastSave = api.saves[api.saves.length - 1];
     expect(lastSave?.functional_requirements).toHaveLength(2);
@@ -135,6 +198,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       () => expect(screen.getByLabelText("Schema & API gate: passed")).toBeInTheDocument(),
       { timeout: 3000 },
     );
+    expect(
+      screen.queryByRole("button", { name: /Continue to Phase 3/ }),
+    ).toBeNull();
   });
 
   it("places the remove control left of the Done control when an entry is expanded", async () => {

@@ -148,7 +148,7 @@ export function GateStrip({ workbench, onOpenShortcuts }: GateStripProps) {
 
       <div className="flex items-center gap-2">
         {readyForSubmission ? (
-          <span className="hidden items-center gap-1.5 rounded-full border border-success bg-success-container px-2 py-0.5 font-label text-label-sm text-on-success-container md:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-full border border-success bg-success-container px-2 py-0.5 font-mono text-mono-sm text-on-success-container md:inline-flex">
             <CheckIcon />
             Ready to submit
           </span>
@@ -156,7 +156,7 @@ export function GateStrip({ workbench, onOpenShortcuts }: GateStripProps) {
         <button
           type="button"
           onClick={onOpenShortcuts}
-          className="hidden rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-label text-label-sm motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary xl:inline"
+          className="hidden items-center rounded-full border border-outline-variant bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary xl:inline-flex"
         >
           Press ? for shortcuts
         </button>

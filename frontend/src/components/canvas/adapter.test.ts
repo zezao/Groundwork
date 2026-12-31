@@ -7,6 +7,7 @@ import {
   edgeAriaLabel,
   edgeDashArray,
   edgeStrokeColor,
+  preserveEdgeSelection,
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
@@ -301,7 +302,7 @@ describe("React Flow adapter", () => {
     });
   });
 
-  it("encodes the interaction pattern with line style, not color alone", () => {
+  it("encodes the interaction pattern with line style and matching color", () => {
     expect(edgeDashArray("synchronous")).toBeUndefined();
     expect(edgeDashArray("unspecified")).toBeUndefined();
     expect(edgeDashArray("asynchronous")).toBe("6 4");
@@ -309,11 +310,73 @@ describe("React Flow adapter", () => {
     expect(edgeStrokeColor(false, false)).toBe(
       "var(--gw-on-surface-variant)",
     );
-    expect(edgeStrokeColor(true, false)).toBe("var(--gw-primary)");
-    expect(edgeStrokeColor(false, true)).toBe("var(--gw-info)");
+    expect(edgeStrokeColor(false, false, "synchronous")).toBe(
+      "var(--gw-on-surface)",
+    );
+    expect(edgeStrokeColor(false, false, "asynchronous")).toBe(
+      "var(--gw-primary)",
+    );
+    expect(edgeStrokeColor(false, false, "streaming")).toBe(
+      "var(--gw-info)",
+    );
+    expect(edgeStrokeColor(true, false, "asynchronous")).toBe(
+      "var(--gw-primary)",
+    );
+    expect(edgeStrokeColor(false, true, "streaming")).toBe("var(--gw-info)");
   });
 
-  it("colors the edge marker for selection and contextual highlight", () => {
+  it("chooses handles that face the other node", () => {
+    const forward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      layout,
+    )[0];
+    expect(forward?.sourceHandle).toBe("source-right");
+    expect(forward?.targetHandle).toBe("target-left");
+
+    const backward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 400, y: 60 }, node_2: { x: 40, y: 60 } },
+      },
+    )[0];
+    expect(backward?.sourceHandle).toBe("source-left");
+    expect(backward?.targetHandle).toBe("target-right");
+
+    const downward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 0 }, node_2: { x: 40, y: 400 } },
+      },
+    )[0];
+    expect(downward?.sourceHandle).toBe("source-bottom");
+    expect(downward?.targetHandle).toBe("target-top");
+
+    const upward = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 400 }, node_2: { x: 40, y: 0 } },
+      },
+    )[0];
+    expect(upward?.sourceHandle).toBe("source-top");
+    expect(upward?.targetHandle).toBe("target-bottom");
+  });
+
+  it("colors the edge marker for pattern, selection, and contextual highlight", () => {
     const selected = toFlowEdges(
       document,
       { kind: "edge", id: "edge_1" },
@@ -323,11 +386,101 @@ describe("React Flow adapter", () => {
       nodes: [],
       edges: ["edge_1"],
     })[0];
+    const asyncEdge = toFlowEdges(
+      {
+        ...document,
+        edges: [{ ...edge, interaction_pattern: "asynchronous" }],
+      },
+      null,
+      NO_HIGHLIGHT,
+    )[0];
     expect(selected?.markerEnd).toMatchObject({
       color: "var(--gw-primary)",
     });
     expect(highlighted?.markerEnd).toMatchObject({
       color: "var(--gw-info)",
     });
+    expect(asyncEdge?.markerEnd).toMatchObject({
+      color: "var(--gw-primary)",
+    });
+  });
+
+  it("keeps provisional edge selection through a geometry-only refresh", () => {
+    /*
+     * Box-selection marks edges before the pointer is released, while the
+     * committed selection still lags behind. Rerouting must not drop those
+     * flags, or the selection-end report omits the edges.
+     */
+    const committed = toFlowEdges(document, null, NO_HIGHLIGHT);
+    const provisional = committed.map((entry) =>
+      entry.id === "edge_1" ? { ...entry, selected: true } : entry,
+    );
+    const rerouted = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 200 }, node_2: { x: 280, y: 200 } },
+      },
+    );
+
+    const merged = preserveEdgeSelection(rerouted, provisional);
+    expect(merged.map((entry) => entry.selected)).toEqual([true]);
+    expect(merged[0]?.data?.edge).toBe(edge);
+  });
+
+  it("keeps live deselection through a geometry-only refresh", () => {
+    /*
+     * Starting a new box selection first clears the previous selection, while
+     * the committed `selection.edges` still lists the edge. The refresh must
+     * keep the live cleared flag, or the selection-end report includes an
+     * edge outside the selection rectangle.
+     */
+    const staleCommitted = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      ["edge_1"],
+    );
+    const liveCleared = toFlowEdges(document, null, NO_HIGHLIGHT);
+
+    const merged = preserveEdgeSelection(staleCommitted, liveCleared);
+    expect(merged.map((entry) => entry.selected)).toEqual([false]);
+    expect(merged[0]?.data?.edge).toBe(edge);
+  });
+
+  it("falls back to the derived flag for edges absent from the live set", () => {
+    /*
+     * A just-inserted edge can appear in the derived set before React Flow
+     * holds a live copy of it; it keeps whatever flag the derivation computed.
+     */
+    const withNewEdge = toFlowEdges(
+      {
+        ...document,
+        edges: [edge, { ...edge, id: "edge_2", label: "Write link" }],
+      },
+      null,
+      NO_HIGHLIGHT,
+      ["edge_2"],
+    );
+    const live = toFlowEdges(document, null, NO_HIGHLIGHT);
+
+    const merged = preserveEdgeSelection(withNewEdge, live);
+    expect(merged.map((entry) => entry.selected)).toEqual([false, true]);
+  });
+
+  it("drops stale flags for edges removed from the derived set", () => {
+    const provisional = toFlowEdges(document, null, NO_HIGHLIGHT).map(
+      (entry) => ({ ...entry, selected: true }),
+    );
+    const afterDelete = toFlowEdges(
+      { ...document, edges: [] },
+      null,
+      NO_HIGHLIGHT,
+    );
+
+    expect(preserveEdgeSelection(afterDelete, provisional)).toEqual([]);
   });
 });

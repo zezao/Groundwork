@@ -1013,25 +1013,27 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                   </div>
                 </li>
               ) : (
-                <li
-                  key={step.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
-                      {index + 1}.
-                    </span>
-                    <span className="truncate font-body text-body-sm text-on-surface">
-                      {step.description.trim() || "Untitled step"}
-                    </span>
-                  </div>
+                <li key={step.id}>
                   <button
                     type="button"
                     aria-label={`Edit data flow step ${index + 1}`}
                     onClick={() => setActiveStepId(step.id)}
-                    className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                   >
-                    ▸
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
+                        {index + 1}.
+                      </span>
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {step.description.trim() || "Untitled step"}
+                      </span>
+                    </span>
+                    <span
+                      className="shrink-0 font-mono text-mono-sm text-primary"
+                      aria-hidden="true"
+                    >
+                      ▸
+                    </span>
                   </button>
                 </li>
               ),
@@ -1043,36 +1045,34 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
         </AddButton>
       </section>
 
-      <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
-        <SectionHeader title="Next phase" />
-        <p className="font-body text-body-sm text-on-surface-variant">
-          Phase 3 · Architecture. Draw the high-level design on the canvas and
-          refine it with Deep Dives.
-        </p>
-        {phase3Unlocked ? null : (
+      {phase3Unlocked ? null : (
+        <section className="flex flex-col gap-2 border-t border-outline-variant pt-4">
+          <SectionHeader title="Next phase" />
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Phase 3 · Architecture. Draw the high-level design on the canvas and
+            refine it with Deep Dives.
+          </p>
           <p className="font-body text-body-sm text-on-surface-variant">
             {phase3Blocker}
           </p>
-        )}
-        <Button
-          className="self-start"
-          disabled={!phase3Unlocked || workbench.changingPhase}
-          onClick={() => void workbench.changePhase(3)}
-        >
-          {workbench.changingPhase
-            ? "Opening Phase 3…"
-            : "Continue to Phase 3 · Architecture"}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M5 12h14M14 7l5 5-5 5"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </Button>
-      </section>
+          <Button
+            className="self-start"
+            disabled
+            onClick={() => void workbench.changePhase(3)}
+          >
+            Continue to Phase 3 · Architecture
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14M14 7l5 5-5 5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Button>
+        </section>
+      )}
     </div>
   );
 }

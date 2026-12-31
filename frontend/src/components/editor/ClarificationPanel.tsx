@@ -113,8 +113,10 @@ export function ClarificationPanel({
           role="alert"
           className="flex flex-col gap-1.5 rounded-md border border-error-container bg-error-container px-2.5 py-2 text-on-error-container"
         >
-          <Text variant="body-sm">{error}</Text>
-          <Button variant="secondary" size="sm" onClick={() => void onRetry()}>
+          <Text variant="body-sm" className="text-error">
+            {error}
+          </Text>
+          <Button variant="danger" size="sm" onClick={() => void onRetry()}>
             Retry
           </Button>
         </div>

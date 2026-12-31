@@ -16,12 +16,13 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
   EMPTY_SELECTION,
+  preserveEdgeSelection,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -113,19 +114,38 @@ function CanvasInner({
     [document, liveLayout, selection.edges, highlight],
   );
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
+  /*
+   * Tracks the last committed edge selection. React Flow emits selection
+   * changes before the pointer is released, so refreshes that do not come
+   * from a selection commit must preserve the live `selected` flags; a new
+   * `selection.edges` commit replaces the edges wholesale.
+   */
+  const selectionEdgesRef = useRef(selection.edges);
 
   useEffect(() => {
     setFlowNodes(derivedNodes);
   }, [derivedNodes]);
 
+  /*
+   * Keep `livePositions` stable when only selection flags change, so a box
+   * selection does not rebuild edges on every node React Flow marks selected.
+   */
   useEffect(() => {
     const next = positionsFromNodes(flowNodes);
-    setLivePositions((current) => (samePositions(current, next) ? current : next));
+    setLivePositions((current) =>
+      samePositions(current, next) ? current : next,
+    );
   }, [flowNodes]);
 
   useEffect(() => {
-    setFlowEdges(derivedEdges);
-  }, [derivedEdges]);
+    const selectionEdgesChanged = selectionEdgesRef.current !== selection.edges;
+    selectionEdgesRef.current = selection.edges;
+    setFlowEdges((current) =>
+      selectionEdgesChanged
+        ? derivedEdges
+        : preserveEdgeSelection(derivedEdges, current),
+    );
+  }, [derivedEdges, selection.edges]);
 
   const handleNodesChange: OnNodesChange<CanvasNode> = useCallback(
     (changes) => {
