@@ -67,14 +67,14 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       <div className="flex flex-col items-start gap-1">
         <span
           className={cn(
-            "break-words font-mono text-mono-sm uppercase tracking-wide",
+            "line-clamp-2 break-words font-mono text-mono-sm uppercase tracking-wide",
             selected ? "font-bold text-primary" : "text-on-surface-variant",
           )}
         >
           {displayRole(node)}
         </span>
         {node.technology ? (
-          <span className="max-w-full break-words rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
+          <span className="line-clamp-2 max-w-full break-words rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
             {node.technology}
           </span>
         ) : null}
@@ -87,13 +87,13 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
           className={cn("mt-0.5 shrink-0", rolePaletteTone(node.role))}
         />
         <div className="min-w-0 flex-1">
-          <div className="break-words font-title text-title-sm text-on-surface">
+          <div className="line-clamp-2 break-words font-title text-title-sm text-on-surface">
             {node.label}
           </div>
         </div>
       </div>
       {node.subtitle ? (
-        <div className="mt-0.5 break-words font-mono text-mono-sm text-on-surface-variant">
+        <div className="line-clamp-2 mt-0.5 break-words font-mono text-mono-sm text-on-surface-variant">
           {node.subtitle}
         </div>
       ) : null}

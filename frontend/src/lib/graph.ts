@@ -420,11 +420,17 @@ export function removeEdges(
   return { document: { ...state.document, edges }, layout: state.layout };
 }
 
+/*
+ * Automatic placement grid. Row spacing must clear the tallest bounded card:
+ * NodeCard clamps every text area to two lines, which caps a card at ~168px,
+ * so 180px rows keep automatically placed cards from overlapping. The full
+ * text stays available in the Selection Inspector fields.
+ */
 export function nextPosition(state: GraphState): NodePosition {
   const index = state.document.nodes.length;
   return {
     x: 160 + (index % 3) * 230,
-    y: 120 + Math.floor(index / 3) * 150,
+    y: 120 + Math.floor(index / 3) * 180,
   };
 }
 

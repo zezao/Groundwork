@@ -284,6 +284,35 @@ export function toFlowEdges(
   });
 }
 
+/**
+ * Merges the live `selected` flags of `current` into freshly derived edges.
+ *
+ * React Flow reports box-selection changes before the pointer is released,
+ * while the committed `selection.edges` prop still lags behind. A geometry-only
+ * refresh (for example edge rerouting during a node drag) must therefore keep
+ * the provisional flags instead of resetting them to the last committed
+ * selection, or `onSelectionEnd` reports nodes without their edges. Commits
+ * that change `selection.edges` bypass this and adopt the derived flags.
+ */
+export function preserveEdgeSelection(
+  derived: CanvasFlowEdge[],
+  current: CanvasFlowEdge[],
+): CanvasFlowEdge[] {
+  const selectedIds = new Set(
+    current
+      .filter((edge) => edge.selected)
+      .map((edge) => edge.id),
+  );
+  if (selectedIds.size === 0) {
+    return derived;
+  }
+  return derived.map((edge) =>
+    selectedIds.has(edge.id) && !edge.selected
+      ? { ...edge, selected: true }
+      : edge,
+  );
+}
+
 export function selectionFromIds(
   nodeIds: string[],
   edgeIds: string[],

@@ -153,6 +153,29 @@ describe("architecture canvas", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the architecture gate instruction accessible after the first component", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+
+    // The centered empty-canvas hint is gone once a component exists, so the
+    // unmet gate must stay readable as real text, not a tooltip.
+    const issue = await screen.findByText(
+      "Connect at least two nodes with one edge.",
+      {},
+      { timeout: 4000 },
+    );
+    expect(issue.closest('[role="status"]')).not.toBeNull();
+    expect(
+      screen.queryByText("Add a component from the palette"),
+    ).toBeNull();
+  });
+
   it("opens the role-first component picker and adds the selected role", async () => {
     installFakeApi();
     render(<App />);

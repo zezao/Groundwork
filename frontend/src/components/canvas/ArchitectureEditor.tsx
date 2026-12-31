@@ -4,6 +4,7 @@ import type { GraphEdge, GraphNode, NodeRole } from "../../contracts";
 import {
   createEdge,
   createNode,
+  gateMessage,
   type ComponentOptions,
   insertEdge,
   insertNode,
@@ -39,6 +40,16 @@ export function ArchitectureEditor({
 }: ArchitectureEditorProps) {
   const { graph, updateGraph } = workbench;
   const nodes = graph.document.nodes;
+  const phase3Gate = workbench.session?.gates.phase_3;
+  /*
+   * Once the first component exists the empty-canvas hint is gone, so the
+   * unmet architecture gate stays readable as real text (not a tooltip) for
+   * keyboard and screen reader users until the gate passes (§4).
+   */
+  const gateIssues =
+    phase3Gate !== undefined && !phase3Gate.passed && nodes.length > 0
+      ? phase3Gate.issues
+      : null;
 
   function addNode(role: NodeRole, options?: ComponentOptions): void {
     const node = createNode(graph.document, role, options);
@@ -96,7 +107,7 @@ export function ArchitectureEditor({
           <RolePalette onAdd={addNode} />
         </div>
 
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="@container relative min-h-0 flex-1 overflow-hidden">
           <ArchitectureCanvas
             document={graph.document}
             layout={graph.layout}
@@ -120,7 +131,32 @@ export function ArchitectureEditor({
             </div>
           ) : null}
 
-          <EdgeLegend className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)]" />
+          {/*
+           * Bottom-left overlay stack. It never intercepts pointer input, and
+           * the legend collapses below the @md container width so it cannot
+           * cover the bottom-right zoom controls at the 1280x720 minimum with
+           * the drawer and inspector open.
+           */}
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+            {gateIssues !== null ? (
+              <div
+                role="status"
+                className="rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-1.5 shadow-sm"
+              >
+                <p className="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+                  Architecture gate
+                </p>
+                <ul className="mt-0.5 flex list-disc flex-col gap-0.5 pl-4 font-body text-body-sm text-on-surface-variant">
+                  {gateIssues.map((issue, index) => (
+                    <li key={`${issue.code}-${index}`}>
+                      {gateMessage(issue.code, issue.message)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <EdgeLegend className="hidden @md:block" />
+          </div>
         </div>
       </div>
 

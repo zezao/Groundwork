@@ -7,6 +7,7 @@ import {
   edgeAriaLabel,
   edgeDashArray,
   edgeStrokeColor,
+  preserveEdgeSelection,
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
@@ -402,5 +403,52 @@ describe("React Flow adapter", () => {
     expect(asyncEdge?.markerEnd).toMatchObject({
       color: "var(--gw-primary)",
     });
+  });
+
+  it("keeps provisional edge selection through a geometry-only refresh", () => {
+    /*
+     * Box-selection marks edges before the pointer is released, while the
+     * committed selection still lags behind. Rerouting must not drop those
+     * flags, or the selection-end report omits the edges.
+     */
+    const committed = toFlowEdges(document, null, NO_HIGHLIGHT);
+    const provisional = committed.map((entry) =>
+      entry.id === "edge_1" ? { ...entry, selected: true } : entry,
+    );
+    const rerouted = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      {
+        schema_version: 1,
+        positions: { node_1: { x: 40, y: 200 }, node_2: { x: 280, y: 200 } },
+      },
+    );
+
+    const merged = preserveEdgeSelection(rerouted, provisional);
+    expect(merged.map((entry) => entry.selected)).toEqual([true]);
+    expect(merged[0]?.data?.edge).toBe(edge);
+  });
+
+  it("adopts the derived selection when nothing is selected live", () => {
+    const unselected = toFlowEdges(document, null, NO_HIGHLIGHT);
+    const committed = toFlowEdges(document, null, NO_HIGHLIGHT, ["edge_1"]);
+
+    expect(preserveEdgeSelection(committed, unselected)).toBe(committed);
+    expect(preserveEdgeSelection(unselected, unselected)).toBe(unselected);
+  });
+
+  it("drops stale flags for edges removed from the derived set", () => {
+    const provisional = toFlowEdges(document, null, NO_HIGHLIGHT).map(
+      (entry) => ({ ...entry, selected: true }),
+    );
+    const afterDelete = toFlowEdges(
+      { ...document, edges: [] },
+      null,
+      NO_HIGHLIGHT,
+    );
+
+    expect(preserveEdgeSelection(afterDelete, provisional)).toEqual([]);
   });
 });

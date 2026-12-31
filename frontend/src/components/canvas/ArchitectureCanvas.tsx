@@ -16,12 +16,13 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
   EMPTY_SELECTION,
+  preserveEdgeSelection,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -86,14 +87,27 @@ function CanvasInner({
     [document, liveLayout, selection.edges, highlight],
   );
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
+  /*
+   * Tracks the last committed edge selection. React Flow emits selection
+   * changes before the pointer is released, so geometry-only refreshes must
+   * preserve the live `selected` flags; a new `selection.edges` commit
+   * replaces the edges wholesale.
+   */
+  const selectionEdgesRef = useRef(selection.edges);
 
   useEffect(() => {
     setFlowNodes(derivedNodes);
   }, [derivedNodes]);
 
   useEffect(() => {
-    setFlowEdges(derivedEdges);
-  }, [derivedEdges]);
+    const selectionEdgesChanged = selectionEdgesRef.current !== selection.edges;
+    selectionEdgesRef.current = selection.edges;
+    setFlowEdges((current) =>
+      selectionEdgesChanged
+        ? derivedEdges
+        : preserveEdgeSelection(derivedEdges, current),
+    );
+  }, [derivedEdges, selection.edges]);
 
   const handleNodesChange: OnNodesChange<CanvasNode> = useCallback(
     (changes) => {
