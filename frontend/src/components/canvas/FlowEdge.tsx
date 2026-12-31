@@ -10,6 +10,7 @@ import {
   type CanvasFlowEdge,
 } from "./adapter";
 import { edgePath } from "./edgeGeometry";
+import { PresenceGlyph } from "./PresenceGlyph";
 
 export function FlowEdge({
   id,
@@ -30,6 +31,19 @@ export function FlowEdge({
   const highlighted = data?.highlighted === true;
   const pattern = edge.interaction_pattern;
   const color = edgeStrokeColor(Boolean(selected), highlighted, pattern);
+  const annotationCount = edge.annotations.filter(
+    (annotation) => annotation.trim().length > 0,
+  ).length;
+  const hasPurpose = (edge.purpose ?? "").trim().length > 0;
+  const presenceLabel = [
+    hasPurpose ? "Has purpose" : null,
+    annotationCount > 0
+      ? `${annotationCount} ${annotationCount === 1 ? "annotation" : "annotations"}`
+      : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(", ");
+  const hasPresence = presenceLabel.length > 0;
   const { path, labelX, labelY } = edgePath({
     sourceX,
     sourceY,
@@ -73,10 +87,10 @@ export function FlowEdge({
           strokeLinecap: pattern === "streaming" ? "round" : undefined,
         }}
       />
-      {edge.label ? (
+      {edge.label || hasPresence ? (
         <EdgeLabelRenderer>
           <div
-            className={`pointer-events-none absolute whitespace-nowrap font-mono text-mono-sm ${labelClasses}`}
+            className={`pointer-events-none absolute flex items-center gap-1 whitespace-nowrap font-mono text-mono-sm ${labelClasses}`}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${
                 labelY - 14
@@ -84,7 +98,22 @@ export function FlowEdge({
               color: selected ? undefined : color,
             }}
           >
-            {edge.label}
+            {edge.label ? <span>{edge.label}</span> : null}
+            {hasPresence ? (
+              <span
+                className="inline-flex items-center gap-0.5"
+                title={presenceLabel}
+                aria-label={presenceLabel}
+              >
+                {hasPurpose ? <PresenceGlyph kind="purpose" size={12} /> : null}
+                {annotationCount > 0 ? (
+                  <>
+                    <PresenceGlyph kind="note" size={12} />
+                    {annotationCount}
+                  </>
+                ) : null}
+              </span>
+            ) : null}
           </div>
         </EdgeLabelRenderer>
       ) : null}

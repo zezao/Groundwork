@@ -8,6 +8,7 @@ import {
   type CanvasNode,
   type HandleSide,
 } from "./adapter";
+import { PresenceGlyph } from "./PresenceGlyph";
 import { RoleGlyph } from "./RoleGlyph";
 
 const POSITIONS: Record<HandleSide, Position> = {
@@ -22,6 +23,11 @@ const HIDDEN_TARGET_SIDES: HandleSide[] = ["right", "top", "bottom"];
 
 export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
   const { node, highlighted } = data;
+  const annotationCount = node.annotations.filter(
+    (annotation) => annotation.trim().length > 0,
+  ).length;
+  const annotationLabel =
+    annotationCount === 1 ? "1 annotation" : `${annotationCount} annotations`;
   return (
     <div
       data-testid={`gw-node-${id}`}
@@ -73,10 +79,24 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
         >
           {displayRole(node)}
         </span>
-        {node.technology ? (
-          <span className="line-clamp-2 max-w-full break-words rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
-            {node.technology}
-          </span>
+        {node.technology || annotationCount > 0 ? (
+          <div className="flex max-w-full items-start gap-1">
+            {node.technology ? (
+              <span className="line-clamp-2 min-w-0 break-words rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
+                {node.technology}
+              </span>
+            ) : null}
+            {annotationCount > 0 ? (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm text-on-surface-variant"
+                title={annotationLabel}
+                aria-label={annotationLabel}
+              >
+                <PresenceGlyph kind="note" />
+                {annotationCount}
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <div className="mt-1 flex items-start gap-1.5">

@@ -297,6 +297,33 @@ describe("architecture canvas", () => {
     expect(database).toBeInTheDocument();
   });
 
+  it("marks a node with annotations on the canvas without showing their text", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+
+    // An empty annotation row does not mark the node; typed text does.
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(within(service).queryByLabelText(/annotation/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Annotations 1"), {
+      target: { value: "Handles redirects" },
+    });
+    expect(within(service).getByLabelText("1 annotation")).toBeInTheDocument();
+    expect(within(service).queryByText("Handles redirects")).toBeNull();
+
+    // Removing the annotation clears the indicator again.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove annotations 1" }),
+    );
+    expect(within(service).queryByLabelText(/annotation/)).toBeNull();
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);
