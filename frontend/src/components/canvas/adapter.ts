@@ -285,32 +285,36 @@ export function toFlowEdges(
 }
 
 /**
- * Merges the live `selected` flags of `current` into freshly derived edges.
+ * Carries the live `selected` flags of `current` onto freshly derived edges.
  *
- * React Flow reports box-selection changes before the pointer is released,
- * while the committed `selection.edges` prop still lags behind. A geometry-only
- * refresh (for example edge rerouting during a node drag) must therefore keep
- * the provisional flags instead of resetting them to the last committed
- * selection, or `onSelectionEnd` reports nodes without their edges. Commits
- * that change `selection.edges` bypass this and adopt the derived flags.
+ * React Flow reports selection changes before the pointer is released, while
+ * the committed `selection.edges` prop still lags behind. A geometry-only
+ * refresh (edge rerouting during a node drag, or a new box selection that
+ * first clears the previous selection) must therefore keep the live flags in
+ * both directions: dropping a live `selected: true` loses provisional picks,
+ * and dropping a live `selected: false` restores an edge that React Flow
+ * just deselected, so `onSelectionEnd` would report an edge outside the
+ * selection rectangle. Commits that change `selection.edges` bypass this and
+ * adopt the derived flags. Edges absent from `current` (for example a
+ * just-inserted connection before its selection commit) fall back to the
+ * derived flags.
  */
 export function preserveEdgeSelection(
   derived: CanvasFlowEdge[],
   current: CanvasFlowEdge[],
 ): CanvasFlowEdge[] {
-  const selectedIds = new Set(
-    current
-      .filter((edge) => edge.selected)
-      .map((edge) => edge.id),
+  const currentFlags = new Map(
+    current.map((edge) => [edge.id, edge.selected] as const),
   );
-  if (selectedIds.size === 0) {
+  if (currentFlags.size === 0) {
     return derived;
   }
-  return derived.map((edge) =>
-    selectedIds.has(edge.id) && !edge.selected
-      ? { ...edge, selected: true }
-      : edge,
-  );
+  return derived.map((edge) => {
+    const selected = currentFlags.get(edge.id);
+    return selected !== undefined && selected !== edge.selected
+      ? { ...edge, selected }
+      : edge;
+  });
 }
 
 export function selectionFromIds(

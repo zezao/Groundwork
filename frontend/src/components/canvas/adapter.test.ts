@@ -431,12 +431,44 @@ describe("React Flow adapter", () => {
     expect(merged[0]?.data?.edge).toBe(edge);
   });
 
-  it("adopts the derived selection when nothing is selected live", () => {
-    const unselected = toFlowEdges(document, null, NO_HIGHLIGHT);
-    const committed = toFlowEdges(document, null, NO_HIGHLIGHT, ["edge_1"]);
+  it("keeps live deselection through a geometry-only refresh", () => {
+    /*
+     * Starting a new box selection first clears the previous selection, while
+     * the committed `selection.edges` still lists the edge. The refresh must
+     * keep the live cleared flag, or the selection-end report includes an
+     * edge outside the selection rectangle.
+     */
+    const staleCommitted = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      ["edge_1"],
+    );
+    const liveCleared = toFlowEdges(document, null, NO_HIGHLIGHT);
 
-    expect(preserveEdgeSelection(committed, unselected)).toBe(committed);
-    expect(preserveEdgeSelection(unselected, unselected)).toBe(unselected);
+    const merged = preserveEdgeSelection(staleCommitted, liveCleared);
+    expect(merged.map((entry) => entry.selected)).toEqual([false]);
+    expect(merged[0]?.data?.edge).toBe(edge);
+  });
+
+  it("falls back to the derived flag for edges absent from the live set", () => {
+    /*
+     * A just-inserted edge can appear in the derived set before React Flow
+     * holds a live copy of it; it keeps whatever flag the derivation computed.
+     */
+    const withNewEdge = toFlowEdges(
+      {
+        ...document,
+        edges: [edge, { ...edge, id: "edge_2", label: "Write link" }],
+      },
+      null,
+      NO_HIGHLIGHT,
+      ["edge_2"],
+    );
+    const live = toFlowEdges(document, null, NO_HIGHLIGHT);
+
+    const merged = preserveEdgeSelection(withNewEdge, live);
+    expect(merged.map((entry) => entry.selected)).toEqual([false, true]);
   });
 
   it("drops stale flags for edges removed from the derived set", () => {
