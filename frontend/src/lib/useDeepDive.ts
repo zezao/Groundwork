@@ -544,17 +544,25 @@ export function useDeepDive(
       if (
         current.code === "session.save_required" &&
         pending !== null &&
-        !pending.dispatched &&
-        content.length > 0 &&
-        content !== pending.content
+        !pending.dispatched
       ) {
-        // The turn was never sent (the flush failed before the request), so
-        // an edited draft is a new answer: submit it with a fresh idempotency
-        // key instead of sending the old text. A dispatched turn must keep
-        // its content and key so replaying the retry cannot duplicate the
-        // candidate message.
-        await submit();
-        return;
+        if (content.length === 0) {
+          // The candidate cleared the answer that was never sent: drop the
+          // pending turn and dismiss the error instead of sending old text
+          // the composer no longer shows.
+          pendingTurnRef.current = null;
+          setError(null);
+          return;
+        }
+        if (content !== pending.content) {
+          // The turn was never sent (the flush failed before the request),
+          // so an edited draft is a new answer: submit it with a fresh
+          // idempotency key instead of sending the old text. A dispatched
+          // turn must keep its content and key so replaying the retry
+          // cannot duplicate the candidate message.
+          await submit();
+          return;
+        }
       }
       await submitPendingTurn();
       return;

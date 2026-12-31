@@ -439,6 +439,52 @@ describe("Deep Dive panel", () => {
     ).toBe("Web client");
   });
 
+  it("does not send a cleared draft when retrying an unsent turn", async () => {
+    const session = readySession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await startDive();
+
+    // A pending architecture edit makes the flush fail before the answer is
+    // ever sent, so the pending turn never dispatches.
+    fireEvent.click(screen.getByTestId("gw-node-node-a"));
+    fireEvent.change(screen.getByLabelText("Label"), {
+      target: { value: "Web client" },
+    });
+    api.failNextSaveWith = 500;
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "Replicate the hot key across cache shards." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit response" }));
+    await screen.findByText("Save your pending changes before continuing.");
+    expect(
+      api.deepDive.turns.filter((turn) => turn.role === "candidate"),
+    ).toHaveLength(0);
+
+    // Clearing the answer drops the pending turn: Retry neither sends the
+    // old text the composer no longer shows nor leaves a stale error.
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "" },
+    });
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Save your pending changes before continuing."),
+      ).toBeNull(),
+    );
+
+    const turnPosts = api.fetch.mock.calls.filter(([input, init]) => {
+      const url = typeof input === "string" ? input : input.toString();
+      return url.endsWith("/deep-dive/turns") && init?.method === "POST";
+    });
+    expect(turnPosts).toHaveLength(0);
+    expect(screen.getByLabelText("Deep Dive response")).toHaveValue("");
+  });
+
   it("skips the active probe and offers the next probe", async () => {
     const session = readySession();
     window.localStorage.setItem(SESSION_KEY, session.id);
