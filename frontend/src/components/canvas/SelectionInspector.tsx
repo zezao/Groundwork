@@ -16,6 +16,7 @@ import {
   ROLE_OPTIONS,
   rolePaletteTone,
 } from "../../lib/graph";
+import type { SaveScheduleOptions } from "../../lib/useWorkbench";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
 import { Combobox } from "../editor/Combobox";
@@ -70,7 +71,7 @@ function AnnotationList({
 }: {
   label: string;
   values: string[];
-  onChange: (values: string[]) => void;
+  onChange: (values: string[], options?: SaveScheduleOptions) => void;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -88,7 +89,10 @@ function AnnotationList({
             rows={1}
             value={value}
             onValueChange={(next) =>
-              onChange(values.map((entry, i) => (i === index ? next : entry)))
+              onChange(
+                values.map((entry, i) => (i === index ? next : entry)),
+                { commit: false },
+              )
             }
             className="flex-1"
           />
@@ -130,7 +134,7 @@ function ProtocolFields({
   onSetEdge,
 }: {
   edge: GraphEdge;
-  onSetEdge: (patch: Partial<GraphEdge>) => void;
+  onSetEdge: (patch: Partial<GraphEdge>, options?: SaveScheduleOptions) => void;
 }) {
   const protocol = edge.protocol;
   const unknownProtocol =
@@ -176,9 +180,10 @@ function ProtocolFields({
           label="Custom protocol"
           value={protocol.custom_name ?? ""}
           onValueChange={(value) =>
-            onSetEdge({
-              protocol: { kind: "custom", custom_name: value },
-            })
+            onSetEdge(
+              { protocol: { kind: "custom", custom_name: value } },
+              { commit: false },
+            )
           }
         />
       ) : null}
@@ -202,7 +207,7 @@ function InteractionFields({
   onSetEdge,
 }: {
   edge: GraphEdge;
-  onSetEdge: (patch: Partial<GraphEdge>) => void;
+  onSetEdge: (patch: Partial<GraphEdge>, options?: SaveScheduleOptions) => void;
 }) {
   function change(pattern: InteractionPattern): void {
     if (pattern === "custom") {
@@ -262,7 +267,7 @@ function InteractionFields({
           label="Custom interaction"
           value={edge.custom_interaction_name ?? ""}
           onValueChange={(value) =>
-            onSetEdge({ custom_interaction_name: value })
+            onSetEdge({ custom_interaction_name: value }, { commit: false })
           }
         />
       ) : null}
@@ -275,7 +280,7 @@ function IconPicker({
   onSetNode,
 }: {
   node: GraphNode;
-  onSetNode: (patch: Partial<GraphNode>) => void;
+  onSetNode: (patch: Partial<GraphNode>, options?: SaveScheduleOptions) => void;
 }) {
   const current = node.icon_key ?? "";
   return (
@@ -426,7 +431,7 @@ function NodeInspector({
 }: {
   node: GraphNode;
   document: GraphDocument;
-  onSetNode: (patch: Partial<GraphNode>) => void;
+  onSetNode: (patch: Partial<GraphNode>, options?: SaveScheduleOptions) => void;
   onDeleteEdge: (edgeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
   onConnect: (targetId: string) => void;
@@ -488,27 +493,33 @@ function NodeInspector({
         <TextField
           label="Custom role"
           value={node.custom_role_name ?? ""}
-          onValueChange={(value) => onSetNode({ custom_role_name: value })}
+          onValueChange={(value) =>
+            onSetNode({ custom_role_name: value }, { commit: false })
+          }
         />
       ) : null}
       <TextField
         label="Label"
         value={node.label}
-        onValueChange={(value) => onSetNode({ label: value })}
+        onValueChange={(value) => onSetNode({ label: value }, { commit: false })}
       />
 
       <Disclosure summary="More details" optional defaultOpen>
         <TextField
           label="Technology"
           value={node.technology ?? ""}
-          onValueChange={(value) => onSetNode({ technology: value })}
+          onValueChange={(value) =>
+            onSetNode({ technology: value }, { commit: false })
+          }
           optional
           placeholder="e.g. Kafka, PostgreSQL"
         />
         <TextField
           label="Subtitle / capacity"
           value={node.subtitle ?? ""}
-          onValueChange={(value) => onSetNode({ subtitle: value })}
+          onValueChange={(value) =>
+            onSetNode({ subtitle: value }, { commit: false })
+          }
           optional
           placeholder="e.g. 3 brokers · RF=3"
         />
@@ -516,7 +527,9 @@ function NodeInspector({
         <AnnotationList
           label="Annotations"
           values={node.annotations}
-          onChange={(annotations) => onSetNode({ annotations })}
+          onChange={(annotations, options) =>
+            onSetNode({ annotations }, options)
+          }
         />
       </Disclosure>
 
@@ -577,14 +590,14 @@ function EdgeInspector({
   onSetEdge,
 }: {
   edge: GraphEdge;
-  onSetEdge: (patch: Partial<GraphEdge>) => void;
+  onSetEdge: (patch: Partial<GraphEdge>, options?: SaveScheduleOptions) => void;
 }) {
   return (
     <>
       <TextField
         label="Edge label"
         value={edge.label ?? ""}
-        onValueChange={(value) => onSetEdge({ label: value })}
+        onValueChange={(value) => onSetEdge({ label: value }, { commit: false })}
         optional
         placeholder="e.g. Publish message"
       />
@@ -596,14 +609,18 @@ function EdgeInspector({
         <TextAreaField
           label="Purpose"
           value={edge.purpose ?? ""}
-          onValueChange={(value) => onSetEdge({ purpose: value })}
+          onValueChange={(value) =>
+            onSetEdge({ purpose: value }, { commit: false })
+          }
           optional
           rows={2}
         />
         <AnnotationList
           label="Annotations"
           values={edge.annotations}
-          onChange={(annotations) => onSetEdge({ annotations })}
+          onChange={(annotations, options) =>
+            onSetEdge({ annotations }, options)
+          }
         />
       </Disclosure>
     </>
@@ -659,8 +676,16 @@ export interface SelectionInspectorProps {
   document: GraphDocument;
   selectedNodeIds: string[];
   selectedEdgeIds: string[];
-  onSetNode: (nodeId: string, patch: Partial<GraphNode>) => void;
-  onSetEdge: (edgeId: string, patch: Partial<GraphEdge>) => void;
+  onSetNode: (
+    nodeId: string,
+    patch: Partial<GraphNode>,
+    options?: SaveScheduleOptions,
+  ) => void;
+  onSetEdge: (
+    edgeId: string,
+    patch: Partial<GraphEdge>,
+    options?: SaveScheduleOptions,
+  ) => void;
   onDeleteNodes: (nodeIds: string[]) => void;
   onDeleteEdges: (edgeIds: string[]) => void;
   onDeleteSelected: () => void;
@@ -780,7 +805,9 @@ export function SelectionInspector({
           <NodeInspector
             node={singleNode}
             document={document}
-            onSetNode={(patch) => onSetNode(singleNode.id, patch)}
+            onSetNode={(patch, options) =>
+              onSetNode(singleNode.id, patch, options)
+            }
             onDeleteEdge={(edgeId) => onDeleteEdges([edgeId])}
             onSelectEdge={onSelectEdge}
             onConnect={(targetId) => onConnect(singleNode.id, targetId)}
@@ -790,7 +817,9 @@ export function SelectionInspector({
         {singleEdge !== undefined ? (
           <EdgeInspector
             edge={singleEdge}
-            onSetEdge={(patch) => onSetEdge(singleEdge.id, patch)}
+            onSetEdge={(patch, options) =>
+              onSetEdge(singleEdge.id, patch, options)
+            }
           />
         ) : null}
 

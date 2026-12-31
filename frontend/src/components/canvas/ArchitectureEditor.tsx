@@ -16,7 +16,7 @@ import {
   setNode,
   type CanvasHighlight,
 } from "../../lib/graph";
-import type { Workbench } from "../../lib/useWorkbench";
+import type { Workbench, SaveScheduleOptions } from "../../lib/useWorkbench";
 import { ArchitectureCanvas } from "./ArchitectureCanvas";
 import type { CanvasSelectionState } from "./adapter";
 import { EdgeLegend } from "./EdgeLegend";
@@ -165,12 +165,16 @@ export function ArchitectureEditor({
           document={graph.document}
           selectedNodeIds={selection.nodes}
           selectedEdgeIds={selection.edges}
-          onSetNode={(nodeId: string, patch: Partial<GraphNode>) =>
-            updateGraph((state) => setNode(state, nodeId, patch))
-          }
-          onSetEdge={(edgeId: string, patch: Partial<GraphEdge>) =>
-            updateGraph((state) => setEdge(state, edgeId, patch))
-          }
+          onSetNode={(
+            nodeId: string,
+            patch: Partial<GraphNode>,
+            options?: SaveScheduleOptions,
+          ) => updateGraph((state) => setNode(state, nodeId, patch), options)}
+          onSetEdge={(
+            edgeId: string,
+            patch: Partial<GraphEdge>,
+            options?: SaveScheduleOptions,
+          ) => updateGraph((state) => setEdge(state, edgeId, patch), options)}
           onDeleteNodes={deleteNodes}
           onDeleteEdges={deleteEdges}
           onDeleteSelected={deleteSelected}

@@ -130,6 +130,46 @@ function ConnectionsHarness({
 }
 
 describe("Selection Inspector", () => {
+  it("marks text-field edits as drafts and discrete actions as commits", () => {
+    const calls: Array<{
+      patch: Partial<GraphNode>;
+      options?: { commit?: boolean };
+    }> = [];
+    function ScheduleHarness() {
+      const [node, setNode] = useState<GraphNode>(service);
+      return (
+        <SelectionInspector
+          document={{ schema_version: 1, nodes: [node, database], edges: [] }}
+          selectedNodeIds={[node.id]}
+          selectedEdgeIds={[]}
+          onSetNode={(_id, patch, options) => {
+            calls.push({ patch, options });
+            setNode((current) => ({ ...current, ...patch }));
+          }}
+          onSetEdge={vi.fn()}
+          onDeleteNodes={vi.fn()}
+          onDeleteEdges={vi.fn()}
+          onDeleteSelected={vi.fn()}
+          onConnect={vi.fn()}
+          onSelectEdge={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+    }
+    render(<ScheduleHarness />);
+
+    // Typing in a text field is draft input: it stays client-side until the
+    // idle window or an explicit flush (spec §5.2).
+    fireEvent.change(screen.getByLabelText("Label"), {
+      target: { value: "Shortener" },
+    });
+    expect(calls[0]?.options).toEqual({ commit: false });
+
+    // Adding an annotation is a discrete committed action.
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(calls[1]?.options).toBeUndefined();
+  });
+
   it("edits a node label and role and switches to the custom role field", () => {
     render(<NodeHarness />);
     const roleTrigger = screen.getByLabelText("Role");

@@ -158,11 +158,16 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
     changeByLabel("Functional requirement 1", "Create short links");
+    // "Done" is the commit gesture for an open draft row (spec §5.2); typing
+    // alone no longer schedules a save.
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
     fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
     changeByLabel("Functional requirement 2", "Redirect short links");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Add NFR" }));
     changeByLabel("Non-functional requirement 1", "p99 redirect latency < 100 ms");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     await waitFor(() => expect(api.saves.length).toBeGreaterThan(0), {
       timeout: 3000,
@@ -190,9 +195,11 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Add entity" }));
     changeByLabel("Entity 1 name", "Link");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Add operation" }));
     changeByLabel("Path for operation 1", "/v1/links");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     await waitFor(
       () => expect(screen.getByLabelText("Schema & API gate: passed")).toBeInTheDocument(),
@@ -319,6 +326,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       screen.getByRole("button", { name: "Edit functional requirement 1" }),
     );
     changeByLabel("Functional requirement 1", "Create and redirect links");
+    // "Done" commits the draft immediately, so the save (and its failure)
+    // happen without waiting for the idle window.
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     await waitFor(
       () => expect(screen.getByLabelText("Save failed")).toBeInTheDocument(),
@@ -356,6 +366,9 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
       screen.getByRole("button", { name: "Edit functional requirement 1" }),
     );
     changeByLabel("Functional requirement 1", "Create and redirect links");
+    // "Done" flushes the draft right away, so the conflict and its recovery
+    // both happen without waiting for the idle window.
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     await waitFor(
       () => expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
@@ -369,6 +382,57 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     // current revision instead of leaving the draft unsaved.
     expect(api.saveExpectedRevisions[0]).toBe(0);
     expect(api.saveExpectedRevisions).toContain(null);
+  });
+
+  it("keeps keystrokes client-side and persists the draft after the idle window", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    // Let the add's committed save land so the assertions below isolate the
+    // draft-typing behavior.
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(0));
+    const baseline = api.saves.length;
+
+    changeByLabel("Functional requirement 1", "Create short links");
+    // The old behavior fired a save ~700 ms after a keystroke; a draft must
+    // now stay client-side well past that window.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(api.saves.length).toBe(baseline);
+
+    // The idle safety net persists the partial draft with no Done click, so
+    // an abandoned open row cannot lose more than a few seconds of typing.
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(baseline), {
+      timeout: 3000,
+    });
+    expect(
+      api.saves[api.saves.length - 1]?.functional_requirements[0]?.text,
+    ).toBe("Create short links");
+  }, 10000);
+
+  it("saves immediately when Done commits a drafted row", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await screen.findByRole("button", { name: "Add requirement" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add requirement" }));
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(0));
+    const baseline = api.saves.length;
+
+    changeByLabel("Functional requirement 1", "Create short links");
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
+    expect(screen.queryByLabelText("Functional requirement 1")).toBeNull();
+
+    await waitFor(() => expect(api.saves.length).toBeGreaterThan(baseline));
+    expect(
+      api.saves[api.saves.length - 1]?.functional_requirements[0]?.text,
+    ).toBe("Create short links");
+    await waitFor(() =>
+      expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
+    );
   });
 });
 

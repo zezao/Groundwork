@@ -188,7 +188,10 @@ function RecoveryAlert({ deepDive }: { deepDive: DeepDive }) {
   }
   const isTurnError = error.operation === "turn";
   const isValidation = error.code === "deep_dive.validation_failed";
-  const title = isValidation
+  const isSaveRequired = error.code === "session.save_required";
+  const title = isSaveRequired
+    ? "Save your pending changes before continuing."
+    : isValidation
     ? isTurnError
       ? "The interviewer's response didn't pass validation."
       : "Couldn't generate a valid probe."

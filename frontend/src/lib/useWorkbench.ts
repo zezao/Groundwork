@@ -27,10 +27,32 @@ import {
 } from "./graph";
 
 const SESSION_STORAGE_KEY = "groundwork-session-id";
-const AUTOSAVE_DELAY_MS = 700;
+/**
+ * Debounce for committed changes — discrete actions such as adding or
+ * removing a row, priority clicks, and canvas document edits (spec §5.2).
+ */
+const AUTOSAVE_COMMIT_DELAY_MS = 700;
+/**
+ * Shared idle window for high-frequency changes (spec §5.2). Keystrokes in an
+ * open draft row and canvas node moves schedule no save of their own: one
+ * save fires after this much quiet time, and explicit commits ("Done",
+ * phase changes, interviewer requests, submission) flush sooner.
+ */
+const AUTOSAVE_IDLE_DELAY_MS = 3000;
 
 export type LoadStatus = "loading" | "empty" | "error" | "ready";
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+export interface SaveScheduleOptions {
+  /**
+   * True (the default) for discrete committed actions, which save after the
+   * short debounce. False for in-progress draft input such as keystrokes in a
+   * text field: the change stays client-side and persists through the longer
+   * idle window or the next explicit flush ("Done", a phase change, an
+   * interviewer request, submission — spec §5.2).
+   */
+  commit?: boolean;
+}
 
 export interface ClarificationBudget {
   max: number;
@@ -110,8 +132,12 @@ export interface Workbench {
   retryLoad: () => void;
   updateArtifacts: (
     updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
+    options?: SaveScheduleOptions,
   ) => void;
-  updateGraph: (updater: (current: GraphState) => GraphState) => void;
+  updateGraph: (
+    updater: (current: GraphState) => GraphState,
+    options?: SaveScheduleOptions,
+  ) => void;
   /**
    * Adopt a newer server revision after an operation that bumped it outside the
    * autosave path (for example a committed Deep Dive turn). Never lowers the
@@ -368,38 +394,53 @@ export function useWorkbench(): Workbench {
     runSaveRef.current = runSave;
   }, [runSave]);
 
-  const scheduleSave = useCallback(() => {
-    if (scheduleRef.current !== null) {
-      clearTimeout(scheduleRef.current);
-    }
-    scheduleRef.current = setTimeout(() => {
-      scheduleRef.current = null;
-      if (mountedRef.current) {
-        void runSave();
+  const scheduleSave = useCallback(
+    (delay: number) => {
+      if (scheduleRef.current !== null) {
+        clearTimeout(scheduleRef.current);
       }
-    }, AUTOSAVE_DELAY_MS);
-  }, [runSave]);
+      scheduleRef.current = setTimeout(() => {
+        scheduleRef.current = null;
+        if (mountedRef.current) {
+          void runSave();
+        }
+      }, delay);
+    },
+    [runSave],
+  );
 
-  const markDirty = useCallback(() => {
-    saveFailedRef.current = false;
-    setSaveStatus("saving");
-    scheduleSave();
-  }, [scheduleSave]);
+  const markDirty = useCallback(
+    (commit: boolean) => {
+      saveFailedRef.current = false;
+      setSaveStatus("saving");
+      // One pending timer, last write wins: a later draft stretches the
+      // window and a later commit pulls it back in. Saves send whole
+      // snapshots, so whatever else is dirty rides along with the next fire.
+      scheduleSave(commit ? AUTOSAVE_COMMIT_DELAY_MS : AUTOSAVE_IDLE_DELAY_MS);
+    },
+    [scheduleSave],
+  );
 
   const updateArtifacts = useCallback(
-    (updater: (current: SnapshotArtifacts) => SnapshotArtifacts) => {
+    (
+      updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
+      options?: SaveScheduleOptions,
+    ) => {
       const next = updater(artifactsRef.current);
       artifactsRef.current = next;
       setArtifacts(next);
       changeCounterRef.current += 1;
       artifactsDirtyRef.current = true;
-      markDirty();
+      markDirty(options?.commit ?? true);
     },
     [markDirty],
   );
 
   const updateGraph = useCallback(
-    (updater: (current: GraphState) => GraphState) => {
+    (
+      updater: (current: GraphState) => GraphState,
+      options?: SaveScheduleOptions,
+    ) => {
       const previous = graphRef.current;
       const next = updater(previous);
       if (next === previous) {
@@ -407,15 +448,22 @@ export function useWorkbench(): Workbench {
       }
       graphRef.current = next;
       setGraph(next);
-      if (next.document !== previous.document) {
+      let commit = options?.commit ?? true;
+      const documentChanged = next.document !== previous.document;
+      if (documentChanged) {
         graphDirtyRef.current = true;
         graphVersionRef.current += 1;
       }
       if (next.layout !== previous.layout) {
         layoutDirtyRef.current = true;
         layoutVersionRef.current += 1;
+        if (!documentChanged) {
+          // Pure node moves are presentation-only state (§5.4): they never
+          // trigger their own prompt save, only the shared idle window.
+          commit = false;
+        }
       }
-      markDirty();
+      markDirty(commit);
     },
     [markDirty],
   );

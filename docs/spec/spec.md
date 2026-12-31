@@ -465,8 +465,9 @@ The judge must never invent evidence.
 
 - Session artifacts autosave to the backend.
 - Autosave is debounced and reports explicit states: `Saving`, `Saved`, and `Save failed`.
+- Two debounce tiers. Committed actions — collapsing an open editor row with `Done` (or switching to another row), adding or removing entries, and canvas structure changes — persist promptly. Keystrokes within an open row and canvas node moves are draft input: they never schedule their own save and coalesce into one save after a short idle period with no further changes; an explicit commit always flushes them sooner.
+- Phase changes, LLM interviewer requests, and submission must flush pending edits before continuing. Deep Dive probe generation, turn submission, and finishing are interviewer requests: they flush pending artifact and architecture edits first, and a failed flush blocks the request with a retryable error instead of letting the interviewer react to edits the server has not seen.
 - A failed save must remain visible and retryable; the UI must not claim that work is saved when the backend has not acknowledged it.
-- Phase changes, LLM interviewer requests, and submission must flush pending edits before continuing.
 - Save status is distinct from phase-gate status. A saved artifact is not necessarily complete or valid.
 - Candidate Deep Dive responses must be durably saved before an interviewer follow-up is requested.
 - A provider timeout or failure must never roll back a saved candidate response.

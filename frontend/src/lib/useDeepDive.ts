@@ -176,6 +176,14 @@ export function useDeepDive(
   session: SessionResponse | null,
   enabled: boolean,
   onRevision?: (revision: number) => void,
+  /**
+   * Flushes pending workbench drafts before an operation that asks the
+   * interviewer to react to the session (generate, turn, finish). The
+   * interviewer builds its next turn from saved artifacts, so a failed
+   * flush blocks the request instead of letting the model react to work the
+   * server cannot see (spec §5.2, §5.6).
+   */
+  flushSave?: () => Promise<boolean>,
 ): DeepDive {
   const [status, setStatus] = useState<DeepDiveLoadStatus>("idle");
   const [state, setState] = useState<DeepDiveState | null>(null);
@@ -195,6 +203,7 @@ export function useDeepDive(
   const onRevisionRef = useRef<((revision: number) => void) | undefined>(
     onRevision,
   );
+  const flushSaveRef = useRef<(() => Promise<boolean>) | undefined>(flushSave);
   const mountedRef = useRef(true);
   const draftsRef = useRef<Record<string, string>>({});
   const draftKeyRef = useRef<string | null>(null);
@@ -210,6 +219,10 @@ export function useDeepDive(
   useEffect(() => {
     onRevisionRef.current = onRevision;
   }, [onRevision]);
+
+  useEffect(() => {
+    flushSaveRef.current = flushSave;
+  }, [flushSave]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -298,6 +311,37 @@ export function useDeepDive(
     }
   }, []);
 
+  /**
+   * §5.2: interviewer requests must flush pending edits before continuing.
+   * Returns true when there are no pending drafts or they saved; a failed
+   * flush surfaces a retryable error pinned to `operation` so the panel's
+   * Retry re-runs the same operation (and therefore the flush) first.
+   */
+  const flushPendingChanges = useCallback(
+    async (operation: DeepDiveOperation): Promise<boolean> => {
+      const flush = flushSaveRef.current;
+      if (flush === undefined) {
+        return true;
+      }
+      if (await flush()) {
+        return true;
+      }
+      if (!mountedRef.current) {
+        return false;
+      }
+      setError({
+        operation,
+        message:
+          "The interviewer reacts to your saved artifacts. Retry once your save succeeds.",
+        code: "session.save_required",
+        category: null,
+        retryable: true,
+      });
+      return false;
+    },
+    [],
+  );
+
   const start = useCallback(async (): Promise<void> => {
     const current = sessionRef.current;
     if (current === null) {
@@ -310,6 +354,9 @@ export function useDeepDive(
     setError(null);
     setRevisited(null);
     try {
+      if (!(await flushPendingChanges("generate"))) {
+        return;
+      }
       const next = await startDeepDive(current.id, generateKeyRef.current);
       generateKeyRef.current = null;
       if (!mountedRef.current) {
@@ -330,7 +377,7 @@ export function useDeepDive(
         setStarting(false);
       }
     }
-  }, [applyState, load]);
+  }, [applyState, load, flushPendingChanges]);
 
   const submitPendingTurn = useCallback(async (): Promise<void> => {
     const current = sessionRef.current;
@@ -341,6 +388,9 @@ export function useDeepDive(
     setSubmitting(true);
     setError(null);
     try {
+      if (!(await flushPendingChanges("turn"))) {
+        return;
+      }
       const next = await submitDeepDiveTurn(
         current.id,
         pending.probeId,
@@ -370,7 +420,7 @@ export function useDeepDive(
         setSubmitting(false);
       }
     }
-  }, [applyState, load]);
+  }, [applyState, load, flushPendingChanges]);
 
   const submit = useCallback(async (): Promise<void> => {
     const active = activeProbeOf(stateRef.current);
@@ -438,6 +488,9 @@ export function useDeepDive(
     setFinishing(true);
     setError(null);
     try {
+      if (!(await flushPendingChanges("finish"))) {
+        return;
+      }
       const next = await finishDeepDive(current.id, finishKeyRef.current);
       finishKeyRef.current = null;
       if (!mountedRef.current) {
@@ -457,7 +510,7 @@ export function useDeepDive(
         setFinishing(false);
       }
     }
-  }, [applyState, load]);
+  }, [applyState, load, flushPendingChanges]);
 
   const retry = useCallback(async (): Promise<void> => {
     const current = errorRef.current;

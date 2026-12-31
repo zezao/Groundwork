@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "./App";
@@ -271,6 +271,8 @@ describe("Deep Dive panel", () => {
     fireEvent.change(screen.getByLabelText("Entity 1 name"), {
       target: { value: "Link" },
     });
+    // "Done" commits the drafted name immediately (spec §5.2).
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
 
     await waitFor(
       () => expect(api.saveExpectedRevisions.length).toBeGreaterThan(0),
@@ -281,6 +283,52 @@ describe("Deep Dive panel", () => {
       () => expect(screen.getByLabelText("Saved")).toBeInTheDocument(),
       { timeout: 3000 },
     );
+  });
+
+  it("flushes pending architecture edits before requesting the next interviewer turn", async () => {
+    const session = readySession();
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    const api = installFakeApi({ session });
+    render(<App />);
+
+    await startDive();
+
+    // Rename a component in the inspector. The edit is a draft that has not
+    // saved when the candidate answers the probe.
+    fireEvent.click(screen.getByTestId("gw-node-node-a"));
+    expect(screen.getByLabelText("Label")).toHaveValue("Browser Client");
+    fireEvent.change(screen.getByLabelText("Label"), {
+      target: { value: "Web client" },
+    });
+
+    const turnsBefore = api.deepDive.turns.length;
+    api.failNextSaveWith = 500;
+    fireEvent.change(screen.getByLabelText("Deep Dive response"), {
+      target: { value: "Replicate the hot key across cache shards." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit response" }));
+
+    // The interviewer must not be asked to react to artifacts the server has
+    // not seen, so a failed flush blocks the turn (spec §5.2).
+    await waitFor(() =>
+      expect(
+        screen.getByText("Save your pending changes before continuing."),
+      ).toBeInTheDocument(),
+    );
+    expect(api.deepDive.turns.length).toBe(turnsBefore);
+
+    // Once the save succeeds, the retry submits the answer and the flushed
+    // rename rides along to the server.
+    const alert = screen.getByRole("alert");
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(api.deepDive.turns.length).toBeGreaterThan(turnsBefore),
+    );
+    expect(
+      api.graphSaves[api.graphSaves.length - 1]?.document.nodes.find(
+        (node) => node.id === "node-a",
+      )?.label,
+    ).toBe("Web client");
   });
 
   it("skips the active probe and offers the next probe", async () => {

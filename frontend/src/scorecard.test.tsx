@@ -282,6 +282,8 @@ describe("submission review and scorecard", () => {
     fireEvent.change(screen.getByLabelText("Functional requirement 3"), {
       target: { value: "List click analytics" },
     });
+    // "Done" commits the drafted requirement immediately (spec §5.2).
+    fireEvent.click(screen.getByRole("button", { name: "Done >" }));
     await waitFor(() => expect(api.saves.length).toBeGreaterThan(savesBefore), {
       timeout: 3000,
     });

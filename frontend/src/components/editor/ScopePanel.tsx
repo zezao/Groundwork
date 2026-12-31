@@ -20,7 +20,7 @@ import type {
 } from "../../contracts";
 import { cn } from "../../lib/cn";
 import { gateMessage } from "../../lib/graph";
-import type { Workbench } from "../../lib/useWorkbench";
+import type { SaveScheduleOptions, Workbench } from "../../lib/useWorkbench";
 import { Badge, CountPill } from "../Badge";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
@@ -216,14 +216,41 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     "estimate",
   );
 
-  const setRequirements = (list: FunctionalRequirement[]) =>
-    updateArtifacts((current) => ({ ...current, functional_requirements: list }));
-  const setNfrs = (list: NonFunctionalRequirement[]) =>
-    updateArtifacts((current) => ({ ...current, non_functional_requirements: list }));
-  const setAssumptions = (list: SnapshotArtifacts["assumptions"]) =>
-    updateArtifacts((current) => ({ ...current, assumptions: list }));
-  const setEstimates = (list: SnapshotArtifacts["estimates"]) =>
-    updateArtifacts((current) => ({ ...current, estimates: list }));
+  /*
+   * Collapsing or switching away from an open row is the explicit commit
+   * gesture for its draft: persist immediately instead of waiting for the
+   * idle window (spec §5.2).
+   */
+  function commitDrafts(): void {
+    void workbench.flushSave();
+  }
+
+  const setRequirements = (
+    list: FunctionalRequirement[],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts(
+      (current) => ({ ...current, functional_requirements: list }),
+      options,
+    );
+  const setNfrs = (
+    list: NonFunctionalRequirement[],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts(
+      (current) => ({ ...current, non_functional_requirements: list }),
+      options,
+    );
+  const setAssumptions = (
+    list: SnapshotArtifacts["assumptions"],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts((current) => ({ ...current, assumptions: list }), options);
+  const setEstimates = (
+    list: SnapshotArtifacts["estimates"],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts((current) => ({ ...current, estimates: list }), options);
 
   const requirementWithTarget = artifacts.non_functional_requirements.some(
     (nfr) => nfrHasNumericTarget(nfr),
@@ -270,19 +297,29 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     setFocusTarget(`est-text-${id}`);
   }
 
-  function updateRequirement(id: string, patch: Partial<FunctionalRequirement>): void {
+  function updateRequirement(
+    id: string,
+    patch: Partial<FunctionalRequirement>,
+    options?: SaveScheduleOptions,
+  ): void {
     setRequirements(
       artifacts.functional_requirements.map((item) =>
         item.id === id ? { ...item, ...patch } : item,
       ),
+      options,
     );
   }
 
-  function updateNfr(id: string, patch: Partial<NonFunctionalRequirement>): void {
+  function updateNfr(
+    id: string,
+    patch: Partial<NonFunctionalRequirement>,
+    options?: SaveScheduleOptions,
+  ): void {
     setNfrs(
       artifacts.non_functional_requirements.map((item) =>
         item.id === id ? { ...item, ...patch } : item,
       ),
+      options,
     );
   }
 
@@ -322,15 +359,25 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
     }
   }
 
-  function updateAssumption(id: string, text: string): void {
+  function updateAssumption(
+    id: string,
+    text: string,
+    options?: SaveScheduleOptions,
+  ): void {
     setAssumptions(
       artifacts.assumptions.map((item) => (item.id === id ? { ...item, text } : item)),
+      options,
     );
   }
 
-  function updateEstimate(id: string, patch: Partial<SnapshotArtifacts["estimates"][number]>): void {
+  function updateEstimate(
+    id: string,
+    patch: Partial<SnapshotArtifacts["estimates"][number]>,
+    options?: SaveScheduleOptions,
+  ): void {
     setEstimates(
       artifacts.estimates.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      options,
     );
   }
 
@@ -408,7 +455,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         />
                         <button
                           type="button"
-                          onClick={() => setActiveRequirementId(null)}
+                          onClick={() => {
+                            commitDrafts();
+                            setActiveRequirementId(null);
+                          }}
                           className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
@@ -431,7 +481,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         rows={1}
                         value={requirement.text}
                         onValueChange={(text) =>
-                          updateRequirement(requirement.id, { text })
+                          updateRequirement(requirement.id, { text }, {
+                            commit: false,
+                          })
                         }
                         onKeyDown={(event) =>
                           enterToAdd(
@@ -458,7 +510,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     <button
                       type="button"
                       aria-label={`Edit functional requirement ${index + 1}`}
-                      onClick={() => setActiveRequirementId(requirement.id)}
+                      onClick={() => {
+                        commitDrafts();
+                        setActiveRequirementId(requirement.id);
+                      }}
                       className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 pr-2 text-left font-body text-body-sm motion-state focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                     >
                       <span className="truncate text-on-surface">
@@ -532,7 +587,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         />
                         <button
                           type="button"
-                          onClick={() => setActiveNfrId(null)}
+                          onClick={() => {
+                            commitDrafts();
+                            setActiveNfrId(null);
+                          }}
                           className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
@@ -545,7 +603,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       hideLabel
                       rows={1}
                       value={nfr.text}
-                      onValueChange={(text) => updateNfr(nfr.id, { text })}
+                      onValueChange={(text) =>
+                        updateNfr(nfr.id, { text }, { commit: false })
+                      }
                       onKeyDown={(event) =>
                         enterToAdd(event, (afterId) => addNfr(afterId), nfr.id)
                       }
@@ -556,7 +616,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         label="Metric"
                         value={nfr.metric ?? ""}
                         onValueChange={(value) =>
-                          updateNfr(nfr.id, { metric: value || null })
+                          updateNfr(nfr.id, { metric: value || null }, {
+                            commit: false,
+                          })
                         }
                         placeholder="p99 latency"
                       />
@@ -564,7 +626,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         label="Threshold"
                         value={nfr.threshold ?? ""}
                         onValueChange={(value) =>
-                          updateNfr(nfr.id, { threshold: value || null })
+                          updateNfr(nfr.id, { threshold: value || null }, {
+                            commit: false,
+                          })
                         }
                         placeholder="200"
                         highlight
@@ -573,7 +637,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         label="Unit"
                         value={nfr.unit ?? ""}
                         onValueChange={(value) =>
-                          updateNfr(nfr.id, { unit: value || null })
+                          updateNfr(nfr.id, { unit: value || null }, {
+                            commit: false,
+                          })
                         }
                         placeholder="ms"
                       />
@@ -581,7 +647,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         label="Scope"
                         value={nfr.scope ?? ""}
                         onValueChange={(value) =>
-                          updateNfr(nfr.id, { scope: value || null })
+                          updateNfr(nfr.id, { scope: value || null }, {
+                            commit: false,
+                          })
                         }
                         placeholder="reads"
                       />
@@ -592,7 +660,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     <button
                       type="button"
                       aria-label={`Edit non-functional requirement ${index + 1}`}
-                      onClick={() => setActiveNfrId(nfr.id)}
+                      onClick={() => {
+                        commitDrafts();
+                        setActiveNfrId(nfr.id);
+                      }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
                       <span className="min-w-0 flex-1 truncate font-body text-body-sm text-on-surface">
@@ -643,7 +714,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         />
                         <button
                           type="button"
-                          onClick={() => setActiveAssumptionId(null)}
+                          onClick={() => {
+                            commitDrafts();
+                            setActiveAssumptionId(null);
+                          }}
                           className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
@@ -656,7 +730,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       hideLabel
                       rows={1}
                       value={assumption.text}
-                      onValueChange={(text) => updateAssumption(assumption.id, text)}
+                      onValueChange={(text) =>
+                        updateAssumption(assumption.id, text, { commit: false })
+                      }
                       onKeyDown={(event) =>
                         enterToAdd(event, (afterId) => addAssumption(afterId), assumption.id)
                       }
@@ -668,7 +744,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     <button
                       type="button"
                       aria-label={`Edit assumption ${index + 1}`}
-                      onClick={() => setActiveAssumptionId(assumption.id)}
+                      onClick={() => {
+                        commitDrafts();
+                        setActiveAssumptionId(assumption.id);
+                      }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                     >
                       <span className="truncate font-body text-body-sm text-on-surface">
@@ -738,7 +817,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         />
                         <button
                           type="button"
-                          onClick={() => setActiveEstimateId(null)}
+                          onClick={() => {
+                            commitDrafts();
+                            setActiveEstimateId(null);
+                          }}
                           className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
@@ -757,7 +839,9 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           rows={1}
                           value={estimate.text}
                           onValueChange={(text) =>
-                            updateEstimate(estimate.id, { text })
+                            updateEstimate(estimate.id, { text }, {
+                              commit: false,
+                            })
                           }
                           onKeyDown={(event) =>
                             enterToAdd(
@@ -775,9 +859,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           label="Calculation"
                           value={estimate.calculation ?? ""}
                           onValueChange={(value) =>
-                            updateEstimate(estimate.id, {
-                              calculation: value || null,
-                            })
+                            updateEstimate(
+                              estimate.id,
+                              { calculation: value || null },
+                              { commit: false },
+                            )
                           }
                           rows={2}
                         />
@@ -785,9 +871,11 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           label="Implication"
                           value={estimate.implication ?? ""}
                           onValueChange={(value) =>
-                            updateEstimate(estimate.id, {
-                              implication: value || null,
-                            })
+                            updateEstimate(
+                              estimate.id,
+                              { implication: value || null },
+                              { commit: false },
+                            )
                           }
                           rows={2}
                         />
@@ -800,6 +888,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       type="button"
                       aria-label={`Edit estimate ${index + 1}`}
                       onClick={() => {
+                        commitDrafts();
                         setActiveEstimateId(estimate.id);
                         setEstimateTab("estimate");
                       }}

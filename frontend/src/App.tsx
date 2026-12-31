@@ -68,6 +68,7 @@ export default function App() {
     workbench.session,
     deepDiveOpen,
     workbench.syncRevision,
+    workbench.flushSave,
   );
   const evaluation = useEvaluation(workbench.flushSave, workbench.syncRevision);
 
