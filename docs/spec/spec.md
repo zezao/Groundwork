@@ -572,7 +572,7 @@ Typography:
 
 - **Space Grotesk** for section and display headings.
 - **Commissioner** for body text, controls, labels, and UI copy.
-- **Space Mono** for API routes, schema types, capacity figures, revision hashes, and timers.
+- **IBM Plex Mono** for API routes, schema types, capacity figures, revision hashes, and timers.
 - Numeric metrics and timers use tabular figures.
 
 Shapes and motion:

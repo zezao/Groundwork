@@ -72,7 +72,7 @@ function PriorityButton({
       title="Cycle priority"
       onClick={onCycle}
       className={cn(
-        "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+        "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-mono-xs font-medium motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
         PRIORITY_TONE[priority],
       )}
     >
@@ -105,7 +105,7 @@ function TargetBox({
     >
       <span
         className={cn(
-          "px-0.5 font-mono text-[10px] uppercase tracking-wide",
+          "px-0.5 font-mono text-mono-xs uppercase tracking-wide",
           highlight ? "text-primary" : "text-on-surface-variant",
         )}
       >
@@ -117,7 +117,7 @@ function TargetBox({
         onChange={(event) => onValueChange(event.target.value)}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-sm border bg-surface-container-lowest px-1.5 py-0.5 font-mono text-[11px] text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-1",
+          "w-full rounded-sm border bg-surface-container-lowest px-1.5 py-0.5 font-mono text-mono-xs text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-1",
           highlight ? "border-primary/60 focus-visible:outline-primary" : "border-outline-variant focus-visible:outline-primary",
         )}
       />
@@ -381,7 +381,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-[10px]">
+                      <div className="inline-flex items-center rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-mono-xs">
                         {PRIORITY_ORDER.map((priority) => (
                           <button
                             key={priority}
@@ -391,7 +391,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                               updateRequirement(requirement.id, { priority })
                             }
                             className={cn(
-                              "rounded-sm px-2 py-0.5 font-bold motion-state",
+                              "rounded-sm px-2 py-0.5 font-medium motion-state",
                               requirement.priority === priority
                                 ? "bg-primary text-on-primary shadow-sm"
                                 : "text-on-surface-variant hover:text-on-surface",
@@ -409,7 +409,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         <button
                           type="button"
                           onClick={() => setActiveRequirementId(null)}
-                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                          className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
                         </button>
@@ -417,10 +417,10 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     </div>
                     <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
                       <div className="flex items-center justify-between px-0.5">
-                        <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        <span className="font-mono text-mono-xs uppercase tracking-wide text-primary">
                           Requirement
                         </span>
-                        <span className="font-mono text-[10px] text-on-surface-variant">
+                        <span className="font-mono text-mono-xs text-on-surface-variant">
                           FR{index + 1}
                         </span>
                       </div>
@@ -533,7 +533,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         <button
                           type="button"
                           onClick={() => setActiveNfrId(null)}
-                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                          className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
                         </button>
@@ -633,7 +633,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                      <span className="font-mono text-mono-xs uppercase tracking-wide text-primary">
                         Assumption
                       </span>
                       <div className="flex items-center gap-2">
@@ -644,7 +644,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         <button
                           type="button"
                           onClick={() => setActiveAssumptionId(null)}
-                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                          className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
                         </button>
@@ -712,7 +712,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                       <div
                         role="group"
                         aria-label="Capacity estimate tabs"
-                        className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                        className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-mono-xs"
                       >
                         {(["estimate", "math"] as const).map((tab) => (
                           <button
@@ -721,7 +721,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                             aria-pressed={estimateTab === tab}
                             onClick={() => setEstimateTab(tab)}
                             className={cn(
-                              "rounded-sm px-2 py-0.5 font-bold motion-state",
+                              "rounded-sm px-2 py-0.5 font-medium motion-state",
                               estimateTab === tab
                                 ? "bg-surface-container-lowest text-on-surface shadow-sm"
                                 : "text-on-surface-variant hover:text-on-surface",
@@ -739,7 +739,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                         <button
                           type="button"
                           onClick={() => setActiveEstimateId(null)}
-                          className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                          className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                         >
                           Done &gt;
                         </button>
@@ -747,7 +747,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                     </div>
                     {estimateTab === "estimate" ? (
                       <div className="flex flex-col gap-1">
-                        <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                        <span className="font-mono text-mono-xs uppercase tracking-wide text-primary">
                           Estimate
                         </span>
                         <TextAreaField
@@ -810,7 +810,7 @@ export function ScopePanel({ workbench }: ScopePanelProps) {
                           {estimate.text.trim() || "Untitled estimate"}
                         </span>
                         {estimate.calculation ? (
-                          <span className="shrink-0 font-mono text-[11px] text-on-surface-variant">
+                          <span className="shrink-0 font-mono text-mono-xs text-on-surface-variant">
                             Math
                           </span>
                         ) : null}

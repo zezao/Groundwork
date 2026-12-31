@@ -115,7 +115,7 @@ export function Combobox({
         className={cn(
           "flex items-center justify-between gap-2 text-left motion-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60",
           isBadge
-            ? "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold"
+            ? "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-mono-xs font-medium"
             : "w-full rounded-lg border bg-surface-container-lowest px-3 py-1.5 font-body text-body-sm text-on-surface",
           isBadge
             ? (selected?.toneClass ??

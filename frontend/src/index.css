@@ -61,7 +61,7 @@
   --font-title: "Commissioner", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Commissioner", ui-sans-serif, system-ui, sans-serif;
   --font-label: "Commissioner", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --text-display-lg: 36px;
   --text-display-lg--line-height: 42px;
@@ -114,11 +114,15 @@
   --text-mono-md: 13px;
   --text-mono-md--line-height: 18px;
   --text-mono-md--letter-spacing: 0px;
-  --text-mono-md--font-weight: 700;
+  --text-mono-md--font-weight: 600;
   --text-mono-sm: 12px;
   --text-mono-sm--line-height: 16px;
   --text-mono-sm--letter-spacing: 0px;
   --text-mono-sm--font-weight: 400;
+  --text-mono-xs: 11px;
+  --text-mono-xs--line-height: 14px;
+  --text-mono-xs--letter-spacing: 0px;
+  --text-mono-xs--font-weight: 400;
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -140,8 +144,6 @@
     background-color: var(--gw-surface);
     color: var(--gw-on-surface);
     font-family: var(--font-body);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
 
   ::selection {

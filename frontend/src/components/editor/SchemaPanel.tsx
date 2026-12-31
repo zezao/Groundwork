@@ -107,14 +107,14 @@ function FieldBox({
       <div className="flex items-center justify-between px-0.5">
         <span
           className={cn(
-            "font-mono text-[10px] uppercase tracking-wide",
+            "font-mono text-mono-xs uppercase tracking-wide",
             highlight ? "text-primary" : "text-on-surface-variant",
           )}
         >
           {label}
         </span>
         {required ? (
-          <span className="font-mono text-[10px] text-on-surface-variant">Required</span>
+          <span className="font-mono text-mono-xs text-on-surface-variant">Required</span>
         ) : null}
       </div>
       {children}
@@ -335,7 +335,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     <div
                       role="group"
                       aria-label="Entity composer tabs"
-                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-mono-xs"
                     >
                       {(["schema", "details"] as const).map((tab) => (
                         <button
@@ -344,7 +344,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           aria-pressed={entityTab === tab}
                           onClick={() => setEntityTab(tab)}
                           className={cn(
-                            "rounded-sm px-2 py-0.5 font-bold motion-state",
+                            "rounded-sm px-2 py-0.5 font-medium motion-state",
                             entityTab === tab
                               ? "bg-surface-container-lowest text-on-surface shadow-sm"
                               : "text-on-surface-variant hover:text-on-surface",
@@ -362,7 +362,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       <button
                         type="button"
                         onClick={() => setActiveEntityId(null)}
-                        className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                        className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                       >
                         Done &gt;
                       </button>
@@ -409,7 +409,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
 
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10px] uppercase tracking-wide text-on-surface-variant">
+                          <span className="font-mono text-mono-xs uppercase tracking-wide text-on-surface-variant">
                             Fields
                           </span>
                           <button
@@ -422,7 +422,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                 ],
                               })
                             }
-                            className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                            className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                           >
                             + Add field
                           </button>
@@ -485,7 +485,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
 
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10px] uppercase tracking-wide text-on-surface-variant">
+                          <span className="font-mono text-mono-xs uppercase tracking-wide text-on-surface-variant">
                             Relationships
                           </span>
                           <button
@@ -498,7 +498,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                 ],
                               })
                             }
-                            className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                            className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                           >
                             + Add relationship
                           </button>
@@ -612,10 +612,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="shrink-0 font-mono text-mono-sm font-bold text-on-surface">
+                      <span className="shrink-0 font-mono text-mono-sm font-semibold text-on-surface">
                         {entity.name.trim() || "Untitled entity"}
                       </span>
-                      <span className="truncate font-mono text-[11px] text-on-surface-variant">
+                      <span className="truncate font-mono text-mono-xs text-on-surface-variant">
                         {entitySummary(entity)}
                       </span>
                     </span>
@@ -652,7 +652,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     <div
                       role="group"
                       aria-label="API contract tabs"
-                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-[10px]"
+                      className="inline-flex rounded-sm border border-outline-variant bg-surface-container-low p-0.5 font-mono text-mono-xs"
                     >
                       {(["contract", "guarantees"] as const).map((tab) => (
                         <button
@@ -661,7 +661,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           aria-pressed={apiTab === tab}
                           onClick={() => setApiTab(tab)}
                           className={cn(
-                            "rounded-sm px-2 py-0.5 font-bold motion-state",
+                            "rounded-sm px-2 py-0.5 font-medium motion-state",
                             apiTab === tab
                               ? "bg-surface-container-lowest text-on-surface shadow-sm"
                               : "text-on-surface-variant hover:text-on-surface",
@@ -679,7 +679,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       <button
                         type="button"
                         onClick={() => setActiveOperationId(null)}
-                        className="font-mono text-[11px] font-bold text-primary motion-state hover:underline"
+                        className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                       >
                         Done &gt;
                       </button>
@@ -691,7 +691,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       <div
                         role="group"
                         aria-label="API interface type"
-                        className="inline-flex items-center self-start rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-[10px]"
+                        className="inline-flex items-center self-start rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-mono-xs"
                       >
                         {INTERFACE_OPTIONS.map((option) => {
                           const active = operation.interface_type === option.value;
@@ -715,7 +715,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                 });
                               }}
                               className={cn(
-                                "rounded-sm px-1.5 py-0.5 font-bold motion-state",
+                                "rounded-sm px-1.5 py-0.5 font-medium motion-state",
                                 active
                                   ? "bg-surface-container-lowest text-on-surface shadow-sm"
                                   : "text-on-surface-variant hover:text-on-surface",
@@ -757,7 +757,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                 content: (
                                   <span
                                     className={cn(
-                                      "rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                                      "rounded-sm px-1.5 py-0.5 font-mono text-mono-xs font-medium",
                                       methodTone(option.value),
                                     )}
                                   >
@@ -765,7 +765,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                   </span>
                                 ),
                                 meta: (
-                                  <span className="font-mono text-[10px] text-on-surface-variant">
+                                  <span className="font-mono text-mono-xs text-on-surface-variant">
                                     {METHOD_DESCRIPTION[option.value]}
                                   </span>
                                 ),
@@ -828,7 +828,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="mr-1 font-mono text-[10px] text-on-surface-variant">
+                        <span className="mr-1 font-mono text-mono-xs text-on-surface-variant">
                           FRs:
                         </span>
                         {artifacts.functional_requirements.length === 0 ? (
@@ -857,7 +857,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                     });
                                   }}
                                   className={cn(
-                                    "rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold motion-state",
+                                    "rounded-sm px-1.5 py-0.5 font-mono text-mono-xs font-medium motion-state",
                                     selected
                                       ? "bg-primary text-on-primary"
                                       : "border border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary",
@@ -926,7 +926,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span
                         className={cn(
-                          "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                          "shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-mono-xs font-medium",
                           operation.interface_type === "rest"
                             ? methodTone(operation.method)
                             : "bg-surface-container text-on-surface-variant",
@@ -940,7 +940,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                         {apiSummary(operation)}
                       </span>
                       {firstLinkedFrNumber(operation) !== null ? (
-                        <span className="shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                        <span className="shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-mono-xs font-medium text-primary">
                           FR{firstLinkedFrNumber(operation)}
                         </span>
                       ) : null}
@@ -974,7 +974,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                   className="flex flex-col gap-2 rounded-xl border border-primary/50 bg-surface-container-lowest p-3 shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-sm border border-outline-variant bg-surface-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-surface-variant">
+                    <span className="rounded-sm border border-outline-variant bg-surface-container px-1.5 py-0.5 font-mono text-mono-xs font-medium text-on-surface-variant">
                       Step {index + 1}
                     </span>
                     <div className="flex items-center gap-2">
@@ -985,7 +985,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       <button
                         type="button"
                         onClick={() => setActiveStepId(null)}
-                        className="font-mono text-mono-sm font-bold text-primary motion-state hover:underline"
+                        className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                       >
                         Done &gt;
                       </button>
@@ -993,10 +993,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                   </div>
                   <div className="flex flex-col gap-1 rounded-sm border border-primary bg-surface-container-low p-1.5">
                     <div className="flex items-center justify-between px-0.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-primary">
+                      <span className="font-mono text-mono-xs uppercase tracking-wide text-primary">
                         Flow step
                       </span>
-                      <span className="font-mono text-[10px] text-on-surface-variant">
+                      <span className="font-mono text-mono-xs text-on-surface-variant">
                         {index + 1} of {artifacts.data_flow?.steps.length ?? 0}
                       </span>
                     </div>
@@ -1021,7 +1021,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
+                      <span className="shrink-0 font-mono text-mono-xs font-medium text-on-surface-variant">
                         {index + 1}.
                       </span>
                       <span className="truncate font-body text-body-sm text-on-surface">

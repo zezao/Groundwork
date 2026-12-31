@@ -34,7 +34,7 @@ The README is rendered by GitHub, not by the app. These constraints drive the de
 | Constraint | Consequence for this design |
 |---|---|
 | Rendered content column is about 1012 px wide; images larger than the column scale down. | Standard image width is **880 px**; never exceed **960 px**. |
-| GitHub owns the typeface. READMEs cannot load Space Grotesk, Commissioner, or Space Mono. | The wordmark is text in GitHub's heading face. The **mark** carries the brand; do not fake the wordmark with an image of text. |
+| GitHub owns the typeface. READMEs cannot load Space Grotesk, Commissioner, or IBM Plex Mono. | The wordmark is text in GitHub's heading face. The **mark** carries the brand; do not fake the wordmark with an image of text. |
 | A safe HTML subset is allowed, including `<picture>`, `<source>`, `width`, `height`, `align`, `<sub>`, `<details>`, and `<summary>`. | Light/dark pairing uses `<picture>`; captions use `<sub>`; the scorecard uses `<details>`. |
 | CSS, `style` attributes, custom fonts, and arbitrary classes are stripped. | No borders, shadows, or token colors are applied to README images. The captures supply their own surfaces. |
 | Both themes are selected by `prefers-color-scheme`. | `<source media="(prefers-color-scheme: dark)">` swaps only where a real dark capture exists. |
