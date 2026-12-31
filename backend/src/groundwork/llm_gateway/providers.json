@@ -16,7 +16,8 @@
           "model_id": "deepseek-chat",
           "display_name": "DeepSeek Chat (legacy)",
           "capability_tier": "B",
-          "suggested": false
+          "suggested": false,
+          "max_output_tokens": 4096
         },
         {
           "model_id": "deepseek-flash",

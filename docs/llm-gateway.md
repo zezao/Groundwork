@@ -111,16 +111,15 @@ documentation, not code. V1 ships:
 `ProviderEntry` validates provider IDs with the same rule as the secrets module
 (`^[a-z0-9][a-z0-9_-]{0,39}$`), unique IDs/models, and the custom/prefix rules.
 
-Each `ProviderModel` may also record two pieces of capability data that are not
-about structured output: `reasoning_effort` (the effort the product should
-request from a reasoning-capable model, or null for one that needs none) and
-`max_output_tokens` (a completion budget with headroom for a model that spends
-tokens on a thinking chain). `ProviderEntry.reasoning_effort(model_id)` and
+Each `ProviderModel` also records two model-level generation settings:
+`reasoning_effort` (the effort the product sends, or null when no effort is
+sent) and `max_output_tokens` (the completion budget, including any thinking
+tokens). `ProviderEntry.reasoning_effort(model_id)` and
 `ProviderEntry.max_output_tokens(model_id)` read them; an unlisted model,
-including every Custom model, returns `None` so the operation keeps its own
-default and sends no effort. The registry is data, so the gateway remains
-provider-agnostic: it only forwards whatever `ModelTarget.reasoning_effort`
-carries, and the data is what marks a model as reasoning-capable.
+including every Custom model, returns `None` so the gateway applies its
+model-neutral fallback. The registry is data, so the gateway remains
+provider-agnostic: it only forwards the resolved `ModelTarget.reasoning_effort`
+and completion budget, and the data is what marks a model as reasoning-capable.
 
 ## Capability tiers
 
@@ -133,39 +132,43 @@ carries, and the data is what marks a model as reasoning-capable.
 In every tier the gateway parses and validates with Pydantic itself; it never
 trusts the provider or LiteLLM to guarantee the shape.
 
-## Model-aware generation settings
+## Model-level generation settings
 
-The Phase 4 judge is the operation that uses the per-model capability data.
-`evaluation/judge.py` derives its completion budget and reasoning effort from
-the selected model's registry entry through one helper,
-`judge_generation_settings`, so the product path and the calibration runner
-share one source of truth:
+All four named operations resolve their completion budget and reasoning effort
+through one function, `resolve_generation_settings`, inside the gateway. There
+are no per-operation output-token constants. The two settings have separate
+precedence rules:
 
-- `deepseek-chat` keeps the 4,096-token judge budget (`MAX_JUDGE_TOKENS`) and
-  sends no reasoning effort.
-- `deepseek-flash` sends `reasoning_effort=high` with a 65,536-token budget.
-- `deepseek-reasoner` gets the 65,536-token budget and relies on its default
-  thinking mode, so the product sends no extra effort.
-- An unlisted or Custom model keeps the operation default and sends no effort.
+- **Reasoning effort:** an explicit per-call or calibration override, then a
+  value already pinned on `ModelTarget.reasoning_effort` (for example a
+  calibration target), then the selected model's registry entry, then no
+  effort.
+- **Completion budget:** the caller's `max_tokens` override, then the selected
+  model's registry entry, then the model-neutral fallback
+  (`DEFAULT_MAX_OUTPUT_TOKENS`, 4,096).
 
-The 65,536-token budget matches DeepSeek's default thinking-mode allowance so a
-high-reasoning response is not truncated by the completion cap. The judge also
-passes a 300 s per-attempt timeout (`JUDGE_TIMEOUT_SECONDS`) for the same
-operation; the gateway's 60 s default remains in place for interactive calls.
+`ModelTarget` carries no output-budget field, so callers pass a budget through
+the named operation's `max_tokens` argument rather than pinning it on the
+target.
 
-The judge resolves the target, asks the gateway's registry for the selected
-model's capability data, applies it to the target (effort) and the call
-(budget), and never hardcodes a provider in the gateway. Calibration can
-override either value explicitly for a comparison run; see
-`docs/judge-calibration.md`.
+The registry currently defines:
 
-The interviewer operations (`answer_clarification`,
-`generate_deep_dive_probe`, `continue_deep_dive`) keep their existing call
-shape: temperature 0, no `reasoning_effort`, and their per-operation completion
-budgets. The active model's provider default applies. This is deliberate for
-interactive latency and is documented with the conformance measurements in
-`docs/interviewer-orchestration.md`; the judge is the only operation that sends
-the registry effort.
+- `deepseek-chat`: 4,096 tokens, no effort sent (legacy non-reasoning model).
+- `deepseek-flash`: `reasoning_effort=high` and 65,536 tokens.
+- `deepseek-reasoner`: 65,536 tokens and no extra effort (its default thinking
+  mode applies).
+- An unlisted or Custom model: 4,096 tokens and no effort sent.
+
+A model's `max_output_tokens` applies to the initial call and to the gateway's
+repair call. Thinking tokens count against that completion budget, so the
+65,536-token entry matches DeepSeek's default thinking-mode allowance and keeps
+long JSON responses from being truncated. The gateway resolves the settings for
+every operation — clarification, Deep Dive probes and follow-ups, and the
+judge — so the product paths and both calibration runners cannot drift apart.
+The judge still passes a 300 s per-attempt timeout (`JUDGE_TIMEOUT_SECONDS`);
+the gateway's 60 s default remains in place for interactive calls. Calibration
+can override the model's effort or budget explicitly for a comparison run and
+records the effective values in its report; see `docs/judge-calibration.md`.
 
 ## Output handling
 
@@ -236,8 +239,9 @@ never appears in output. A live run requires a key stored through
 `backend/tests/gateway/` covers all three tiers with canned provider-shaped
 responses (valid, blank, malformed, fenced, prose-wrapped, two-object,
 no-object), the single repair, normalization not consuming a repair, registry
-and tier resolution, import boundary, egress/telemetry-off, timeouts and bounded
-retries, and error/secret sanitization. No test contacts a real provider.
+and tier resolution, model-level generation settings for every operation,
+import boundary, egress/telemetry-off, timeouts and bounded retries, and
+error/secret sanitization. No test contacts a real provider.
 
 ## Pinning
 

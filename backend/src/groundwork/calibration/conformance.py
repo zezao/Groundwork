@@ -89,6 +89,7 @@ from groundwork.llm_gateway import (
     ModelTransport,
     ProviderRegistry,
     get_registry,
+    resolve_generation_settings,
 )
 
 from .convert import build_document_projection
@@ -242,6 +243,9 @@ class ConformanceReport(BaseModel):
     #: Effective reasoning effort the interviewer calls carried. ``None`` means
     #: no effort was sent and the provider default applies.
     reasoning_effort: str | None = None
+    #: Effective completion budget the interviewer calls carried, resolved from
+    #: the same model-level policy as every product operation.
+    max_output_tokens: int | None = None
     versions: VersionInfo
     call_counts: CallCounts
     tier2: TierAccounting
@@ -298,13 +302,7 @@ async def run_conformance(
     tier = provider.capability_tier(target.model)
     if reasoning_effort is not None:
         target = target.model_copy(update={"reasoning_effort": reasoning_effort})
-    # A reasoning call spends completion tokens on its thinking chain, so give
-    # it the model's recorded budget instead of the provider's small default.
-    max_tokens = (
-        provider.max_output_tokens(target.model)
-        if target.reasoning_effort is not None
-        else None
-    )
+    settings = resolve_generation_settings(target, registry)
 
     gateway = LLMGateway(
         transport,
@@ -337,7 +335,7 @@ async def run_conformance(
                 remaining_primary=max(0, interviewer.max_primary_probes - 1),
             )
             probe_result = await gateway.generate_deep_dive_probe(
-                target, probe_messages, temperature=0.0, max_tokens=max_tokens
+                target, probe_messages, temperature=0.0
             )
             calls.generate_deep_dive_probe += 1
             transport_attempts += probe_result.metadata.transport_attempts
@@ -385,7 +383,7 @@ async def run_conformance(
                 remaining_follow_ups=max(0, interviewer.max_follow_ups_per_probe - 1),
             )
             follow_up_result = await gateway.continue_deep_dive(
-                target, follow_up_messages, temperature=0.0, max_tokens=max_tokens
+                target, follow_up_messages, temperature=0.0
             )
             calls.continue_deep_dive += 1
             transport_attempts += follow_up_result.metadata.transport_attempts
@@ -432,7 +430,8 @@ async def run_conformance(
         provider=target.provider_id,
         model=target.model,
         capability_tier=tier.value,
-        reasoning_effort=target.reasoning_effort,
+        reasoning_effort=settings.reasoning_effort,
+        max_output_tokens=settings.max_output_tokens,
         versions=_version_info(document),
         call_counts=calls,
         tier2=TierAccounting(
@@ -460,7 +459,11 @@ async def run_conformance(
         ),
         scenarios=scenario_results,
         notes=_notes(
-            mode, generated, tier2_generated, reasoning_effort=target.reasoning_effort
+            mode,
+            generated,
+            tier2_generated,
+            reasoning_effort=settings.reasoning_effort,
+            max_output_tokens=settings.max_output_tokens,
         ),
     )
     return report
@@ -506,6 +509,7 @@ def render_markdown(report: ConformanceReport) -> str:
         f"- Model: `{report.model}`",
         f"- Capability tier: `{report.capability_tier}`",
         f"- Reasoning effort: `{report.reasoning_effort or 'provider default'}`",
+        f"- Max output tokens: {report.max_output_tokens}",
         f"- Fixture: `{report.fixture_id}`",
         "",
         "## Versions",
@@ -741,6 +745,7 @@ def _notes(
     tier2_generated: int,
     *,
     reasoning_effort: str | None = None,
+    max_output_tokens: int | None = None,
 ) -> list[str]:
     notes = [
         "Counts only: the report never contains prompts, candidate text, "
@@ -772,13 +777,12 @@ def _notes(
     if reasoning_effort is None:
         notes.append(
             "Call shape: no reasoning_effort was sent, so the provider default "
-            "applies. The interviewer keeps this shape for interactive latency; "
-            "the judge sends the registry effort separately."
+            f"applies. Effective max_tokens={max_output_tokens}."
         )
     else:
         notes.append(
-            f"Call shape: reasoning_effort={reasoning_effort!r} was sent on every "
-            "interviewer call."
+            f"Call shape: reasoning_effort={reasoning_effort!r} and "
+            f"max_tokens={max_output_tokens} were sent on every interviewer call."
         )
     return notes
 

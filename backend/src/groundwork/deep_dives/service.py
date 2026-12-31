@@ -121,8 +121,6 @@ TURN_OPERATION = "deep_dive.submit_turn"
 SKIP_OPERATION = "deep_dive.skip_probe"
 FINISH_OPERATION = "deep_dive.finish"
 
-MAX_PROBE_TOKENS = 1_024
-MAX_FOLLOW_UP_TOKENS = 768
 PENDING_STATUS = 0
 
 TargetResolver = Callable[[], Awaitable[ModelTarget]]
@@ -496,7 +494,7 @@ class DeepDiveService:
     ) -> tuple[OperationResult[ProbeGenerationResult], list[RuleViolation]]:
         try:
             first = await self._gateway.generate_deep_dive_probe(
-                target, messages, temperature=0.0, max_tokens=MAX_PROBE_TOKENS
+                target, messages, temperature=0.0
             )
         except GatewayError as exc:
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
@@ -525,7 +523,6 @@ class DeepDiveService:
                 target,
                 repair_messages,
                 temperature=0.0,
-                max_tokens=MAX_PROBE_TOKENS,
                 allow_repair=False,
                 repair_continuation=first.repair_continuation,
             )
@@ -564,7 +561,7 @@ class DeepDiveService:
     ) -> tuple[OperationResult[FollowUpResult], list[RuleViolation]]:
         try:
             first = await self._gateway.continue_deep_dive(
-                target, messages, temperature=0.0, max_tokens=MAX_FOLLOW_UP_TOKENS
+                target, messages, temperature=0.0
             )
         except GatewayError as exc:
             raise DeepDiveProviderError(exc.category, exc.public_message) from None
@@ -591,7 +588,6 @@ class DeepDiveService:
                 target,
                 repair_messages,
                 temperature=0.0,
-                max_tokens=MAX_FOLLOW_UP_TOKENS,
                 allow_repair=False,
                 repair_continuation=first.repair_continuation,
             )

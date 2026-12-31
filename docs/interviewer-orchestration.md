@@ -74,27 +74,19 @@ judge slices read the same records the interviewer produced.
 The interviewer uses the active provider/model from settings. Since the
 `deepseek-flash` migration it is the default model; `deepseek-chat` stays
 selectable as a legacy entry. Every interviewer operation sends temperature 0
-and its per-operation completion budget (`MAX_ANSWER_TOKENS` 512,
-`MAX_PROBE_TOKENS` 1024, `MAX_FOLLOW_UP_TOKENS` 768) and **does not send
-`reasoning_effort`**, so the provider default applies. The judge is the only
-operation that sends the model's registry effort (`docs/llm-gateway.md`,
-`docs/judge-calibration.md`).
+and resolves its reasoning effort and completion budget through the gateway's
+`resolve_generation_settings` (`docs/llm-gateway.md`), the same model-level
+policy the judge uses. With the default `deepseek-flash`, clarification and
+Deep Dive calls therefore send `reasoning_effort=high` and a 65,536-token budget;
+`deepseek-chat` sends no effort and a 4,096-token budget.
 
-That decision comes from the real-provider conformance run on
-`deepseek/deepseek-flash` (report
-`calibration/reports/conformance-url-shortener-20261210T020335Z.json`). The
-product call shape produced zero tier-1 rejections, zero tier-2 false positives,
-zero tier-2 false negatives, and a raw tier-2 rejection rate of 33.3% — both
-rejections were `tier2.question_count`, i.e. compound questions. A
-calibration-only comparison at `reasoning_effort=high` with the model's
-32,768-token budget (report
-`calibration/reports/conformance-url-shortener-20261210T020553Z.json`) produced
-the same zero FP/FN with a 0% tier-2 rejection rate. Sending the effort for the
-interviewer therefore needs the interviewer budgets raised to the reasoning
-budget, which is a separate product change; this migration keeps the smaller
-interactive budgets and the no-effort shape, and records the compound-question
-result for the full Milestone 3 conformance suite.
-
-The runner records the effective effort and a call-shape note in its report.
-`make conformance ARGS="--reasoning-effort high"` repeats the comparison; the
-flag is calibration-only and does not change the product call shape.
+Earlier conformance reports under the previous per-operation budgets and
+no-effort call shape remain in `calibration/reports/` as historical evidence;
+they are not the current call shape. The runner records the effective reasoning
+effort, output budget, and a call-shape note in new reports.
+`--reasoning-effort` remains a calibration-only flag: it can enable thinking
+for a model whose registry entry sends no effort, but with `deepseek-flash` it
+does not change the request, because the registry already records `high` and
+LiteLLM's DeepSeek mapping only toggles thinking on for any non-`none` value.
+A meaningful call-shape comparison therefore needs a model with different
+registry settings.

@@ -57,7 +57,6 @@ from groundwork.evaluation.judge import (
     JudgeCallStructure,
     JudgeRunner,
     build_projection,
-    judge_generation_settings,
 )
 from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION
 from groundwork.evaluation.static_findings import (
@@ -73,6 +72,7 @@ from groundwork.llm_gateway import (
     TransportRequest,
     TransportResponse,
     get_registry,
+    resolve_generation_settings,
 )
 
 from .convert import build_snapshot
@@ -109,12 +109,6 @@ STABILITY_THRESHOLD = 0.8
 EVIDENCE_INTEGRITY_THRESHOLD = 1.0
 
 DEFAULT_RUNS = 5
-#: Reasoning models spend completion tokens on the thinking chain, so the
-#: normal judge budget (``MAX_JUDGE_TOKENS``) can truncate the JSON before it is
-#: emitted. Calibration runs that request a reasoning effort get this larger
-#: output budget (the provider's default thinking-mode budget) unless the
-#: caller overrides it.
-DEFAULT_REASONING_OUTPUT_TOKENS = 65_536
 DEFAULT_SET_DIR = Path("calibration/fixtures/url_shortener")
 DEFAULT_REPORT_DIR = Path("calibration/reports")
 
@@ -372,12 +366,6 @@ async def run_judge_calibration(
         raise CalibrationRunError("the run count must be at least 1")
     if judge_max_output_tokens is not None and judge_max_output_tokens < 1:
         raise CalibrationRunError("the judge output-token budget must be positive")
-    # An explicit effort or budget is a calibration-only call-shape override.
-    # Without one, the run uses the exact product configuration derived from the
-    # selected model's registry capability data.
-    output_tokens = judge_max_output_tokens
-    if output_tokens is None and reasoning_effort is not None:
-        output_tokens = DEFAULT_REASONING_OUTPUT_TOKENS
     active_set = set_dir if set_dir is not None else DEFAULT_SET_DIR
     try:
         manifest = load_manifest(active_set / MANIFEST_FILENAME)
@@ -395,10 +383,13 @@ async def run_judge_calibration(
             "the configured provider is not enabled in the registry"
         )
     tier = provider.capability_tier(target.model)
-    settings = judge_generation_settings(
+    # An explicit effort or budget is a calibration-only call-shape override.
+    # Without one, the run uses the exact product configuration resolved from
+    # the selected model's registry capability data.
+    settings = resolve_generation_settings(
         target,
         registry,
-        max_output_tokens=output_tokens,
+        max_output_tokens=judge_max_output_tokens,
         reasoning_effort=reasoning_effort,
     )
     if target.reasoning_effort != settings.reasoning_effort:

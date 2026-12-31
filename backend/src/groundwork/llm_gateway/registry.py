@@ -42,10 +42,11 @@ class ProviderModel(RegistryModel):
     capability_tier: CapabilityTier
     suggested: bool = False
     #: Reasoning/thinking effort the product should request for this model.
-    #: ``None`` means the operation sends no effort (a non-reasoning model).
+    #: ``None`` means no effort is sent and the provider default applies.
     reasoning_effort: str | None = Field(default=None, min_length=1, max_length=40)
-    #: Preferred completion budget for a model that spends tokens on reasoning.
-    #: ``None`` means the operation's own default applies.
+    #: Completion budget (including any thinking tokens) for every operation
+    #: using this model. ``None`` falls back to the gateway's model-neutral
+    #: ``DEFAULT_MAX_OUTPUT_TOKENS``.
     max_output_tokens: int | None = Field(default=None, ge=1)
 
 
@@ -111,7 +112,8 @@ class ProviderEntry(RegistryModel):
     def max_output_tokens(self, model_id: str) -> int | None:
         """Return the recorded output budget for a model, if any.
 
-        An unlisted model returns ``None`` so the operation keeps its default.
+        An unlisted model returns ``None`` so the gateway applies its
+        model-neutral fallback budget.
         """
 
         model = self._model_entry(model_id)

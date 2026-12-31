@@ -39,9 +39,6 @@ from groundwork.llm_gateway import ModelMessage
 #: evaluation.
 JUDGE_PROMPT_VERSION = "3"
 
-#: The judge emits one rationale per criterion, so it needs more room than a probe.
-MAX_JUDGE_TOKENS = 4_096
-
 _DATA_OPEN = "<<<CANDIDATE_JSON_DATA>>>"
 _DATA_CLOSE = "<<<END_CANDIDATE_JSON_DATA>>>"
 
@@ -297,7 +294,6 @@ def _data_block(value: object) -> str:
 
 __all__ = [
     "JUDGE_PROMPT_VERSION",
-    "MAX_JUDGE_TOKENS",
     "build_judge_messages",
     "build_judge_repair_messages",
 ]

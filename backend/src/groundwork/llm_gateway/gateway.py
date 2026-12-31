@@ -51,6 +51,12 @@ SleepFunction = Callable[[float], Awaitable[None]]
 
 _MAX_TRANSPORT_ATTEMPTS = 3
 
+#: Model-neutral fallback completion budget for an operation when the selected
+#: model has no recorded ``max_output_tokens``. ``max_tokens`` is a cap, not an
+#: allocation, so this leaves the model room to finish structured JSON without
+#: forcing longer outputs. Known models record their own value in the registry.
+DEFAULT_MAX_OUTPUT_TOKENS = 4_096
+
 
 class ModelTarget(BaseModel):
     """A resolved provider, model, credential, and optional base URL.
@@ -68,6 +74,57 @@ class ModelTarget(BaseModel):
     #: Optional reasoning/thinking effort (for example ``high``). When set the
     #: transport forwards it and the provider enables thinking mode.
     reasoning_effort: str | None = Field(default=None, max_length=40)
+
+
+@dataclass(frozen=True)
+class GenerationSettings:
+    """Resolved completion budget and reasoning effort for one provider call."""
+
+    max_output_tokens: int
+    reasoning_effort: str | None
+
+
+def resolve_generation_settings(
+    target: ModelTarget,
+    registry: ProviderRegistry,
+    *,
+    max_output_tokens: int | None = None,
+    reasoning_effort: str | None = None,
+) -> GenerationSettings:
+    """Resolve the one model-level generation configuration for a call.
+
+    Reasoning effort uses: an explicit override, then a value already pinned on
+    the target (for example a calibration override), then the selected model's
+    registry capability data, then no effort. The completion budget uses only:
+    the explicit ``max_tokens`` override, then the selected model's registry
+    capability data, then ``DEFAULT_MAX_OUTPUT_TOKENS``; a target cannot pin a
+    budget. The gateway applies both settings to every named operation so
+    product paths cannot drift from calibration or each other.
+    """
+
+    if max_output_tokens is not None and max_output_tokens < 1:
+        raise ValueError("max_tokens must be positive")
+    provider = registry.find(target.provider_id)
+    recorded_budget = provider.max_output_tokens(target.model) if provider else None
+    recorded_effort = provider.reasoning_effort(target.model) if provider else None
+    effective_budget = (
+        max_output_tokens
+        if max_output_tokens is not None
+        else recorded_budget
+        if recorded_budget is not None
+        else DEFAULT_MAX_OUTPUT_TOKENS
+    )
+    effective_effort = (
+        reasoning_effort
+        if reasoning_effort is not None
+        else target.reasoning_effort
+        if target.reasoning_effort is not None
+        else recorded_effort
+    )
+    return GenerationSettings(
+        max_output_tokens=effective_budget,
+        reasoning_effort=effective_effort,
+    )
 
 
 @dataclass(frozen=True)
@@ -282,6 +339,13 @@ class LLMGateway:
                 GatewayErrorCategory.UNSUPPORTED_CAPABILITY, retryable=False
             ) from None
         tier = provider.capability_tier(target.model)
+        settings = resolve_generation_settings(
+            target,
+            self._registry,
+            max_output_tokens=max_tokens,
+        )
+        max_tokens = settings.max_output_tokens
+        target = target.model_copy(update={"reasoning_effort": settings.reasoning_effort})
         schema = result_model.model_json_schema()
         base_messages = self._with_output_instruction(messages, schema, tier)
         response_format = self._response_format(operation, tier, schema)
