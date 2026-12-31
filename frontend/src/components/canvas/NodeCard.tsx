@@ -1,4 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { useState } from "react";
 
 import { cn } from "../../lib/cn";
 import { displayRole, rolePaletteTone } from "../../lib/graph";
@@ -8,6 +9,7 @@ import {
   type CanvasNode,
   type HandleSide,
 } from "./adapter";
+import { HoverDetailsPopover } from "./HoverDetailsPopover";
 import { RoleGlyph } from "./RoleGlyph";
 
 const POSITIONS: Record<HandleSide, Position> = {
@@ -22,12 +24,18 @@ const HIDDEN_TARGET_SIDES: HandleSide[] = ["right", "top", "bottom"];
 
 export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
   const { node, highlighted } = data;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const annotations = node.annotations
+    .map((annotation) => annotation.trim())
+    .filter((annotation) => annotation.length > 0);
   return (
     <div
       data-testid={`gw-node-${id}`}
       data-highlighted={highlighted ? "true" : undefined}
+      onMouseEnter={() => setDetailsOpen(true)}
+      onMouseLeave={() => setDetailsOpen(false)}
       className={cn(
-        "w-52 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
+        "relative w-52 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
         selected
           ? "border border-primary shadow-md ring-4 ring-primary/15"
           : highlighted
@@ -104,6 +112,12 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
         className="gw-handle"
         aria-label={`${node.label} output`}
       />
+      {detailsOpen && annotations.length > 0 ? (
+        <HoverDetailsPopover
+          sections={[{ label: "Notes", entries: annotations }]}
+          className="bottom-full left-0 right-0 mb-2"
+        />
+      ) : null}
     </div>
   );
 }

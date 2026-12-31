@@ -86,6 +86,25 @@ function distance(
 }
 
 describe("edge geometry", () => {
+  it("keeps midY on the drawn curve while labels stack by lane rank", () => {
+    const { labelY, midY } = edgePath({
+      ...horizontalEdge,
+      laneOffset: -22,
+      labelOffset: -44,
+    });
+    // Cubic midpoint with the lane's controls 22px above the endpoints.
+    expect(midY).toBe(157.5);
+    // The label anchor is measured from the un-offset curve and then stacked
+    // by lane rank, so it can sit far from the drawn lane.
+    expect(labelY).toBe(142);
+  });
+
+  it("matches labelY for a single unranked edge", () => {
+    const { labelY, midY } = edgePath(horizontalEdge);
+    expect(midY).toBe(labelY);
+    expect(midY).toBe(horizontalEdge.sourceY);
+  });
+
   it("matches React Flow's default bezier path when there is no lane offset", () => {
     const [expectedPath, expectedLabelX, expectedLabelY] = getBezierPath(
       horizontalEdge,

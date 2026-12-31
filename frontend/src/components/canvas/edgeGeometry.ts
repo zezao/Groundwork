@@ -23,8 +23,25 @@ export interface EdgePathInput {
 
 export interface EdgePathGeometry {
   path: string;
+  /**
+   * Horizontal anchor for the edge label. This is also the X of the drawn
+   * curve's midpoint, because the label shares the curve's control points;
+   * only the vertical anchor is re-ranked below.
+   */
   labelX: number;
+  /**
+   * Vertical label anchor. Parallel edges stack their labels by lane rank
+   * (see PARALLEL_LABEL_SPACING), which moves this away from the drawn
+   * curve whenever an edge shares a node pair with others.
+   */
   labelY: number;
+  /**
+   * Y of the drawn curve's midpoint, computed from the same clamped control
+   * points the path uses. Use for anything anchored to the actual edge
+   * rather than to its label lane, such as hover details on an unlabeled
+   * edge.
+   */
+  midY: number;
 }
 
 /**
@@ -158,10 +175,21 @@ export function edgePath({
   const labelY =
     baseLabelY +
     (labelLaneOffset / PARALLEL_EDGE_SPACING) * PARALLEL_LABEL_SPACING;
+  /*
+   * True midpoint of the drawn curve, from the same clamped control points
+   * the path uses (baseLabelY uses the unclamped controls and the label rank
+   * on top, so it drifts from the line for parallel or vertical edges).
+   */
+  const midY =
+    sourceY * 0.125 +
+    sourceControlY * 0.375 +
+    targetControlY * 0.375 +
+    targetY * 0.125;
 
   return {
     path: `M${sourceX},${sourceY} C${sourceControlX},${sourceControlY} ${targetControlX},${targetControlY} ${targetX},${targetY}`,
     labelX,
     labelY,
+    midY,
   };
 }

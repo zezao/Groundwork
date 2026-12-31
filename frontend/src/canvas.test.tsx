@@ -297,6 +297,105 @@ describe("architecture canvas", () => {
     expect(database).toBeInTheDocument();
   });
 
+  it("keeps node annotations off the resting canvas and reveals them on hover", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    fireEvent.change(screen.getByLabelText("Annotations 1"), {
+      target: { value: "Handles redirects" },
+    });
+    expect(within(service).queryByText("Handles redirects")).toBeNull();
+
+    fireEvent.mouseOver(service);
+    expect(within(service).getByText("Notes")).toBeInTheDocument();
+    expect(within(service).getByText("Handles redirects")).toBeInTheDocument();
+
+    fireEvent.mouseOut(service);
+    expect(within(service).queryByText("Handles redirects")).toBeNull();
+    expect(within(service).queryByText("Notes")).toBeNull();
+  });
+
+  it("opens the inspector with the keyboard on a focused component", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+    const wrapper = service.closest(".react-flow__node");
+    expect(wrapper).not.toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close selection inspector" }),
+    );
+    expect(screen.queryByLabelText("Selection inspector")).toBeNull();
+
+    fireEvent.keyDown(wrapper as Element, { key: "Enter" });
+    expect(
+      await screen.findByLabelText("Selection inspector"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+  });
+
+  it("toggles a focused component in the selection with Ctrl/Cmd+Enter", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+    const database = await screen.findByTestId("gw-node-node_2");
+    const databaseWrapper = database.closest(".react-flow__node");
+    expect(databaseWrapper).not.toBeNull();
+
+    fireEvent.click(service);
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+
+    // Ctrl/Cmd+Enter adds the focused Database to Service's selection.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+    });
+    expect(
+      await screen.findByRole("button", { name: "Delete 2 selected" }),
+    ).toBeInTheDocument();
+
+    // Holding the key repeats the keydown; repeats must not toggle it back.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+      repeat: true,
+    });
+    expect(
+      screen.getByRole("button", { name: "Delete 2 selected" }),
+    ).toBeInTheDocument();
+
+    // A separate Ctrl/Cmd+Enter press removes it again, keeping Service selected.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Delete 2 selected" }),
+    ).toBeNull();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);
