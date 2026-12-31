@@ -28,7 +28,6 @@ from groundwork.calibration.expectations import (
 )
 from groundwork.calibration.judge_calibration import (
     CALIBRATION_REPORT_SCHEMA,
-    DEFAULT_REASONING_OUTPUT_TOKENS,
     CalibrationReport,
     CalibrationRunError,
     EvidenceSupportInput,
@@ -58,8 +57,9 @@ from groundwork.contracts import (
     resolve_field,
 )
 from groundwork.evaluation.judge import JudgeCallStructure, build_projection
-from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION, MAX_JUDGE_TOKENS
+from groundwork.evaluation.prompt import JUDGE_PROMPT_VERSION
 from groundwork.llm_gateway import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
     CapabilityTier,
     GatewayErrorCategory,
     ModelTarget,
@@ -995,7 +995,7 @@ async def test_reasoning_effort_is_forwarded_and_recorded() -> None:
     )
 
     assert report.reasoning_effort == "high"
-    assert report.judge_max_output_tokens == DEFAULT_REASONING_OUTPUT_TOKENS
+    assert report.judge_max_output_tokens == DEFAULT_MAX_OUTPUT_TOKENS
     assert transport.requests
     assert all(
         getattr(request, "reasoning_effort", None) == "high"
@@ -1035,10 +1035,10 @@ async def test_chat_model_keeps_the_default_budget_and_no_effort() -> None:
     )
 
     assert report.reasoning_effort is None
-    assert report.judge_max_output_tokens == MAX_JUDGE_TOKENS
+    assert report.judge_max_output_tokens == DEFAULT_MAX_OUTPUT_TOKENS
     assert transport.requests
     assert all(
-        getattr(request, "max_tokens", None) == MAX_JUDGE_TOKENS
+        getattr(request, "max_tokens", None) == DEFAULT_MAX_OUTPUT_TOKENS
         for request in transport.requests
     )
 

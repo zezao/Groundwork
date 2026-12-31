@@ -42,7 +42,6 @@ from groundwork.evaluation.errors import (
     EvaluationValidationError,
 )
 from groundwork.evaluation.prompt import (
-    MAX_JUDGE_TOKENS,
     build_judge_messages,
     build_judge_repair_messages,
 )
@@ -53,7 +52,6 @@ from groundwork.llm_gateway import (
     ModelTarget,
     OperationMetadata,
     OperationResult,
-    ProviderRegistry,
     RepairContinuation,
 )
 
@@ -110,44 +108,6 @@ class JudgeRun:
     #: Logical ``evaluate_revision`` invocations, including domain repairs.
     calls: int = 1
     call_structure: JudgeCallStructure = JudgeCallStructure.ONE_CALL
-
-
-@dataclass(frozen=True)
-class JudgeGenerationSettings:
-    """The model-aware completion budget and reasoning effort for one call.
-
-    Reasoning models spend completion tokens on their thinking chain, so the
-    judge must not run them under the 4,096-token budget that is enough for a
-    non-reasoning model. Both values are derived from the selected model's
-    registry capability data, with explicit overrides for calibration.
-    """
-
-    max_output_tokens: int
-    reasoning_effort: str | None
-
-
-def judge_generation_settings(
-    target: ModelTarget,
-    registry: ProviderRegistry,
-    *,
-    max_output_tokens: int | None = None,
-    reasoning_effort: str | None = None,
-) -> JudgeGenerationSettings:
-    """Derive the judge call shape for ``target`` from registry capabilities.
-
-    An explicit override wins. Otherwise the model's recorded capability data
-    supplies the budget and effort, and a model with no capability data keeps
-    ``MAX_JUDGE_TOKENS`` and no effort. A resolved target that already carries
-    an effort (the calibration runner pins one) also wins over the registry.
-    """
-
-    provider = registry.find(target.provider_id)
-    derived_budget = provider.max_output_tokens(target.model) if provider else None
-    derived_effort = provider.reasoning_effort(target.model) if provider else None
-    return JudgeGenerationSettings(
-        max_output_tokens=max_output_tokens or derived_budget or MAX_JUDGE_TOKENS,
-        reasoning_effort=reasoning_effort or target.reasoning_effort or derived_effort,
-    )
 
 
 @dataclass(frozen=True)
@@ -270,37 +230,24 @@ class JudgeRunner:
             snapshot, projection, profile, findings, check_kind_set_version
         )
         target = await self._resolve_target()
-        settings = judge_generation_settings(
-            target,
-            self._gateway.registry,
-            max_output_tokens=self._max_output_tokens,
-            reasoning_effort=self._reasoning_effort,
-        )
-        if target.reasoning_effort != settings.reasoning_effort:
+        if self._reasoning_effort is not None:
             target = target.model_copy(
-                update={"reasoning_effort": settings.reasoning_effort}
+                update={"reasoning_effort": self._reasoning_effort}
             )
         if self._call_structure is JudgeCallStructure.PER_DIMENSION:
-            return await self._evaluate_per_dimension(
-                judge_input, projection, target, settings
-            )
-        return await self._evaluate_one_call(
-            judge_input, projection, target, settings
-        )
+            return await self._evaluate_per_dimension(judge_input, projection, target)
+        return await self._evaluate_one_call(judge_input, projection, target)
 
     async def _evaluate_one_call(
         self,
         judge_input: JudgeInput,
         projection: DesignContextProjection,
         target: ModelTarget,
-        settings: JudgeGenerationSettings,
     ) -> JudgeRun:
         messages = build_judge_messages(judge_input)
         rubric_ids = [criterion.criterion_id for criterion in judge_input.rubric.criteria]
 
-        first = await self._call(
-            target, messages, settings=settings, allow_repair=True
-        )
+        first = await self._call(target, messages, allow_repair=True)
         calls = 1
         validation = _validate(first.value, projection, rubric_ids)
 
@@ -317,7 +264,6 @@ class JudgeRunner:
             chosen = await self._call(
                 target,
                 repair_messages,
-                settings=settings,
                 allow_repair=False,
                 repair_attempted=True,
                 repair_continuation=first.repair_continuation,
@@ -357,7 +303,6 @@ class JudgeRunner:
         judge_input: JudgeInput,
         projection: DesignContextProjection,
         target: ModelTarget,
-        settings: JudgeGenerationSettings,
     ) -> JudgeRun:
         results: dict[str, CriterionResult] = {}
         total_calls = 0
@@ -382,7 +327,6 @@ class JudgeRunner:
             first = await self._call(
                 target,
                 messages,
-                settings=settings,
                 allow_repair=True,
                 repair_attempted=repair_attempted or gateway_repair,
             )
@@ -403,7 +347,6 @@ class JudgeRunner:
                 chosen = await self._call(
                     target,
                     repair_messages,
-                    settings=settings,
                     allow_repair=False,
                     repair_attempted=True,
                     repair_continuation=first.repair_continuation,
@@ -471,7 +414,6 @@ class JudgeRunner:
         target: ModelTarget,
         messages: Sequence[ModelMessage],
         *,
-        settings: JudgeGenerationSettings,
         allow_repair: bool,
         repair_attempted: bool = False,
         repair_continuation: RepairContinuation | None = None,
@@ -481,7 +423,7 @@ class JudgeRunner:
                 target,
                 messages,
                 temperature=0.0,
-                max_tokens=settings.max_output_tokens,
+                max_tokens=self._max_output_tokens,
                 allow_repair=allow_repair,
                 repair_continuation=repair_continuation,
                 timeout_seconds=JUDGE_TIMEOUT_SECONDS,

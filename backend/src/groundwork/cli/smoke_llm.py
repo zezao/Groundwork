@@ -69,7 +69,7 @@ async def run_smoke(
         )
         try:
             result = await gateway.answer_clarification(
-                target, messages, temperature=0.0, max_tokens=128
+                target, messages, temperature=0.0
             )
         except GatewayError as exc:
             err(

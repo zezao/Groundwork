@@ -21,6 +21,7 @@ from groundwork.calibration.conformance import (
 )
 from groundwork.config import AppSettings
 from groundwork.llm_gateway import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
     CapabilityTier,
     ModelTarget,
     ProviderEntry,
@@ -172,6 +173,7 @@ async def test_conformance_reasoning_override_is_recorded_and_forwarded() -> Non
     )
 
     assert report.reasoning_effort == "high"
+    assert report.max_output_tokens == 32_768
     assert any("reasoning_effort='high'" in note for note in report.notes)
     assert len(transport.requests) == 6
     for request in transport.requests:
@@ -192,10 +194,11 @@ async def test_conformance_omits_effort_and_keeps_product_budget_by_default() ->
     )
 
     assert report.reasoning_effort is None
+    assert report.max_output_tokens == DEFAULT_MAX_OUTPUT_TOKENS
     assert any("no reasoning_effort was sent" in note for note in report.notes)
     for request in transport.requests:
         assert getattr(request, "reasoning_effort", None) is None
-        assert getattr(request, "max_tokens", None) is None
+        assert getattr(request, "max_tokens", None) == DEFAULT_MAX_OUTPUT_TOKENS
 
 
 async def test_conformance_report_accounts_for_rules_normalization_and_labels() -> (

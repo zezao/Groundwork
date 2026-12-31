@@ -64,9 +64,9 @@ def test_reasoning_capability_data_is_read_per_model() -> None:
     # does not need the product to request an effort.
     assert deepseek.reasoning_effort("deepseek-reasoner") is None
     assert deepseek.max_output_tokens("deepseek-reasoner") == 65_536
-    # A non-reasoning model keeps the operation default.
+    # A non-reasoning model sends no effort and records its own output budget.
     assert deepseek.reasoning_effort("deepseek-chat") is None
-    assert deepseek.max_output_tokens("deepseek-chat") is None
+    assert deepseek.max_output_tokens("deepseek-chat") == 4_096
     # Unlisted models carry no capability data.
     assert deepseek.reasoning_effort("future-model") is None
     assert deepseek.max_output_tokens("future-model") is None

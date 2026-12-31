@@ -57,7 +57,6 @@ from .validation import ClarificationDecision, decide_clarification
 
 CLARIFICATION_OPERATION = OperationName.ANSWER_CLARIFICATION.value
 PROMPT_TEMPLATE_VERSION = CLARIFICATION_PROMPT_VERSION
-MAX_ANSWER_TOKENS = 512
 
 TargetResolver = Callable[[], Awaitable[ModelTarget]]
 ProfileGetter = Callable[[str], ProblemProfile]
@@ -111,7 +110,6 @@ class InterviewService:
                 target,
                 messages,
                 temperature=0.0,
-                max_tokens=MAX_ANSWER_TOKENS,
             )
         except GatewayError as exc:
             raise ClarificationProviderError(exc.category, exc.public_message) from None

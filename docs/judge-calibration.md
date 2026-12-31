@@ -82,22 +82,23 @@ is configured.
 
 `--provider` and `--model` pin both halves of the selection for one run; omit
 them to use the active/evaluation selection. With no call-shape flags the run
-uses the **exact product configuration**: `judge.py` reads the selected model's
-registry capability data and applies its output budget and (if recorded) its
-reasoning effort. That keeps calibration and the product path from drifting
-apart. The report records the effective values.
+uses the **exact product configuration**: the gateway resolves the selected
+model's registry budget and reasoning effort through the same
+`resolve_generation_settings` path every operation uses. That keeps calibration
+and the product paths from drifting apart. The report records the effective
+values.
 
 `--reasoning-effort {low,high,max}` is an explicit calibration-only override: it
 forwards that reasoning level instead of the registry value. LiteLLM maps any
 non-`none` effort to DeepSeek's thinking-enabled mode
 (`thinking={"type": "enabled"}`), so `reasoning_effort=high` is the "high mode,
-with thinking enabled" request. `--judge-max-output-tokens` overrides the budget
-for a comparison run.
+with thinking enabled" request. `--judge-max-output-tokens` overrides the
+completion budget for a comparison run.
 
 `deepseek-flash` is supported: the configured provider's model list reports
 `deepseek-flash` (DeepSeek-V4.1-Flash) with effort levels `low`, `high`, and
 `max` (default `high`). The registry records `reasoning_effort=high` and a
-65,536-token budget for it, so the product judge sends:
+65,536-token budget for it, so the product judge and interviewer send:
 
 ```
 model: deepseek/deepseek-flash
@@ -107,10 +108,10 @@ max_tokens: 65536
 
 The judge also uses a 300 s per-attempt timeout (`JUDGE_TIMEOUT_SECONDS`) so a
 high-reasoning call is not aborted by the gateway's 60 s default. The gateway
-records the model, capability tier (B), reasoning level, and the judge
-output-token budget in the report. Thinking tokens count against the completion
-budget, so a reasoning model gets more headroom than the default 4,096 that
-`deepseek-chat` keeps; the effective value is recorded in the report.
+records the model, capability tier (B), reasoning level, and the output-token
+budget in the report. Thinking tokens count against the completion budget, so a
+reasoning model gets more headroom than the 4,096-token budget that
+`deepseek-chat` records; the effective value is recorded in the report.
 **Real provider calls stay out of CI.** CI runs the same runner against a
 canned transport (`backend/tests/calibration/test_judge_calibration.py`) and
 validates the fixture and report schemas offline.

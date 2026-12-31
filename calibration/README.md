@@ -98,10 +98,11 @@ uv run calibration conformance --out calibration/reports
 
 The command reads the active provider/model and the provider key the same way
 `make smoke-deep-dive` does, and exits with a clear, non-secret message when no
-key is configured. The product interviewer shape sends no `reasoning_effort`;
+key is configured. The product configuration resolves `reasoning_effort` and
+`max_output_tokens` from the model registry through the gateway's shared helper;
 the optional flag is for measurement only. The report records the effective
-effort and a call-shape note. **Real provider calls stay out of CI.** CI
-exercises the same runner against a canned transport
+effort, output budget, and a call-shape note. **Real provider calls stay out of
+CI.** CI exercises the same runner against a canned transport
 (`backend/tests/calibration/test_conformance.py`) and validates the report
 schema and accounting offline.
 
@@ -125,17 +126,20 @@ versioned JSON and Markdown report under `calibration/reports/`.
 
 ```
 make calibration-judge
-# pin the model and reasoning/thinking level for one run
-make calibration-judge ARGS="--provider deepseek --model deepseek-flash --reasoning-effort high --runs 5"
+# pin the model for one run; the model registry supplies effort and output budget
+make calibration-judge ARGS="--provider deepseek --model deepseek-flash --runs 5"
 # or, equivalently:
 uv run calibration judge --runs 5 --out calibration/reports
+# calibration-only call-shape override for a comparison run
+make calibration-judge ARGS="--provider deepseek --model deepseek-flash --reasoning-effort high --runs 5"
 ```
 
-`--reasoning-effort {low,high,max}` forwards a provider reasoning level; LiteLLM
-turns any non-`none` effort into DeepSeek's thinking-enabled mode. Because
-thinking tokens count against the completion budget, a reasoning run uses a
-larger judge output budget (32,768) than the default 4,096; the report records
-the effective value.
+`--reasoning-effort {low,high,max}` overrides the registry effort for one
+calibration run; LiteLLM turns any non-`none` effort into DeepSeek's
+thinking-enabled mode. `--judge-max-output-tokens` overrides the registry
+output budget. Without overrides, the same model-level policy used by every
+product operation applies, including headroom for thinking tokens; the report
+records both effective values.
 
 The command reads the active provider/model and key the same way the smoke and
 conformance commands do, and exits with a clear, non-secret message when no key

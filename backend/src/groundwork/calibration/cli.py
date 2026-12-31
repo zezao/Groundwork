@@ -176,8 +176,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=["low", "high", "max"],
         default=None,
         help=(
-            "calibration-only reasoning/thinking effort override; omit to keep "
-            "the product interviewer call shape (no effort, provider default)"
+            "calibration-only reasoning/thinking effort override; omit to use "
+            "the product configuration resolved from the model registry"
         ),
     )
 
@@ -248,8 +248,17 @@ def _parser() -> argparse.ArgumentParser:
         choices=["low", "high", "max"],
         default=None,
         help=(
-            "reasoning/thinking effort forwarded to the provider; a non-default "
-            "value also enables the provider's thinking mode"
+            "calibration-only reasoning/thinking effort override; omit to use "
+            "the product configuration resolved from the model registry"
+        ),
+    )
+    judge.add_argument(
+        "--judge-max-output-tokens",
+        type=int,
+        default=None,
+        help=(
+            "calibration-only completion budget override; omit to use the "
+            "product configuration resolved from the model registry"
         ),
     )
     return parser
@@ -386,6 +395,7 @@ async def _run_judge(
             held_out_dir=args.held_out_dir,
             evidence_support=evidence_support,
             reasoning_effort=args.reasoning_effort,
+            judge_max_output_tokens=args.judge_max_output_tokens,
             progress=lambda line: print(line, file=sys.stderr),
         )
     finally:

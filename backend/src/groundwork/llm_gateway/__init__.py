@@ -10,10 +10,13 @@ from groundwork.contracts import ClarificationAnswerResult
 
 from .errors import GatewayError, GatewayErrorCategory, redact
 from .gateway import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    GenerationSettings,
     LLMGateway,
     ModelTarget,
     OperationMetadata,
     OperationResult,
+    resolve_generation_settings,
 )
 from .normalization import NormalizationResult, normalize_payload
 from .operations import OperationName
@@ -38,8 +41,10 @@ from .transport import (
 __all__ = [
     "CapabilityTier",
     "ClarificationAnswerResult",
+    "DEFAULT_MAX_OUTPUT_TOKENS",
     "GatewayError",
     "GatewayErrorCategory",
+    "GenerationSettings",
     "LLMGateway",
     "LiteLLMTransport",
     "ModelMessage",
@@ -60,4 +65,5 @@ __all__ = [
     "load_registry",
     "normalize_payload",
     "redact",
+    "resolve_generation_settings",
 ]
