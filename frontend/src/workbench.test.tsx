@@ -93,6 +93,36 @@ describe("workbench Phase 1 and Phase 2 editors", () => {
     expect(within(row).queryByText(/p99 latency/)).toBeNull();
   });
 
+  it("expands a collapsed data flow step from its row", async () => {
+    const session = makeSession({
+      current_phase: 2,
+      unlocked_phase: 2,
+      artifacts: {
+        ...emptyArtifacts(),
+        data_flow: {
+          steps: [
+            {
+              id: "step_1",
+              description: "Validate the token and resolve the target URL",
+            },
+          ],
+        },
+      },
+    });
+    window.localStorage.setItem(SESSION_KEY, session.id);
+    installFakeApi({ session });
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Edit data flow step 1",
+      }),
+    );
+    expect(screen.getByLabelText("Data flow step 1")).toHaveValue(
+      "Validate the token and resolve the target URL",
+    );
+  });
+
   it("expands a collapsed requirement by clicking its row, not only the arrow", async () => {
     installFakeApi();
     render(<App />);

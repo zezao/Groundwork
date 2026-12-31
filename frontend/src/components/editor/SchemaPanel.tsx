@@ -1013,25 +1013,27 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                   </div>
                 </li>
               ) : (
-                <li
-                  key={step.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
-                      {index + 1}.
-                    </span>
-                    <span className="truncate font-body text-body-sm text-on-surface">
-                      {step.description.trim() || "Untitled step"}
-                    </span>
-                  </div>
+                <li key={step.id}>
                   <button
                     type="button"
                     aria-label={`Edit data flow step ${index + 1}`}
                     onClick={() => setActiveStepId(step.id)}
-                    className="shrink-0 font-mono text-mono-sm text-primary motion-state hover:underline"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                   >
-                    ▸
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="shrink-0 font-mono text-[10px] font-bold text-on-surface-variant">
+                        {index + 1}.
+                      </span>
+                      <span className="truncate font-body text-body-sm text-on-surface">
+                        {step.description.trim() || "Untitled step"}
+                      </span>
+                    </span>
+                    <span
+                      className="shrink-0 font-mono text-mono-sm text-primary"
+                      aria-hidden="true"
+                    >
+                      ▸
+                    </span>
                   </button>
                 </li>
               ),
