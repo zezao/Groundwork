@@ -144,6 +144,8 @@
     background-color: var(--gw-surface);
     color: var(--gw-on-surface);
     font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
