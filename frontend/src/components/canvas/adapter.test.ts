@@ -8,7 +8,8 @@ import {
   edgeDashArray,
   edgeStrokeColor,
   preserveEdgeSelection,
-  selectionFromKeyboardEvent,
+  applySelectionTarget,
+  keyboardSelectionTarget,
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
@@ -486,8 +487,8 @@ describe("React Flow adapter", () => {
   });
 });
 
-describe("selectionFromKeyboardEvent", () => {
-  type KeyboardEventLike = Parameters<typeof selectionFromKeyboardEvent>[0];
+describe("keyboardSelectionTarget", () => {
+  type KeyboardEventLike = Parameters<typeof keyboardSelectionTarget>[0];
   /* This file shadows `document` with a GraphDocument fixture. */
   const dom = globalThis.document;
 
@@ -495,50 +496,85 @@ describe("selectionFromKeyboardEvent", () => {
     return { key, target };
   }
 
-  it("maps Enter and Space on a node wrapper to a node selection", () => {
+  it("maps Enter and Space on a node wrapper to a node target", () => {
     const wrapper = dom.createElement("div");
     wrapper.className = "react-flow__node";
     wrapper.setAttribute("data-id", "node_1");
     const child = dom.createElement("span");
     wrapper.appendChild(child);
 
-    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "Enter"))).toEqual(
-      { nodes: ["node_1"], edges: [] },
-    );
-    expect(selectionFromKeyboardEvent(keyboardEvent(child, " "))).toEqual({
-      nodes: ["node_1"],
-      edges: [],
+    expect(keyboardSelectionTarget(keyboardEvent(wrapper, "Enter"))).toEqual({
+      kind: "node",
+      id: "node_1",
+    });
+    expect(keyboardSelectionTarget(keyboardEvent(child, " "))).toEqual({
+      kind: "node",
+      id: "node_1",
     });
   });
 
-  it("maps Enter on an edge wrapper to an edge selection", () => {
+  it("maps Enter on an edge wrapper to an edge target", () => {
     const wrapper = dom.createElement("g");
     wrapper.className = "react-flow__edge";
     wrapper.setAttribute("data-id", "edge_1");
 
-    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "Enter"))).toEqual(
-      { nodes: [], edges: ["edge_1"] },
-    );
+    expect(keyboardSelectionTarget(keyboardEvent(wrapper, "Enter"))).toEqual({
+      kind: "edge",
+      id: "edge_1",
+    });
   });
 
   it("ignores other keys, elements outside element wrappers, and wrappers without an id", () => {
     const wrapper = dom.createElement("div");
     wrapper.className = "react-flow__node";
     wrapper.setAttribute("data-id", "node_1");
-    expect(
-      selectionFromKeyboardEvent(keyboardEvent(wrapper, "Escape")),
-    ).toBeNull();
-    expect(selectionFromKeyboardEvent(keyboardEvent(wrapper, "a"))).toBeNull();
+    expect(keyboardSelectionTarget(keyboardEvent(wrapper, "Escape"))).toBeNull();
+    expect(keyboardSelectionTarget(keyboardEvent(wrapper, "a"))).toBeNull();
 
     const controlsButton = dom.createElement("button");
     expect(
-      selectionFromKeyboardEvent(keyboardEvent(controlsButton, "Enter")),
+      keyboardSelectionTarget(keyboardEvent(controlsButton, "Enter")),
     ).toBeNull();
 
     const anonymous = dom.createElement("div");
     anonymous.className = "react-flow__node";
     expect(
-      selectionFromKeyboardEvent(keyboardEvent(anonymous, "Enter")),
+      keyboardSelectionTarget(keyboardEvent(anonymous, "Enter")),
     ).toBeNull();
+  });
+});
+
+describe("applySelectionTarget", () => {
+  it("replaces the selection with the activated node or edge", () => {
+    const mixed = { nodes: ["node_1"], edges: ["edge_1"] };
+    expect(
+      applySelectionTarget(mixed, { kind: "node", id: "node_2" }, false),
+    ).toEqual({ nodes: ["node_2"], edges: [] });
+    expect(
+      applySelectionTarget(mixed, { kind: "edge", id: "edge_2" }, false),
+    ).toEqual({ nodes: [], edges: ["edge_2"] });
+  });
+
+  it("adds a focused node or edge to a selection with the additive modifier", () => {
+    const mixed = { nodes: ["node_1"], edges: ["edge_1"] };
+    expect(
+      applySelectionTarget(mixed, { kind: "node", id: "node_2" }, true),
+    ).toEqual({ nodes: ["node_1", "node_2"], edges: ["edge_1"] });
+    expect(
+      applySelectionTarget(mixed, { kind: "edge", id: "edge_2" }, true),
+    ).toEqual({ nodes: ["node_1"], edges: ["edge_1", "edge_2"] });
+  });
+
+  it("removes an already selected node or edge with the additive modifier", () => {
+    const mixed = {
+      nodes: ["node_1", "node_2"],
+      edges: ["edge_1", "edge_2"],
+    };
+    expect(
+      applySelectionTarget(mixed, { kind: "node", id: "node_2" }, true),
+    ).toEqual({ nodes: ["node_1"], edges: ["edge_1", "edge_2"] });
+    expect(
+      applySelectionTarget(mixed, { kind: "edge", id: "edge_1" }, true),
+    ).toEqual({ nodes: ["node_1", "node_2"], edges: ["edge_2"] });
   });
 });

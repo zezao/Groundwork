@@ -348,6 +348,44 @@ describe("architecture canvas", () => {
     expect(screen.getByLabelText("Label")).toHaveValue("Service");
   });
 
+  it("toggles a focused component in the selection with Ctrl/Cmd+Enter", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+    const service = await screen.findByTestId("gw-node-node_1");
+    const database = await screen.findByTestId("gw-node-node_2");
+    const databaseWrapper = database.closest(".react-flow__node");
+    expect(databaseWrapper).not.toBeNull();
+
+    fireEvent.click(service);
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+
+    // Ctrl/Cmd+Enter adds the focused Database to Service's selection.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+    });
+    expect(
+      await screen.findByRole("button", { name: "Delete 2 selected" }),
+    ).toBeInTheDocument();
+
+    // A second Ctrl/Cmd+Enter removes it again, keeping Service selected.
+    fireEvent.keyDown(databaseWrapper as Element, {
+      key: "Enter",
+      ctrlKey: true,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Delete 2 selected" }),
+    ).toBeNull();
+    expect(screen.getByLabelText("Label")).toHaveValue("Service");
+  });
+
   it("selects with the left click and adds to the selection with Ctrl+click", async () => {
     installFakeApi();
     render(<App />);

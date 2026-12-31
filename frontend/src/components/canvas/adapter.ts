@@ -331,19 +331,58 @@ export function selectionFromIds(
   return null;
 }
 
+export interface CanvasSelectionTarget {
+  kind: "node" | "edge";
+  id: string;
+}
+
 /**
- * Maps Enter/Space pressed on a focused canvas element to the application
- * selection a click would produce. React Flow makes node and edge wrappers
- * focusable and toggles its own selection flags for these keys, but the
- * Selection Inspector opens only from application-level selection, so the
- * keyboard activation is forwarded here (spec §4 canvas behavior: expose
- * accessible keyboard and selection behavior for core operations).
+ * Applies an element activation to a selection. Plain activation selects
+ * only the target; Ctrl/Cmd (additive) activation toggles it while keeping
+ * the rest of the selection. Clicks and keyboard activation share this so
+ * both stay identical.
  */
-export function selectionFromKeyboardEvent(
+export function applySelectionTarget(
+  selection: CanvasSelectionState,
+  target: CanvasSelectionTarget,
+  additive: boolean,
+): CanvasSelectionState {
+  if (target.kind === "node") {
+    if (!additive) {
+      return { nodes: [target.id], edges: [] };
+    }
+    return {
+      nodes: selection.nodes.includes(target.id)
+        ? selection.nodes.filter((id) => id !== target.id)
+        : [...selection.nodes, target.id],
+      edges: selection.edges,
+    };
+  }
+  if (!additive) {
+    return { nodes: [], edges: [target.id] };
+  }
+  return {
+    nodes: selection.nodes,
+    edges: selection.edges.includes(target.id)
+      ? selection.edges.filter((id) => id !== target.id)
+      : [...selection.edges, target.id],
+  };
+}
+
+/**
+ * Maps Enter/Space pressed on a focused canvas element to the node or edge
+ * that activation targets. React Flow makes node and edge wrappers focusable
+ * and toggles its own selection flags for these keys, but the Selection
+ * Inspector opens only from application-level selection, so callers forward
+ * the returned target (spec §4 canvas behavior: expose accessible keyboard
+ * and selection behavior for core operations). Returns null for other keys,
+ * elements outside element wrappers, and wrappers without an id.
+ */
+export function keyboardSelectionTarget(
   event: Pick<ReactKeyboardEvent<HTMLDivElement>, "key"> & {
     target: EventTarget | null;
   },
-): CanvasSelectionState | null {
+): CanvasSelectionTarget | null {
   if (event.key !== "Enter" && event.key !== " ") {
     return null;
   }
@@ -353,13 +392,13 @@ export function selectionFromKeyboardEvent(
   }
   const nodeWrapper = target.closest(".react-flow__node");
   if (nodeWrapper !== null) {
-    const nodeId = nodeWrapper.getAttribute("data-id");
-    return nodeId === null ? null : { nodes: [nodeId], edges: [] };
+    const id = nodeWrapper.getAttribute("data-id");
+    return id === null ? null : { kind: "node", id };
   }
   const edgeWrapper = target.closest(".react-flow__edge");
   if (edgeWrapper !== null) {
-    const edgeId = edgeWrapper.getAttribute("data-id");
-    return edgeId === null ? null : { nodes: [], edges: [edgeId] };
+    const id = edgeWrapper.getAttribute("data-id");
+    return id === null ? null : { kind: "edge", id };
   }
   return null;
 }

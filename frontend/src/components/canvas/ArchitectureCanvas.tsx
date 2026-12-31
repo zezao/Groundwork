@@ -22,8 +22,9 @@ import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
   EMPTY_SELECTION,
+  applySelectionTarget,
+  keyboardSelectionTarget,
   preserveEdgeSelection,
-  selectionFromKeyboardEvent,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -170,36 +171,28 @@ function CanvasInner({
    */
   const handleNodeClick = useCallback(
     (event: MouseEvent, node: CanvasNode) => {
-      if (event.ctrlKey || event.metaKey) {
-        const alreadySelected = selection.nodes.includes(node.id);
-        onSelectionChange({
-          nodes: alreadySelected
-            ? selection.nodes.filter((id) => id !== node.id)
-            : [...selection.nodes, node.id],
-          edges: selection.edges,
-        });
-        return;
-      }
-      onSelectionChange({ nodes: [node.id], edges: [] });
+      onSelectionChange(
+        applySelectionTarget(
+          selection,
+          { kind: "node", id: node.id },
+          event.ctrlKey || event.metaKey,
+        ),
+      );
     },
-    [onSelectionChange, selection.nodes, selection.edges],
+    [onSelectionChange, selection],
   );
 
   const handleEdgeClick = useCallback(
     (event: MouseEvent, edge: CanvasFlowEdge) => {
-      if (event.ctrlKey || event.metaKey) {
-        const alreadySelected = selection.edges.includes(edge.id);
-        onSelectionChange({
-          nodes: selection.nodes,
-          edges: alreadySelected
-            ? selection.edges.filter((id) => id !== edge.id)
-            : [...selection.edges, edge.id],
-        });
-        return;
-      }
-      onSelectionChange({ nodes: [], edges: [edge.id] });
+      onSelectionChange(
+        applySelectionTarget(
+          selection,
+          { kind: "edge", id: edge.id },
+          event.ctrlKey || event.metaKey,
+        ),
+      );
     },
-    [onSelectionChange, selection.nodes, selection.edges],
+    [onSelectionChange, selection],
   );
 
   const handleSelectionEnd = useCallback(() => {
@@ -214,19 +207,28 @@ function CanvasInner({
   /*
    * React Flow makes node and edge wrappers focusable and toggles its own
    * selection flags on Enter/Space, but the Selection Inspector opens only
-   * from application-level selection. Forward keyboard activation to the
-   * same selection a click produces (spec §4: expose accessible keyboard
-   * and selection behavior for core operations).
+   * from application-level selection. Forward keyboard activation through
+   * the same modifier-aware selection a click uses: plain activation selects
+   * the focused element, Ctrl/Cmd+Enter toggles it in the current selection
+   * (spec §4: expose accessible keyboard and selection behavior for core
+   * operations).
    */
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      const selection = selectionFromKeyboardEvent(event);
-      if (selection !== null) {
-        event.preventDefault();
-        onSelectionChange(selection);
+      const target = keyboardSelectionTarget(event);
+      if (target === null) {
+        return;
       }
+      event.preventDefault();
+      onSelectionChange(
+        applySelectionTarget(
+          selection,
+          target,
+          event.ctrlKey || event.metaKey,
+        ),
+      );
     },
-    [onSelectionChange],
+    [onSelectionChange, selection],
   );
 
   useEffect(() => {
