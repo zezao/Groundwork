@@ -16,9 +16,11 @@ from groundwork.catalog.profile import (
     parse_problem_profile,
 )
 from groundwork.catalog.service import DATA_DIR, get_problem
+from groundwork.deep_dives.validation import extract_quantities
 
 PAYLOAD_PATH = DATA_DIR / "url_shortener.json"
 REAL_TIME_CHAT_PAYLOAD_PATH = DATA_DIR / "real_time_chat.json"
+RATE_LIMITER_PAYLOAD_PATH = DATA_DIR / "rate_limiter.json"
 
 PUBLIC_CATALOG_FIELDS = {
     "id",
@@ -83,6 +85,73 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
     ]
 
 
+def test_bundled_catalog_contains_rate_limiter() -> None:
+    profile = get_problem("rate-limiter")
+    assert profile.title == "Rate Limiter"
+    assert profile.difficulty.value == "medium"
+    assert profile.problem_version == "1.0-draft"
+    assert profile.knowledge_profile_id == "rate-limiter-kp"
+    assert profile.knowledge_profile_version == "1.0-draft"
+    assert profile.rubric_id == "rate-limiter-rubric"
+    assert profile.rubric_version == "2.0-draft"
+    assert profile.interviewer_profile_id == "standard"
+    assert profile.interviewer_profile_version == "1"
+    assert len(profile.concerns) == 6
+    assert len(profile.rubric_criteria) == 13
+    assert {scenario.id for scenario in profile.stress_scenarios} == {
+        "SS_TRAFFIC_SURGE",
+        "SS_ABUSIVE_KEY",
+        "SS_SLOW_COUNTERS",
+    }
+    assert [section.key for section in profile.reference_solution.sections] == [
+        "placement",
+        "algorithm",
+        "shared_state",
+        "degradation",
+        "configuration",
+        "scaling",
+        "capacity",
+    ]
+    assert [entry.fixture_id for entry in profile.calibration_manifest] == [
+        "rl_strong",
+        "rl_mediocre",
+        "rl_broken",
+        "rl_unconventional",
+        "rl_adversarial",
+    ]
+    assert [
+        entry.fixture_id for entry in profile.calibration_manifest if entry.held_out
+    ] == ["rl_adversarial"]
+
+
+@pytest.mark.parametrize("problem_id", ["rate-limiter"])
+def test_stress_quantities_are_recognised_by_the_deep_dive_lint(
+    problem_id: str,
+) -> None:
+    # Plain counts (such as clients) are never checked; rates and durations are.
+    for scenario in get_problem(problem_id).stress_scenarios:
+        if scenario.unit in ("s", "ms") or scenario.unit.endswith("/s"):
+            text = f"{scenario.stressed_value:.0f} {scenario.unit}"
+            assert extract_quantities(text), scenario.id
+
+
+def test_rate_limiter_facts_allow_its_own_domain_terms() -> None:
+    # Clarification answers may name a technology term only if a fact does (spec 10.2).
+    facts = " ".join(fact.text.lower() for fact in get_problem("rate-limiter").facts)
+    assert "rate limit " in facts
+    assert "rate limiting" in facts
+
+
+@pytest.mark.parametrize("problem_id", ["rate-limiter"])
+async def test_a_session_can_start_on_each_new_problem(
+    api_client: AsyncClient, problem_id: str
+) -> None:
+    response = await api_client.post("/api/sessions", json={"problem_id": problem_id})
+
+    assert response.status_code == 201
+    assert response.json()["problem_id"] == problem_id
+
+
 def test_archived_rubric_versions_resolve_for_pinned_sessions() -> None:
     for problem_id, knowledge_profile_id, rubric_id, criteria_count in [
         ("url-shortener", "url-shortener-kp", "url-shortener-rubric", 11),
@@ -130,6 +199,18 @@ def test_real_time_chat_rejects_a_scenario_below_its_multiplier() -> None:
     with pytest.raises(CatalogValidationError) as error:
         parse_problem_profile(payload)
     assert "SS_LARGE_CHANNEL" in str(error.value)
+    assert "does not exceed baseline" in str(error.value)
+
+
+def test_rate_limiter_rejects_a_scenario_below_its_multiplier() -> None:
+    payload = _payload(RATE_LIMITER_PAYLOAD_PATH)
+    scenarios = payload["stress_scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[0]["stressed_value"] = 500_000  # baseline 100000 * declared 10x = 1000000
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "SS_TRAFFIC_SURGE" in str(error.value)
     assert "does not exceed baseline" in str(error.value)
 
 
@@ -329,12 +410,19 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     listing = await api_client.get("/api/catalog/problems")
     assert listing.status_code == 200
     payload = listing.json()
-    assert [item["id"] for item in payload] == ["real-time-chat", "url-shortener"]
+    assert [item["id"] for item in payload] == [
+        "rate-limiter",
+        "real-time-chat",
+        "url-shortener",
+    ]
     assert all(set(item) == PUBLIC_CATALOG_FIELDS for item in payload)
     assert payload[0]["public_prompt"].startswith(
-        "Design a real-time chat service where users can join channels"
+        "Design a rate limiter that protects a public API"
     )
     assert payload[1]["public_prompt"].startswith(
+        "Design a real-time chat service where users can join channels"
+    )
+    assert payload[2]["public_prompt"].startswith(
         "Design a service that turns long URLs"
     )
     for item in payload:
@@ -380,6 +468,24 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert "arch.fanout_scaling" not in chat_text
     assert "reference_solution" not in chat_text
 
+    rate_limit_detail = await api_client.get("/api/catalog/problems/rate-limiter")
+    assert rate_limit_detail.status_code == 200
+    rate_limit_body = rate_limit_detail.json()
+    assert set(rate_limit_body) == PUBLIC_CATALOG_FIELDS
+    assert rate_limit_body["id"] == "rate-limiter"
+    assert rate_limit_body["title"] == "Rate Limiter"
+    assert rate_limit_body["difficulty"] == "medium"
+    assert rate_limit_body["problem_version"] == "1.0-draft"
+    assert rate_limit_body["knowledge_profile_id"] == "rate-limiter-kp"
+    assert rate_limit_body["knowledge_profile_version"] == "1.0-draft"
+    assert rate_limit_body["rubric_id"] == "rate-limiter-rubric"
+    assert rate_limit_body["rubric_version"] == "2.0-draft"
+    rate_limit_text = rate_limit_detail.text
+    assert "Only authorized operators can change plan limits" not in rate_limit_text
+    assert "SS_TRAFFIC_SURGE" not in rate_limit_text
+    assert "arch.enforcement_accuracy" not in rate_limit_text
+    assert "reference_solution" not in rate_limit_text
+
 
 async def test_catalog_unknown_problem_is_structured_404(
     api_client: AsyncClient,
@@ -390,6 +496,10 @@ async def test_catalog_unknown_problem_is_structured_404(
 
 
 def test_catalog_data_file_is_versioned_application_data() -> None:
-    for path in (PAYLOAD_PATH, REAL_TIME_CHAT_PAYLOAD_PATH):
+    for path in (
+        PAYLOAD_PATH,
+        REAL_TIME_CHAT_PAYLOAD_PATH,
+        RATE_LIMITER_PAYLOAD_PATH,
+    ):
         assert Path(path).is_file()
         assert Path(path).parent.name == "data"

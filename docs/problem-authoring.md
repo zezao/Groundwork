@@ -8,15 +8,35 @@ Problem profiles are versioned JSON files under
 model. Drafts may live under `docs/problem-authoring/drafts/` until they are
 ready to be activated in the catalog; drafts are not loaded at runtime.
 
-The catalog currently ships two profiles:
+The catalog currently ships three profiles:
 
 - `url_shortener.json` — URL Shortener, easy, problem and knowledge profile
   versions `1.0-draft`, rubric version `2.0-draft` (ADR 0008).
 - `real_time_chat.json` — Real-Time Chat, medium, problem and knowledge
   profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored
   profile; fixture set board-reviewed 2026-12-29; ADR 0008).
+- `rate_limiter.json` — Rate Limiter, medium, problem and knowledge profile
+  versions `1.0-draft`, rubric version `2.0-draft` (agent-authored draft;
+  additional practice problem outside V1 release requirements; calibration
+  fixtures not yet authored).
 
 The third V1 problem, Distributed Lock Service, is not yet in the catalog.
+
+The Rate Limiter calibration manifest is scaffolded at
+`calibration/fixtures/rate-limiter/manifest.md`; its authorable fixture files
+are not yet authored. Every evaluation on the set is `unverified`.
+
+## Authoring check: units and terms
+
+- The Deep Dive quantity lint reads only the units listed in `_UNIT_FORMS` in
+  `backend/src/groundwork/deep_dives/validation.py`. Reuse a supported unit
+  where possible (for example `req/s`); if a problem needs a new unit, add it
+  there and add a test. Keep `allowed_quantities` and every numeric fact and
+  stress scenario in units the lint recognizes.
+- A clarification answer may name a term from
+  `backend/src/groundwork/interview/technology_terms.py` only when a declared
+  fact does. A problem about one of those terms, such as rate limiting, must
+  name it in its facts.
 
 ## Profile schema version 2
 
@@ -141,3 +161,59 @@ make calibration ARGS="validate calibration/fixtures/real-time-chat"
 make calibration ARGS="convert calibration/fixtures/real-time-chat"
 make calibration-check
 ```
+
+## Rate Limiter authoring inputs (§14.3)
+
+The Rate Limiter profile is `backend/src/groundwork/catalog/data/rate_limiter.json`.
+It is an agent-authored draft; the board has not reviewed it. It is an
+additional practice problem outside the V1 release requirements (spec §14).
+
+- **Identity and versions.** `problem_id: rate-limiter`, title `Rate Limiter`,
+  difficulty `medium`; `problem_version` and `knowledge_profile_version` are
+  `1.0-draft`, and `knowledge_profile_id` is `rate-limiter-kp`; `rubric_id` is
+  `rate-limiter-rubric` with `rubric_version` `2.0-draft` (ADR 0008);
+  interviewer profile `standard` version `1`.
+- **Public prompt.** Design a rate limiter that protects a public API by
+  restricting how many requests each API key can make. It should work across
+  many API servers, tell clients when they have exceeded their limit, and let
+  operators change plan limits without redeploying the API.
+- **Private facts and baseline anchors.** Public HTTP API on many server
+  instances; authenticated per-API-key limits; plans with limits operators can
+  change without redeploying (only authorized operators); HTTP 429 with retry
+  information; looser enforcement acceptable while limiter components are
+  unavailable; not used for billing; a limiter outage must not take the API
+  down. Numeric anchors: `F_DEFAULT_LIMIT` (10 req/s per key),
+  `F_BURST` (20 requests), `F_ACCURACY` (5 percent over-admission),
+  `F_ADDED_LATENCY` (5 ms p99), `F_AVAILABILITY` (99.99 percent),
+  `F_REQUEST_RATE` (100000 req/s across all keys), `F_HOT_KEY_RATE` (1000
+  req/s for one key), `F_ACTIVE_KEYS` (1000000 keys/day), `F_INSTANCES` (200
+  server instances), and `F_PROPAGATION` (60 s).
+- **Deliberately unspecified areas.** Counting window/refill semantics,
+  multi-region behavior, anonymous traffic limits, extra limit dimensions,
+  service-wide overload protection, remaining-allowance headers, and usage
+  reporting (`U_WINDOW_SEMANTICS`, `U_MULTI_REGION`, `U_ANONYMOUS`,
+  `U_DIMENSIONS`, `U_OVERLOAD`, `U_HEADERS`, `U_USAGE_REPORTING`).
+- **Stress scenarios (§9, §14).** `SS_TRAFFIC_SURGE` (baseline
+  `F_REQUEST_RATE`, stressed 1000000 req/s, declared minimum 10x);
+  `SS_ABUSIVE_KEY` (baseline `F_HOT_KEY_RATE`, stressed 50000 req/s, declared
+  minimum 10x); `SS_SLOW_COUNTERS` (baseline `F_ADDED_LATENCY`, stressed 200
+  ms, declared minimum 10x). The deterministic validator rejects any scenario
+  that does not exceed its baseline by its declared multiplier in the
+  baseline's unit.
+- **Concerns and rubric.** Six concerns (`counting_algorithm`,
+  `distributed_accuracy`, `limiter_outage`, `decision_latency`,
+  `counter_scaling_hot_keys`, `rule_distribution`) each carry relevance, design
+  signals, concept-level probe seeds, expected considerations, related
+  requirement/NFR areas, and rubric criterion IDs. Thirteen rubric criteria
+  cover Scoping & NFRs, Data Model & APIs, and Architecture, Enforcement &
+  Trade-offs; every criterion is covered by at least one concern.
+  `allowed_quantities` is sourced from the declared facts and stress scenarios.
+- **Reference solution.** Ordered sections `placement`, `algorithm`,
+  `shared_state`, `degradation`, `configuration`, `scaling`, and `capacity`,
+  plus alternatives and strong Deep Dive coverage.
+- **Calibration fixture manifest.** `calibration_manifest` and
+  `calibration/fixtures/rate-limiter/manifest.md` record the complete class
+  matrix (`rl_strong`, `rl_mediocre`, `rl_broken`, `rl_unconventional`, and
+  held-out `rl_adversarial`). The authorable fixture content is not yet
+  authored; the held-out fixture content lives outside the repository. Every
+  evaluation on this set is `unverified`.

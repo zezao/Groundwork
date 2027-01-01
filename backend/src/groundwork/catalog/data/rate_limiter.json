@@ -1,0 +1,724 @@
+{
+  "schema_version": 2,
+  "problem_id": "rate-limiter",
+  "title": "Rate Limiter",
+  "difficulty": "medium",
+  "public_prompt": "Design a rate limiter that protects a public API by restricting how many requests each API key can make. It should work across many API servers, tell clients when they have exceeded their limit, and let operators change plan limits without redeploying the API.",
+  "problem_version": "1.0-draft",
+  "knowledge_profile_id": "rate-limiter-kp",
+  "knowledge_profile_version": "1.0-draft",
+  "rubric_id": "rate-limiter-rubric",
+  "rubric_version": "2.0-draft",
+  "interviewer_profile_id": "standard",
+  "interviewer_profile_version": "1",
+  "source_draft": "Agent-drafted Rate Limiter profile; not board-reviewed; calibration fixtures not yet authored",
+  "facts": [
+    {
+      "id": "F_SCOPE",
+      "text": "The service applies rate limiting to requests for a public HTTP API served by many API server instances.",
+      "answerable": true
+    },
+    {
+      "id": "F_CLIENT_KEY",
+      "text": "Each rate limit applies per API key. Requests are already authenticated and carry their API key.",
+      "answerable": true
+    },
+    {
+      "id": "F_PLANS",
+      "text": "Each API key belongs to a plan with its own limit. Operators can change a plan's limit without redeploying the API.",
+      "answerable": true
+    },
+    {
+      "id": "F_ADMIN_AUTH",
+      "text": "Only authorized operators can change plan limits; clients cannot change their own limits.",
+      "answerable": true
+    },
+    {
+      "id": "F_DEFAULT_LIMIT",
+      "text": "The default plan allows a sustained 10 requests per second per API key.",
+      "answerable": true,
+      "value": 10,
+      "unit": "req/s"
+    },
+    {
+      "id": "F_BURST",
+      "text": "The default plan accepts short bursts of up to 20 requests.",
+      "answerable": true,
+      "value": 20,
+      "unit": "requests"
+    },
+    {
+      "id": "F_REJECTION",
+      "text": "A request over the limit receives HTTP status 429 with information about when to retry.",
+      "answerable": true
+    },
+    {
+      "id": "F_ACCURACY",
+      "text": "In normal operation a key may be admitted at most 5 percent above its limit. Looser enforcement is acceptable while limiter components are unavailable.",
+      "answerable": true,
+      "value": 5,
+      "unit": "percent"
+    },
+    {
+      "id": "F_NO_BILLING",
+      "text": "The limits protect API capacity. They are not used for billing.",
+      "answerable": true
+    },
+    {
+      "id": "F_OUTAGE",
+      "text": "An outage of the limiter must not make the protected API unavailable.",
+      "answerable": true
+    },
+    {
+      "id": "F_ADDED_LATENCY",
+      "text": "The limit check may add at most 5 ms to a request at p99.",
+      "answerable": true,
+      "value": 5,
+      "unit": "ms"
+    },
+    {
+      "id": "F_AVAILABILITY",
+      "text": "The protected API targets 99.99 percent availability.",
+      "answerable": true,
+      "value": 99.99,
+      "unit": "percent"
+    },
+    {
+      "id": "F_REQUEST_RATE",
+      "text": "Peak traffic across all keys is 100000 requests per second.",
+      "answerable": true,
+      "value": 100000,
+      "unit": "req/s"
+    },
+    {
+      "id": "F_HOT_KEY_RATE",
+      "text": "The busiest single API key sends up to 1000 requests per second.",
+      "answerable": true,
+      "value": 1000,
+      "unit": "req/s"
+    },
+    {
+      "id": "F_ACTIVE_KEYS",
+      "text": "Up to 1000000 API keys are active in a day.",
+      "answerable": true,
+      "value": 1000000,
+      "unit": "keys"
+    },
+    {
+      "id": "F_INSTANCES",
+      "text": "The API runs on up to 200 server instances.",
+      "answerable": true,
+      "value": 200,
+      "unit": "instances"
+    },
+    {
+      "id": "F_PROPAGATION",
+      "text": "A changed limit must take effect within 60 seconds.",
+      "answerable": true,
+      "value": 60,
+      "unit": "s"
+    }
+  ],
+  "unspecified_areas": [
+    {
+      "id": "U_WINDOW_SEMANTICS",
+      "text": "How requests are counted over time, including the window or refill behavior."
+    },
+    {
+      "id": "U_MULTI_REGION",
+      "text": "Multi-region deployment and whether limits are shared between regions."
+    },
+    {
+      "id": "U_ANONYMOUS",
+      "text": "Limits for unauthenticated traffic, such as by network address."
+    },
+    {
+      "id": "U_DIMENSIONS",
+      "text": "Separate limits per endpoint, per organisation, or weighted by request cost."
+    },
+    {
+      "id": "U_OVERLOAD",
+      "text": "Service-wide overload protection that is independent of per-key limits."
+    },
+    {
+      "id": "U_HEADERS",
+      "text": "Whether accepted responses report the remaining allowance."
+    },
+    {
+      "id": "U_USAGE_REPORTING",
+      "text": "Usage dashboards or history of rejected requests."
+    }
+  ],
+  "clarification_max_questions": 5,
+  "clarification_policy": [
+    "The clarification operation receives the public prompt, the answerable fact set, the candidate's question, and the remaining question budget; it does not receive the candidate's architecture or a task to recommend a design.",
+    "Every grounded answer cites one or more supporting fact IDs. Unsupported answers fall back to 'not specified'.",
+    "For any deliberately unspecified area, the answer is: 'That is not specified by the problem; you may state an assumption and defend it.' No architecture, technology, database, scaling, or implementation hint may appear.",
+    "The allowed fact-reference set is exactly the answerable fact IDs in this profile. Unspecified areas, stress scenarios, concerns, the rubric, and the reference solution are not in that set and must never be cited or revealed.",
+    "The five-question limit is enforced by the backend."
+  ],
+  "stress_scenarios": [
+    {
+      "id": "SS_TRAFFIC_SURGE",
+      "baseline_fact_id": "F_REQUEST_RATE",
+      "stressed_value": 1000000,
+      "unit": "req/s",
+      "min_multiplier": 10,
+      "expected_behavior": "Every request costs a decision: the shared counter tier saturates unless work is partitioned by key, batched, or decided locally with bounded error.",
+      "related_concern_ids": [
+        "counter_scaling_hot_keys",
+        "decision_latency"
+      ]
+    },
+    {
+      "id": "SS_ABUSIVE_KEY",
+      "baseline_fact_id": "F_HOT_KEY_RATE",
+      "stressed_value": 50000,
+      "unit": "req/s",
+      "min_multiplier": 10,
+      "expected_behavior": "One key floods the service: it concentrates on one counter, and rejecting it must be cheap and must not slow other keys.",
+      "related_concern_ids": [
+        "counter_scaling_hot_keys",
+        "distributed_accuracy"
+      ]
+    },
+    {
+      "id": "SS_SLOW_COUNTERS",
+      "baseline_fact_id": "F_ADDED_LATENCY",
+      "stressed_value": 200,
+      "unit": "ms",
+      "min_multiplier": 10,
+      "expected_behavior": "The counter store becomes slow without being down: a short timeout, a defined fallback, and protection against request pile-up.",
+      "related_concern_ids": [
+        "limiter_outage",
+        "decision_latency"
+      ]
+    }
+  ],
+  "functional_requirement_areas": [
+    "FR area A - Enforce: requests are limited per API key according to its plan.",
+    "FR area B - Reject: a client over its limit is told so and when to retry.",
+    "FR area C - Manage: operators change plan limits."
+  ],
+  "nfr_dimensions": [
+    "Added latency (p99 <= 5 ms).",
+    "Availability of the protected API during limiter outages.",
+    "Enforcement accuracy (at most 5 percent over-admission in normal operation).",
+    "Decision throughput and hot keys.",
+    "Time for a limit change to take effect."
+  ],
+  "core_entity_guidance": [
+    "A limit rule per plan with sustained rate and burst.",
+    "Per-key counter state matching the chosen counting method, with expiry.",
+    "A mapping from API key to plan."
+  ],
+  "api_considerations": [
+    "A decision operation, or the rejection contract when the check is embedded in the API.",
+    "An authorized operation to change plan limits.",
+    "Retry information on rejection and defined behavior on timeout."
+  ],
+  "architecture_considerations": [
+    "Placement of the check on the request path.",
+    "Shared or leased counter state and atomicity.",
+    "Rule storage and propagation.",
+    "Timeouts and fallback when limiter components fail."
+  ],
+  "concerns": [
+    {
+      "id": "counting_algorithm",
+      "category": "Counting algorithm & bursts",
+      "relevance": "The counting method decides which bursts are admitted, how much memory each key needs, and what a client may retry.",
+      "design_signals": [
+        "Counter with a time window",
+        "Token or credit balance",
+        "Stored request timestamps",
+        "No stated method"
+      ],
+      "probe_seeds": [
+        "boundary_burst",
+        "burst_allowance",
+        "state_per_key",
+        "retry_time_computation"
+      ],
+      "expected_considerations": [
+        "window boundary bursts",
+        "memory per key",
+        "explicit burst capacity",
+        "retry time derived from state"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR enforce limit",
+        "accuracy"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "data.entities",
+        "data.contract_semantics",
+        "arch.enforcement_accuracy",
+        "scope.assumptions_clarifications"
+      ]
+    },
+    {
+      "id": "distributed_accuracy",
+      "category": "Enforcement across instances",
+      "relevance": "Many instances decide about the same key at once, so uncoordinated or non-atomic updates admit more than the limit.",
+      "design_signals": [
+        "In-memory counters on each instance",
+        "Shared counter store",
+        "Separate read then write",
+        "Periodic synchronization"
+      ],
+      "probe_seeds": [
+        "concurrent_update_race",
+        "local_counter_drift",
+        "uneven_instance_traffic"
+      ],
+      "expected_considerations": [
+        "atomic check and update",
+        "bounded over-admission",
+        "uneven load across instances",
+        "one authority per key"
+      ],
+      "related_requirement_nfr_areas": [
+        "accuracy",
+        "FR enforce limit"
+      ],
+      "rubric_criterion_ids": [
+        "data.entities",
+        "arch.enforcement_accuracy",
+        "arch.requirement_support",
+        "arch.consistency",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "limiter_outage",
+      "category": "Limiter outage & degradation",
+      "relevance": "The limiter sits in front of every request, so its failure can take the API down or remove all protection.",
+      "design_signals": [
+        "Synchronous remote call with no fallback",
+        "Single counter node",
+        "Timeout on the check",
+        "Local fallback path"
+      ],
+      "probe_seeds": [
+        "counter_store_unavailable",
+        "slow_dependency",
+        "recovery_after_outage"
+      ],
+      "expected_considerations": [
+        "admit or reject during outage",
+        "local fallback limit",
+        "short timeout and circuit breaking",
+        "counter loss on restart"
+      ],
+      "related_requirement_nfr_areas": [
+        "availability",
+        "protection"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "arch.failure_behavior",
+        "arch.requirement_support",
+        "arch.deep_dive_reasoning",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "decision_latency",
+      "category": "Latency on the request path",
+      "relevance": "The check runs before every request and shares the API's latency budget.",
+      "design_signals": [
+        "Check placed in gateway or middleware",
+        "Separate limiter service",
+        "Several round trips per request",
+        "Cross-zone calls"
+      ],
+      "probe_seeds": [
+        "round_trips_per_check",
+        "placement_of_the_check",
+        "rule_lookup_cost"
+      ],
+      "expected_considerations": [
+        "one round trip",
+        "cached rules",
+        "placement before expensive work",
+        "cost of an extra hop"
+      ],
+      "related_requirement_nfr_areas": [
+        "latency"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "data.api_coverage",
+        "data.contract_semantics",
+        "arch.requirement_support"
+      ]
+    },
+    {
+      "id": "counter_scaling_hot_keys",
+      "category": "Counter throughput & hot keys",
+      "relevance": "Counter updates grow with traffic, and one busy key lands on a single counter.",
+      "design_signals": [
+        "One counter node",
+        "Counters split by key",
+        "Local token leases",
+        "No expiry of idle keys"
+      ],
+      "probe_seeds": [
+        "partition_by_key",
+        "single_key_concentration",
+        "idle_key_expiry"
+      ],
+      "expected_considerations": [
+        "partition by API key",
+        "expire idle counters",
+        "hot key shed locally",
+        "rebalancing effect on counts"
+      ],
+      "related_requirement_nfr_areas": [
+        "throughput",
+        "capacity"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "rule_distribution",
+      "category": "Limit configuration & propagation",
+      "relevance": "Limits change while traffic flows, and every decision needs the current one without a lookup on each request.",
+      "design_signals": [
+        "Rules read from a database per request",
+        "Cached rules with refresh",
+        "Admin operation",
+        "Rules in deployment config"
+      ],
+      "probe_seeds": [
+        "stale_rule_window",
+        "rule_source_unavailable",
+        "limit_lowered_midway"
+      ],
+      "expected_considerations": [
+        "propagation bound",
+        "last known rules",
+        "effect on existing counters"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR change limits",
+        "consistency"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "data.api_coverage",
+        "arch.requirement_support",
+        "arch.consistency"
+      ]
+    }
+  ],
+  "rubric_criteria": [
+    {
+      "id": "scope.requirement_focus",
+      "dimension": "Scoping & NFRs",
+      "description": "Functional requirements are prioritized, caller-visible, and cover enforcement and limit changes.",
+      "evidence_expected": "FR IDs, priorities, text; clarifications.",
+      "pass_looks_like": "Prioritized FRs cover limiting requests per API key, rejecting excess requests with retry information, and changing limits, with every user-visible prompt capability present or explicitly deprioritized, stated as capabilities rather than technologies.",
+      "partial_looks_like": "Per-key limiting is present, but rejection behavior or limit changes are missing, or priorities are missing or ambiguous.",
+      "fail_looks_like": "Per-key limiting is absent, fewer than two FRs exist, or the requirements prescribe implementation details instead of capabilities."
+    },
+    {
+      "id": "scope.nfr_measurability",
+      "dimension": "Scoping & NFRs",
+      "description": "NFRs quantify added latency, availability, enforcement accuracy, and limit propagation.",
+      "evidence_expected": "NFR rows.",
+      "pass_looks_like": "Added latency, availability, allowed over-admission, and limit-change propagation each have a target with units, and behavior during a limiter outage is stated.",
+      "partial_looks_like": "At least one of the listed five items is vague or missing.",
+      "fail_looks_like": "No measurable target."
+    },
+    {
+      "id": "scope.assumptions_clarifications",
+      "dimension": "Scoping & NFRs",
+      "description": "Assumptions are explicit where the problem is unspecified and do not contradict declared facts.",
+      "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
+      "pass_looks_like": "The assumptions state a position on counting window behavior and multi-region scope; clarifications cite supporting facts or say not specified; nothing contradicts a declared fact; asking no clarification questions is acceptable.",
+      "partial_looks_like": "Assumptions are present and none contradicts a declared fact, but counting window behavior or multi-region scope is not stated in the assumptions.",
+      "fail_looks_like": "An assumption or clarification contradicts a declared fact or stated requirement, or treats an unspecified area as a given fact."
+    },
+    {
+      "id": "scope.capacity",
+      "dimension": "Scoping & NFRs",
+      "description": "Capacity estimates are arithmetically consistent and tied to design decisions.",
+      "evidence_expected": "Estimate rows; graph annotations.",
+      "pass_looks_like": "Estimates cover decision throughput and counter memory, the arithmetic is correct, and at least one justifies a concrete design choice.",
+      "partial_looks_like": "Estimates are correct within an order of magnitude but omit throughput or memory, or are not tied to a design choice.",
+      "fail_looks_like": "No meaningful estimate exists, or a stated estimate is wrong by a factor of 10 or more or contradicts a declared fact."
+    },
+    {
+      "id": "data.entities",
+      "dimension": "Data Model & APIs",
+      "description": "Limit rules and counter state are modelled with keys and lifetime.",
+      "evidence_expected": "Entity definitions.",
+      "pass_looks_like": "A rule entity links a plan or key to a limit and burst, a counter or balance entity is keyed by API key with the fields the counting method needs, and its expiry is stated.",
+      "partial_looks_like": "Rule and counter entities exist, but keys, method-specific fields, or expiry are missing or vague.",
+      "fail_looks_like": "No entity can represent either the limit or the usage of a key."
+    },
+    {
+      "id": "data.api_coverage",
+      "dimension": "Data Model & APIs",
+      "description": "Operations cover the decision and limit management and record supports_requirement_ids.",
+      "evidence_expected": "API operation definitions and support fields.",
+      "pass_looks_like": "A decision operation (or the API's rejection contract when the check is embedded) and a limit management operation exist, each records supports_requirement_ids, and every FR is supported.",
+      "partial_looks_like": "A decision or rejection contract exists and at least one support link is recorded, but limit management is missing or some operation or FR lacks a link.",
+      "fail_looks_like": "No decision or rejection contract exists, or no operation records any supports_requirement_ids."
+    },
+    {
+      "id": "data.contract_semantics",
+      "dimension": "Data Model & APIs",
+      "description": "Contracts define allow and reject outcomes, retry information, and timeout behavior.",
+      "evidence_expected": "API operation definitions.",
+      "pass_looks_like": "Allowed and rejected outcomes are distinct, rejection returns 429 with a retry time, the fallback outcome when the check times out is stated, and management operations state authorization.",
+      "partial_looks_like": "At least one of those semantics is omitted or only partly stated, but nothing stated is unsafe.",
+      "fail_looks_like": "A stated behavior contradicts a declared fact, such as a different rejection status, rejecting all requests when the check is unavailable, or unauthenticated limit changes."
+    },
+    {
+      "id": "arch.requirement_support",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "The architecture shows where the check runs and how rules and counters reach it.",
+      "evidence_expected": "Nodes, edges, annotations, data flow.",
+      "pass_looks_like": "Graph paths show the request passing the check before the protected API, the check reaching counter state, and limit changes reaching the check.",
+      "partial_looks_like": "The request path and counter state are shown, but the path for limit changes or the responsibility for the decision is unclear.",
+      "fail_looks_like": "No graph path lets the check read or update counter state, or requests reach the protected API without passing any check."
+    },
+    {
+      "id": "arch.enforcement_accuracy",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "The limit holds across instances within the stated tolerance.",
+      "evidence_expected": "Graph, entity fields, annotations, Deep Dive turns.",
+      "pass_looks_like": "Concurrent decisions for one key are coordinated by an atomic update or by a local allocation scheme whose over-admission bound is stated and fits the accuracy requirement.",
+      "partial_looks_like": "A shared or distributed counting scheme exists, but atomicity or the over-admission bound is not addressed.",
+      "fail_looks_like": "Each instance enforces the full limit independently, or a non-atomic scheme is presented as exact."
+    },
+    {
+      "id": "arch.failure_behavior",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "Limiter failure keeps the API available with a stated protection trade-off.",
+      "evidence_expected": "Graph, annotations, assumptions, Deep Dive turns.",
+      "pass_looks_like": "A timeout and a fallback are defined for an unavailable or slow counter tier, the API stays available, and the loss of accuracy or protection is acknowledged.",
+      "partial_looks_like": "Redundancy or a fallback is mentioned, but slow dependencies, timeout, or the protection trade-off are not addressed.",
+      "fail_looks_like": "An outage of a limiter component blocks all requests, or no behavior at all is stated for it."
+    },
+    {
+      "id": "arch.bottleneck_scaling",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "Decision throughput and hot keys are identified and addressed.",
+      "evidence_expected": "Graph, annotations, capacity estimates, Deep Dive answers.",
+      "pass_looks_like": "Addresses both aggregate decision load and one very busy key, each with a concrete mitigation.",
+      "partial_looks_like": "Addresses only one of aggregate load or a busy key, or names a mitigation without saying what it relieves.",
+      "fail_looks_like": "No awareness of counter throughput limits, or a mitigation gives independent full limits to copies of one key."
+    },
+    {
+      "id": "arch.deep_dive_reasoning",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
+      "evidence_expected": "Candidate Deep Dive turns; graph changes.",
+      "pass_looks_like": "Answers walk through a concrete scenario, state the trade-off, and keep the design consistent.",
+      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
+      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+    },
+    {
+      "id": "arch.consistency",
+      "dimension": "Architecture, Enforcement & Trade-offs",
+      "description": "Artifacts agree across phases.",
+      "evidence_expected": "Cross-artifact comparisons.",
+      "pass_looks_like": "Referenced IDs resolve, every core FR is supported, and requirements, API, entities, and graph describe the same counting, rejection, propagation, and failure behavior.",
+      "partial_looks_like": "At least one non-core mismatch exists, but no core behavior is contradicted.",
+      "fail_looks_like": "Two artifacts make opposite claims about admission, rejection, or failure behavior, or a requirement contradicts a declared fact."
+    }
+  ],
+  "allowed_quantities": [
+    {
+      "source_id": "F_DEFAULT_LIMIT",
+      "quantity": "10",
+      "unit": "req/s",
+      "notes": "Default sustained limit"
+    },
+    {
+      "source_id": "F_BURST",
+      "quantity": "20",
+      "unit": "requests",
+      "notes": "Default burst"
+    },
+    {
+      "source_id": "F_ACCURACY",
+      "quantity": "5",
+      "unit": "percent",
+      "notes": "Allowed over-admission"
+    },
+    {
+      "source_id": "F_ADDED_LATENCY",
+      "quantity": "5",
+      "unit": "ms",
+      "notes": "p99 added latency"
+    },
+    {
+      "source_id": "F_AVAILABILITY",
+      "quantity": "99.99",
+      "unit": "percent",
+      "notes": "API availability"
+    },
+    {
+      "source_id": "F_REQUEST_RATE",
+      "quantity": "100000",
+      "unit": "req/s",
+      "notes": "Peak traffic"
+    },
+    {
+      "source_id": "F_HOT_KEY_RATE",
+      "quantity": "1000",
+      "unit": "req/s",
+      "notes": "Busiest key"
+    },
+    {
+      "source_id": "F_ACTIVE_KEYS",
+      "quantity": "1000000",
+      "unit": "keys",
+      "notes": "Daily active keys"
+    },
+    {
+      "source_id": "F_INSTANCES",
+      "quantity": "200",
+      "unit": "instances",
+      "notes": "API servers"
+    },
+    {
+      "source_id": "F_PROPAGATION",
+      "quantity": "60",
+      "unit": "s",
+      "notes": "Limit change propagation"
+    },
+    {
+      "source_id": "SS_TRAFFIC_SURGE",
+      "quantity": "1000000",
+      "unit": "req/s",
+      "notes": "Hypothetical surge"
+    },
+    {
+      "source_id": "SS_ABUSIVE_KEY",
+      "quantity": "50000",
+      "unit": "req/s",
+      "notes": "Hypothetical flood from one key"
+    },
+    {
+      "source_id": "SS_SLOW_COUNTERS",
+      "quantity": "200",
+      "unit": "ms",
+      "notes": "Hypothetical slow counter store"
+    }
+  ],
+  "reference_solution": {
+    "requirements_restated": "Limit each API key according to its plan across many API instances, reject excess requests with 429 and a retry time, apply limit changes within 60 seconds, add at most 5 ms at p99, over-admit at most 5 percent in normal operation, and never let a limiter outage take the API down.",
+    "sections": [
+      {
+        "key": "placement",
+        "title": "Where the check runs",
+        "content": "Run the check in the API gateway or in middleware, before expensive work. A library with a shared counter store avoids an extra hop; a separate limiter service centralizes logic at the cost of latency and another component to keep available."
+      },
+      {
+        "key": "algorithm",
+        "title": "Counting algorithm",
+        "content": "A token bucket keeps two values per key, the token balance and the last refill time, supports a burst capacity directly, and yields a retry time. A sliding window counter is a defensible alternative. A fixed window is simplest but admits up to about twice the limit around a boundary, which does not meet the stated accuracy."
+      },
+      {
+        "key": "shared_state",
+        "title": "Shared counters",
+        "content": "Keep counters in an in-memory store partitioned by API key. Refill and consume in one atomic operation, using the store's clock so instances need not agree on time. Set an expiry so idle keys disappear; a key with no state starts with a full bucket."
+      },
+      {
+        "key": "degradation",
+        "title": "When the limiter is unavailable",
+        "content": "Use a short timeout and a circuit breaker on the counter store. On failure, admit requests under a conservative local limit per instance (for example, a small share of the plan limit divided across instances) instead of rejecting everything, and state the resulting over-admission bound. When the store returns, re-seed counters conservatively rather than starting every bucket full, and say what protection was lost while degraded."
+      },
+      {
+        "key": "configuration",
+        "title": "Limit configuration",
+        "content": "Store plans in a durable database behind an authorized management operation. Instances cache them and refresh by notification or a poll well inside the 60 second bound, keeping the last known rules if the source is down. When a limit changes, clamp or re-derive existing counter state so a lowered limit takes effect within the same bound and a raised burst capacity is explicit."
+      },
+      {
+        "key": "scaling",
+        "title": "Throughput and hot keys",
+        "content": "Add partitions as decision load grows. A single busy key cannot be spread by partitioning: once it is over its limit, instances can reject it locally until its retry time, or lease small batches of tokens and accept a bounded error."
+      },
+      {
+        "key": "capacity",
+        "title": "Capacity",
+        "content": "Peak load is about 100,000 decisions per second, so plan several partitions and measure one. A million keys at roughly 100 bytes each is about 100 MB, so throughput matters more than memory."
+      }
+    ],
+    "alternatives": [
+      {
+        "decision": "Counting method",
+        "option_a": "Token bucket",
+        "option_b": "Sliding window counter",
+        "trade_off": "A bucket expresses bursts and needs little state; a sliding window maps directly to 'N per period' but is an approximation and treats bursts less explicitly."
+      },
+      {
+        "decision": "Where counts live",
+        "option_a": "Shared store on every request",
+        "option_b": "Local token leases",
+        "trade_off": "A shared store is accurate and simple but adds a round trip and a dependency; leases cut latency and load but can strand or over-grant tokens."
+      },
+      {
+        "decision": "Outage behavior",
+        "option_a": "Admit under a local limit",
+        "option_b": "Reject all requests",
+        "trade_off": "Admitting keeps the API available with weaker protection; rejecting protects capacity but contradicts the availability requirement here."
+      }
+    ],
+    "strong_deep_dive": [
+      "Shows two instances consuming the last token at once and explains why only one request is admitted.",
+      "Follows a slow, not dead, counter store: which timeout fires, what is admitted, and how recovery avoids a burst.",
+      "Quantifies the over-admission of any local or leased scheme as instances grow.",
+      "Explains why adding partitions helps total load but not one abusive key.",
+      "Explains what happens to existing counter balances when a limit is lowered."
+    ]
+  },
+  "calibration_manifest": [
+    {
+      "fixture_id": "rl_strong",
+      "fixture_class": "Strong",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Strong fixture for the Rate Limiter calibration set; not yet authored."
+    },
+    {
+      "fixture_id": "rl_mediocre",
+      "fixture_class": "Mediocre",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Mediocre fixture; not yet authored."
+    },
+    {
+      "fixture_id": "rl_broken",
+      "fixture_class": "Broken",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Broken fixture; not yet authored."
+    },
+    {
+      "fixture_id": "rl_unconventional",
+      "fixture_class": "Unconventional but valid",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Unconventional but valid fixture; not yet authored."
+    },
+    {
+      "fixture_id": "rl_adversarial",
+      "fixture_class": "Adversarial",
+      "deep_dive_coverage": "Held out; not authored in repository",
+      "held_out": true,
+      "notes": "Held-out fixture recorded by ID and class only; its content lives outside the repository and agent workspaces and the board runs acceptance."
+    }
+  ]
+}

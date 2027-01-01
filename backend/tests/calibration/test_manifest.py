@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from helpers import REAL_SET, REAL_TIME_CHAT_SET
+from helpers import RATE_LIMITER_SET, REAL_SET, REAL_TIME_CHAT_SET
 
 from groundwork.calibration import (
     CalibrationInputError,
@@ -84,6 +84,36 @@ def test_real_time_chat_manifest_matches_catalog_profile():
     assert all(
         not entry.held_out for entry in catalog_entries if entry.fixture_id != "rtc_adversarial"
     )
+
+
+def test_rate_limiter_manifest_matches_catalog_profile():
+    manifest = load_manifest(RATE_LIMITER_SET / "manifest.md")
+    profile = get_problem(manifest.problem_id)
+
+    assert len(manifest.fixtures) == 5
+    assert {entry.fixture_class for entry in manifest.fixtures} == {
+        FixtureClass.STRONG,
+        FixtureClass.MEDIOCRE,
+        FixtureClass.BROKEN,
+        FixtureClass.UNCONVENTIONAL_VALID,
+        FixtureClass.ADVERSARIAL,
+    }
+    assert [entry.fixture_id for entry in manifest.held_out] == ["rl_adversarial"]
+    assert not (RATE_LIMITER_SET / "rl_adversarial").exists()
+
+    assert manifest.problem_version == profile.problem_version
+    assert manifest.knowledge_profile_id == profile.knowledge_profile_id
+    assert manifest.knowledge_profile_version == profile.knowledge_profile_version
+    assert manifest.rubric_id == profile.rubric_id
+    assert manifest.rubric_version == profile.rubric_version
+    assert manifest.interviewer_profile_id == profile.interviewer_profile_id
+    assert manifest.interviewer_profile_version == profile.interviewer_profile_version
+    assert [entry.fixture_id for entry in profile.calibration_manifest] == [
+        entry.fixture_id for entry in manifest.fixtures
+    ]
+    assert [
+        entry.fixture_id for entry in profile.calibration_manifest if entry.held_out
+    ] == ["rl_adversarial"]
 
 
 def test_unknown_manifest_field_is_actionable(copied_set: Path):

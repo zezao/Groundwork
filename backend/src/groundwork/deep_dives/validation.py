@@ -182,6 +182,12 @@ _UNIT_FORMS: dict[str, str] = {
     "click_events/day": "click_events/day",
     "click event per day": "click_events/day",
     "click events per day": "click_events/day",
+    "request": "requests",
+    "requests": "requests",
+    "key": "keys",
+    "keys": "keys",
+    "instance": "instances",
+    "instances": "instances",
     "x": "x",
     "\u00d7": "x",
 }
