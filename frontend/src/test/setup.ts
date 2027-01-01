@@ -56,6 +56,26 @@ if (typeof window.ResizeObserver === "undefined") {
 }
 
 /*
+ * React Flow's updateNodeInternals reads the viewport zoom through
+ * DOMMatrixReadOnly, which jsdom does not implement. A minimal stand-in lets
+ * handle re-measurement run in tests without throwing a late rAF error.
+ */
+if (typeof window.DOMMatrixReadOnly === "undefined") {
+  class DOMMatrixReadOnlyMock {
+    readonly m22: number;
+
+    constructor(transform?: string) {
+      const scale = /scale\(([-\d.]+)\)/.exec(transform ?? "");
+      this.m22 = scale === null ? 1 : Number(scale[1]);
+    }
+  }
+  Object.defineProperty(window, "DOMMatrixReadOnly", {
+    configurable: true,
+    value: DOMMatrixReadOnlyMock,
+  });
+}
+
+/*
  * Component tests must not make real network calls. Tests that exercise the
  * catalog/session/clarification API replace `globalThis.fetch` with a stub
  * (see `src/test/fakeApi.ts`); everything else stays in the loading state.

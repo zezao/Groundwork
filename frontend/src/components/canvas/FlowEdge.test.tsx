@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { GraphEdge } from "../../contracts";
 import type { CanvasFlowEdge } from "./adapter";
+import {
+  CanvasSpotlightContext,
+  type CanvasSpotlight,
+} from "./canvasSpotlight";
 import { FlowEdge } from "./FlowEdge";
 
 vi.mock("@xyflow/react", async (importOriginal) => {
@@ -30,13 +34,12 @@ const edge: GraphEdge = {
 function renderEdge(
   overrides: Partial<GraphEdge> = {},
   dataOverrides: Partial<CanvasFlowEdge["data"]> = {},
+  spotlight: CanvasSpotlight | null = null,
 ) {
   const data: CanvasFlowEdge["data"] = {
     edge: { ...edge, ...overrides },
     highlighted: false,
-    parallelOffset: 0,
-    labelOffset: 0,
-    laneNormal: null,
+    labelPlacement: null,
     ...dataOverrides,
   };
   const props = {
@@ -51,9 +54,11 @@ function renderEdge(
     targetPosition: Position.Left,
   } as EdgeProps<CanvasFlowEdge>;
   return render(
-    <svg>
-      <FlowEdge {...props} />
-    </svg>,
+    <CanvasSpotlightContext.Provider value={spotlight}>
+      <svg>
+        <FlowEdge {...props} />
+      </svg>
+    </CanvasSpotlightContext.Provider>,
   );
 }
 
@@ -104,33 +109,77 @@ describe("FlowEdge hover details", () => {
     expect(screen.queryByText("Purpose")).toBeNull();
   });
 
-  it("anchors unlabeled hover details at the drawn midpoint, not the label lane", () => {
-    renderEdge(
-      { purpose: "Replicate writes" },
-      { parallelOffset: -22, labelOffset: -44 },
-    );
+  it("anchors unlabeled hover details at the drawn midpoint", () => {
+    renderEdge({ purpose: "Replicate writes" });
     fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
     const popover = screen
       .getByText("Purpose")
       .closest('div[aria-hidden="true"]');
     expect(popover).not.toBeNull();
     expect((popover as HTMLElement).style.transform).toBe(
-      "translate(-50%, 0) translate(100px, -12.5px)",
+      "translate(-50%, 0) translate(100px, 4px)",
     );
   });
 
-  it("keeps labeled hover details below the label chip's lane anchor", () => {
-    renderEdge(
-      { label: "Publish", purpose: "Fan-out" },
-      { parallelOffset: -22, labelOffset: -44 },
-    );
+  it("keeps labeled hover details below the label chip", () => {
+    renderEdge({ label: "Publish", purpose: "Fan-out" });
     fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
     const popover = screen
       .getByText("Purpose")
       .closest('div[aria-hidden="true"]');
     expect(popover).not.toBeNull();
     expect((popover as HTMLElement).style.transform).toBe(
-      "translate(-50%, 0) translate(100px, -28px)",
+      "translate(-50%, 0) translate(100px, 4px)",
     );
+  });
+
+  it("uses the collision-adjusted label placement and anchors details under it", () => {
+    renderEdge(
+      { label: "Publish", purpose: "Fan-out" },
+      { labelPlacement: { x: 120, y: -40 } },
+    );
+    expect(screen.getByText("Publish").style.transform).toBe(
+      "translate(-50%, -50%) translate(120px, -40px)",
+    );
+    fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
+    const popover = screen
+      .getByText("Purpose")
+      .closest('div[aria-hidden="true"]');
+    expect((popover as HTMLElement).style.transform).toBe(
+      "translate(-50%, 0) translate(120px, -22px)",
+    );
+  });
+
+  it("dims an edge outside the spotlight while keeping it interactive", () => {
+    renderEdge(
+      { label: "Publish", purpose: "Fan-out" },
+      {},
+      {
+        nodes: new Set(["node_1", "node_2"]),
+        edges: new Set(["edge_other"]),
+      },
+    );
+    expect(screen.getByTestId("gw-edge-hit-edge_1")).toHaveAttribute(
+      "data-dimmed",
+      "true",
+    );
+    expect(screen.getByText("Publish").style.opacity).toBe("0.95");
+    fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
+    expect(screen.getByText("Purpose")).toBeInTheDocument();
+  });
+
+  it("keeps a spotlighted edge at full strength", () => {
+    renderEdge(
+      { label: "Publish" },
+      {},
+      {
+        nodes: new Set(["node_1", "node_2"]),
+        edges: new Set(["edge_1"]),
+      },
+    );
+    expect(screen.getByTestId("gw-edge-hit-edge_1")).not.toHaveAttribute(
+      "data-dimmed",
+    );
+    expect(screen.getByText("Publish").style.opacity).toBe("1");
   });
 });

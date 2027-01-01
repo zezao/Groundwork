@@ -1,5 +1,10 @@
-import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { useState } from "react";
+import {
+  Handle,
+  Position,
+  useUpdateNodeInternals,
+  type NodeProps,
+} from "@xyflow/react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/cn";
 import { displayRole, rolePaletteTone } from "../../lib/graph";
@@ -8,7 +13,9 @@ import {
   targetHandleId,
   type CanvasNode,
   type HandleSide,
+  type PortHandle,
 } from "./adapter";
+import { useCanvasSpotlight } from "./canvasSpotlight";
 import { HoverDetailsPopover } from "./HoverDetailsPopover";
 import { RoleGlyph } from "./RoleGlyph";
 
@@ -19,12 +26,30 @@ const POSITIONS: Record<HandleSide, Position> = {
   bottom: Position.Bottom,
 };
 
-const HIDDEN_SOURCE_SIDES: HandleSide[] = ["left", "top", "bottom"];
-const HIDDEN_TARGET_SIDES: HandleSide[] = ["right", "top", "bottom"];
+function portStyle(port: PortHandle): { top?: string; left?: string } {
+  if (port.side === "left" || port.side === "right") {
+    return { top: `${port.offset * 100}%` };
+  }
+  return { left: `${port.offset * 100}%` };
+}
 
 export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
-  const { node, highlighted } = data;
+  const { node, highlighted, ports } = data;
+  const spotlight = useCanvasSpotlight();
+  const dimmed = spotlight !== null && !spotlight.nodes.has(node.id);
+  const updateNodeInternals = useUpdateNodeInternals();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const portsKey = ports
+    .map((port) => `${port.type}:${port.id}:${port.offset}`)
+    .join("|");
+  const previousPortsKey = useRef(portsKey);
+  useEffect(() => {
+    if (previousPortsKey.current === portsKey) {
+      return;
+    }
+    previousPortsKey.current = portsKey;
+    updateNodeInternals(id);
+  }, [id, portsKey, updateNodeInternals]);
   const annotations = node.annotations
     .map((annotation) => annotation.trim())
     .filter((annotation) => annotation.length > 0);
@@ -32,10 +57,18 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
     <div
       data-testid={`gw-node-${id}`}
       data-highlighted={highlighted ? "true" : undefined}
+      data-dimmed={dimmed ? "true" : undefined}
       onMouseEnter={() => setDetailsOpen(true)}
       onMouseLeave={() => setDetailsOpen(false)}
       className={cn(
-        "relative w-52 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
+        "relative w-52 rounded-lg px-3 py-2 motion-state",
+        /*
+         * Dimmed cards blend into the canvas tone; 90% keeps all text at or
+         * above the 4.5:1 contrast floor in both themes.
+         */
+        dimmed
+          ? "bg-surface-container-low opacity-90"
+          : "bg-surface-container-lowest",
         selected
           ? "border border-primary shadow-md ring-4 ring-primary/15"
           : highlighted
@@ -43,25 +76,15 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
             : "border border-outline-variant",
       )}
     >
-      {HIDDEN_TARGET_SIDES.map((side) => (
+      {ports.map((port) => (
         <Handle
-          key={`target-${side}`}
-          type="target"
-          id={targetHandleId(side)}
-          position={POSITIONS[side]}
+          key={port.id}
+          type={port.type}
+          id={port.id}
+          position={POSITIONS[port.side]}
           isConnectable={false}
           className="gw-handle gw-handle-hidden"
-          aria-hidden="true"
-        />
-      ))}
-      {HIDDEN_SOURCE_SIDES.map((side) => (
-        <Handle
-          key={`source-${side}`}
-          type="source"
-          id={sourceHandleId(side)}
-          position={POSITIONS[side]}
-          isConnectable={false}
-          className="gw-handle gw-handle-hidden"
+          style={portStyle(port)}
           aria-hidden="true"
         />
       ))}

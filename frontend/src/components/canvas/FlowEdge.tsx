@@ -10,6 +10,7 @@ import {
   edgeStrokeColor,
   type CanvasFlowEdge,
 } from "./adapter";
+import { useCanvasSpotlight } from "./canvasSpotlight";
 import { edgePath } from "./edgeGeometry";
 import {
   HoverDetailsPopover,
@@ -29,10 +30,12 @@ export function FlowEdge({
   markerEnd,
 }: EdgeProps<CanvasFlowEdge>) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const spotlight = useCanvasSpotlight();
   const edge = data?.edge;
   if (edge === undefined) {
     return null;
   }
+  const dimmed = spotlight !== null && !spotlight.edges.has(edge.id);
   const highlighted = data?.highlighted === true;
   const pattern = edge.interaction_pattern;
   const color = edgeStrokeColor(Boolean(selected), highlighted, pattern);
@@ -55,16 +58,18 @@ export function FlowEdge({
     targetY,
     sourcePosition,
     targetPosition,
-    laneOffset: data?.parallelOffset ?? 0,
-    labelOffset: data?.labelOffset ?? 0,
-    laneNormal: data?.laneNormal ?? undefined,
   });
+  const labelCenter = data?.labelPlacement ?? {
+    x: labelX,
+    y: labelY - 14,
+  };
   /*
    * Details sit below the label chip when the edge has one; unlabeled edges
    * anchor at the drawn curve's midpoint instead of the label lane, which is
    * re-ranked for parallel edges and can sit far from the actual line.
    */
-  const detailsAnchorY = edge.label ? labelY : midY;
+  const detailsX = edge.label ? labelCenter.x : labelX;
+  const detailsTopY = edge.label ? labelCenter.y + 18 : midY + 4;
 
   const labelClasses =
     selected === true
@@ -82,7 +87,7 @@ export function FlowEdge({
           stroke="var(--gw-inverse-primary)"
           strokeWidth={8}
           strokeLinecap="round"
-          opacity={0.55}
+          opacity={dimmed ? 0.12 : 0.55}
           aria-hidden="true"
         />
       ) : null}
@@ -96,6 +101,7 @@ export function FlowEdge({
           strokeWidth: selected || highlighted ? 2.4 : 1.8,
           strokeDasharray: edgeDashArray(pattern),
           strokeLinecap: pattern === "streaming" ? "round" : undefined,
+          opacity: dimmed ? 0.18 : 1,
         }}
       />
       {/*
@@ -106,6 +112,7 @@ export function FlowEdge({
       <path
         d={path}
         data-testid={`gw-edge-hit-${id}`}
+        data-dimmed={dimmed ? "true" : undefined}
         fill="none"
         stroke="transparent"
         strokeWidth={20}
@@ -121,12 +128,17 @@ export function FlowEdge({
       {edge.label ? (
         <EdgeLabelRenderer>
           <div
+            data-dimmed={dimmed ? "true" : undefined}
             className={`pointer-events-none absolute whitespace-nowrap font-mono text-mono-sm ${labelClasses}`}
             style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${
-                labelY - 14
-              }px)`,
+              transform: `translate(-50%, -50%) translate(${labelCenter.x}px, ${labelCenter.y}px)`,
               color: selected ? undefined : color,
+              /*
+               * Keep label text at or above 4.5:1 in both themes; the stroke,
+               * marker, and selected halo carry the stronger dimming.
+               */
+              opacity: dimmed ? 0.95 : 1,
+              zIndex: dimmed ? 0 : 2,
             }}
           >
             {edge.label}
@@ -139,9 +151,7 @@ export function FlowEdge({
             sections={sections}
             className="w-64"
             style={{
-              transform: `translate(-50%, 0) translate(${labelX}px, ${
-                detailsAnchorY + 4
-              }px)`,
+              transform: `translate(-50%, 0) translate(${detailsX}px, ${detailsTopY}px)`,
             }}
           />
         </EdgeLabelRenderer>

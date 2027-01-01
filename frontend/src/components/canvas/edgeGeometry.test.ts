@@ -2,9 +2,14 @@ import { getBezierPath, Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 
 import {
+  EDGE_LABEL_CHAR_WIDTH,
+  EDGE_LABEL_HEIGHT,
   PARALLEL_EDGE_SPACING,
   edgePath,
+  labelRect,
   parallelLaneOffset,
+  placeEdgeLabels,
+  type EdgeLabelRequest,
 } from "./edgeGeometry";
 
 const horizontalEdge = {
@@ -253,5 +258,92 @@ describe("edge geometry", () => {
     const readBox = labelBox("Read link", readLane);
     const writeBox = labelBox("Write link", writeLane);
     expect(boxesOverlap(readBox, writeBox)).toBe(false);
+  });
+});
+
+describe("label placement", () => {
+  const request = (
+    id: string,
+    label: string,
+    overrides: Partial<EdgeLabelRequest> = {},
+  ): EdgeLabelRequest => ({
+    id,
+    label,
+    ...horizontalEdge,
+    ...overrides,
+  });
+
+  function placedBox(label: string, anchor: { x: number; y: number }) {
+    const rect = labelRect(label, anchor);
+    return {
+      ...rect,
+      width: rect.right - rect.left,
+      height: rect.bottom - rect.top,
+    };
+  }
+
+  it("keeps the default anchor when nothing is in the way", () => {
+    const geometry = edgePath(horizontalEdge);
+    const placements = placeEdgeLabels([request("edge_1", "Read link")], []);
+    expect(placements.get("edge_1")).toEqual({
+      x: geometry.labelX,
+      y: geometry.labelY - 14,
+    });
+  });
+
+  it("separates labels whose default anchors collide", () => {
+    const placements = placeEdgeLabels(
+      [request("edge_2", "Write link"), request("edge_1", "Read link")],
+      [],
+    );
+    const first = placements.get("edge_1");
+    const second = placements.get("edge_2");
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    const firstBox = placedBox("Read link", first as { x: number; y: number });
+    const secondBox = placedBox("Write link", second as { x: number; y: number });
+    expect(firstBox.left < secondBox.right && secondBox.left < firstBox.right && firstBox.top < secondBox.bottom && secondBox.top < firstBox.bottom).toBe(false);
+  });
+
+  it("moves a label out of a node card covering its default anchor", () => {
+    const obstacle = { x: 250, y: 100, width: 120, height: 90 };
+    const placements = placeEdgeLabels(
+      [request("edge_1", "Read link")],
+      [obstacle],
+    );
+    const anchor = placements.get("edge_1");
+    expect(anchor).toBeDefined();
+    const box = placedBox("Read link", anchor as { x: number; y: number });
+    const overlapsNode =
+      box.left < obstacle.x + obstacle.width &&
+      obstacle.x < box.right &&
+      box.top < obstacle.y + obstacle.height &&
+      obstacle.y < box.bottom;
+    expect(overlapsNode).toBe(false);
+    const defaultGeometry = edgePath(horizontalEdge);
+    expect(anchor).not.toEqual({
+      x: defaultGeometry.labelX,
+      y: defaultGeometry.labelY - 14,
+    });
+  });
+
+  it("is deterministic regardless of request order", () => {
+    const requests = [
+      request("edge_2", "Write link"),
+      request("edge_1", "Read link"),
+    ];
+    const forward = placeEdgeLabels(requests, []);
+    const reversed = placeEdgeLabels([...requests].reverse(), []);
+    expect([...forward.entries()]).toEqual([...reversed.entries()]);
+    expect(forward.get("edge_1")).not.toEqual(forward.get("edge_2"));
+  });
+
+  it("uses realistic monospace label bounds", () => {
+    expect(EDGE_LABEL_CHAR_WIDTH).toBeGreaterThan(0);
+    expect(EDGE_LABEL_HEIGHT).toBeGreaterThan(0);
+    const rect = labelRect("Read link", { x: 10, y: 20 });
+    expect(rect.right - rect.left).toBeGreaterThanOrEqual(
+      "Read link".length * EDGE_LABEL_CHAR_WIDTH,
+    );
   });
 });
