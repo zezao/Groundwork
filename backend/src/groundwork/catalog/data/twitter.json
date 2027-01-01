@@ -1,0 +1,768 @@
+{
+  "schema_version": 2,
+  "problem_id": "twitter",
+  "title": "Twitter Timeline",
+  "difficulty": "medium",
+  "public_prompt": "Design a Twitter-like service where users post short text tweets, follow other accounts, and read a home timeline of the newest tweets from everyone they follow. Reading the timeline should stay fast at scale, and posting should stay fast even for accounts with millions of followers.",
+  "problem_version": "1.0-draft",
+  "knowledge_profile_id": "twitter-kp",
+  "knowledge_profile_version": "1.0-draft",
+  "rubric_id": "twitter-rubric",
+  "rubric_version": "2.0-draft",
+  "interviewer_profile_id": "standard",
+  "interviewer_profile_version": "1",
+  "source_draft": "Agent-drafted Twitter Timeline profile; not board-reviewed; calibration fixtures not yet authored",
+  "facts": [
+    {
+      "id": "F_SCOPE",
+      "text": "The service covers three user capabilities: posting text tweets, following and unfollowing other accounts, and reading the home timeline of the most recent tweets from the accounts the user follows.",
+      "answerable": true
+    },
+    {
+      "id": "F_TEXT_ONLY",
+      "text": "Tweets are UTF-8 text only. Photos, video, polls, and other media attachments are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_TIMELINE_ORDER",
+      "text": "The home timeline is strictly reverse-chronological: the newest tweet comes first. Ranking or algorithmic ordering is out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_OUT_OF_SCOPE",
+      "text": "Search, direct messages, notifications, likes, reposts, replies, ads, recommendations, and analytics are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_NO_EDIT",
+      "text": "A tweet cannot be edited after posting. Deleting tweets is out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_IDENTITY",
+      "text": "An existing identity service handles accounts, login, and authentication. Profile and identity management are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_FOLLOW_EFFECT",
+      "text": "Following an account adds that account's recent tweets to the follower's home timeline, and unfollowing removes that account's tweets from it.",
+      "answerable": true
+    },
+    {
+      "id": "F_TWEET_LENGTH",
+      "text": "A tweet is at most 280 characters long.",
+      "answerable": true,
+      "value": 280,
+      "unit": "characters"
+    },
+    {
+      "id": "F_TIMELINE_PAGE",
+      "text": "One home timeline request returns up to 100 recent tweets.",
+      "answerable": true,
+      "value": 100,
+      "unit": "tweets"
+    },
+    {
+      "id": "F_READ_LATENCY",
+      "text": "Reading the home timeline takes at most 200 ms at p99, not counting client rendering.",
+      "answerable": true,
+      "value": 200,
+      "unit": "ms"
+    },
+    {
+      "id": "F_POST_LATENCY",
+      "text": "Posting a tweet is acknowledged within 100 ms at p99.",
+      "answerable": true,
+      "value": 100,
+      "unit": "ms"
+    },
+    {
+      "id": "F_VISIBILITY_LAG",
+      "text": "A tweet may take up to 10 seconds from posting to appearing in a follower's home timeline.",
+      "answerable": true,
+      "value": 10,
+      "unit": "s"
+    },
+    {
+      "id": "F_ACTIVE_USERS",
+      "text": "Up to 100000000 users are active in a day.",
+      "answerable": true,
+      "value": 100000000,
+      "unit": "users"
+    },
+    {
+      "id": "F_AVG_FOLLOWS",
+      "text": "The average user follows about 100 accounts.",
+      "answerable": true,
+      "value": 100,
+      "unit": "accounts"
+    },
+    {
+      "id": "F_MAX_FOLLOWS",
+      "text": "A user may follow at most 5000 accounts.",
+      "answerable": true,
+      "value": 5000,
+      "unit": "accounts"
+    },
+    {
+      "id": "F_CELEBRITY_FOLLOWERS",
+      "text": "The most-followed accounts have up to 10000000 followers.",
+      "answerable": true,
+      "value": 10000000,
+      "unit": "followers"
+    },
+    {
+      "id": "F_TWEET_RATE",
+      "text": "Peak posting traffic is 10000 tweets per second.",
+      "answerable": true,
+      "value": 10000,
+      "unit": "tweets/s"
+    },
+    {
+      "id": "F_READ_RATE",
+      "text": "Peak home timeline reads are 200000 per second.",
+      "answerable": true,
+      "value": 200000,
+      "unit": "timeline_reads/s"
+    },
+    {
+      "id": "F_AVAILABILITY",
+      "text": "The timeline read path targets 99.9 percent availability.",
+      "answerable": true,
+      "value": 99.9,
+      "unit": "percent"
+    },
+    {
+      "id": "F_TWEET_BYTES",
+      "text": "A stored tweet record, including identifiers and metadata, is about 200 bytes.",
+      "answerable": true,
+      "value": 200,
+      "unit": "bytes"
+    }
+  ],
+  "unspecified_areas": [
+    {
+      "id": "U_MULTI_REGION",
+      "text": "Whether the service runs in one region or several, and how that affects timeline locality."
+    },
+    {
+      "id": "U_RETENTION",
+      "text": "How long tweets and precomputed timeline state are retained."
+    },
+    {
+      "id": "U_PAGINATION",
+      "text": "How paging past the first home timeline page behaves."
+    },
+    {
+      "id": "U_BACKFILL_DEPTH",
+      "text": "How many past tweets a newly followed account contributes to the home timeline."
+    },
+    {
+      "id": "U_MODERATION",
+      "text": "Spam filtering, moderation, and visibility rules for tweets."
+    },
+    {
+      "id": "U_INACTIVE_USERS",
+      "text": "Whether timelines are kept warm for users who have not opened the service recently."
+    }
+  ],
+  "clarification_max_questions": 5,
+  "clarification_policy": [
+    "The clarification operation receives the public prompt, the answerable fact set, the candidate's question, and the remaining question budget; it does not receive the candidate's architecture or a task to recommend a design.",
+    "Every grounded answer cites one or more supporting fact IDs. Unsupported answers fall back to 'not specified'.",
+    "For any deliberately unspecified area, the answer is: 'That is not specified by the problem; you may state an assumption and defend it.' No architecture, technology, database, scaling, or implementation hint may appear.",
+    "The allowed fact-reference set is exactly the answerable fact IDs in this profile. Unspecified areas, stress scenarios, concerns, the rubric, and the reference solution are not in that set and must never be cited or revealed.",
+    "The five-question limit is enforced by the backend."
+  ],
+  "stress_scenarios": [
+    {
+      "id": "SS_CELEBRITY_BLAST",
+      "baseline_fact_id": "F_CELEBRITY_FOLLOWERS",
+      "stressed_value": 100000000,
+      "unit": "followers",
+      "min_multiplier": 10,
+      "expected_behavior": "One post must reach every active user: unconditional fan-out on write turns a single write into a hundred million timeline inserts, so very-large-audience posts need a different path and normal posts must not starve behind them.",
+      "related_concern_ids": [
+        "celebrity_fanout",
+        "fanout_pipeline_backpressure"
+      ]
+    },
+    {
+      "id": "SS_READ_SPIKE",
+      "baseline_fact_id": "F_READ_RATE",
+      "stressed_value": 2000000,
+      "unit": "timeline_reads/s",
+      "min_multiplier": 10,
+      "expected_behavior": "The read path and timeline cache tier carry ten times the traffic: cache misses that rebuild a timeline from the follow graph and tweet storage dominate the read latency budget.",
+      "related_concern_ids": [
+        "timeline_read_latency",
+        "timeline_build_strategy"
+      ]
+    },
+    {
+      "id": "SS_POST_STORM",
+      "baseline_fact_id": "F_TWEET_RATE",
+      "stressed_value": 100000,
+      "unit": "tweets/s",
+      "min_multiplier": 10,
+      "expected_behavior": "Posting traffic grows tenfold: the durable write path and the fan-out pipeline must absorb it, and the visibility bound decides whether lag is queued, scaled away, or allowed to grow and be disclosed.",
+      "related_concern_ids": [
+        "fanout_pipeline_backpressure",
+        "storage_scaling"
+      ]
+    }
+  ],
+  "functional_requirement_areas": [
+    "FR area A - Post: a user posts a text tweet and receives a durable acknowledgement.",
+    "FR area B - Read: a user reads their home timeline, newest first, page by page.",
+    "FR area C - Follow: a user follows and unfollows accounts, changing their timeline's membership."
+  ],
+  "nfr_dimensions": [
+    "Home timeline read latency (p99 <= 200 ms).",
+    "Post acknowledgement latency (p99 <= 100 ms).",
+    "Follower visibility lag (<= 10 s from posting to timeline).",
+    "Timeline read availability (99.9 percent).",
+    "Peak read and post throughput (200000 timeline reads/s, 10000 tweets/s)."
+  ],
+  "core_entity_guidance": [
+    "An immutable tweet with author, text, and creation time.",
+    "A follow relationship between follower and followed account, unique per pair.",
+    "Per-user home timeline state keyed by owner with a bounded recent window."
+  ],
+  "api_considerations": [
+    "A posting operation that acknowledges only after durable storage and deduplicates retries.",
+    "A timeline read operation with cursor pagination and newest-first ordering.",
+    "Follow and unfollow operations that state when the timeline reflects the change."
+  ],
+  "architecture_considerations": [
+    "Where the timeline is built: at posting time, at read time, or a hybrid split by audience size.",
+    "The fan-out pipeline between posting and timeline state, and its lag against the visibility bound.",
+    "The read path: precomputed timeline, tweet object fetch, and bounded rebuild on miss.",
+    "Accounts with very large audiences and the work one of their posts causes."
+  ],
+  "concerns": [
+    {
+      "id": "timeline_build_strategy",
+      "category": "Timeline construction",
+      "relevance": "How the home timeline is built decides where the cost lands: precomputed at posting time per follower, assembled at read time from the follow graph, or a hybrid. It drives write amplification, read latency, per-user state, and how visible a fresh tweet becomes.",
+      "design_signals": [
+        "Fan-out on write into per-user timelines",
+        "Merge followed accounts' tweets at read time",
+        "Hybrid split by audience size",
+        "No stated construction strategy"
+      ],
+      "probe_seeds": [
+        "cost_of_a_post",
+        "cost_of_a_read",
+        "hybrid_boundary",
+        "visibility_lag"
+      ],
+      "expected_considerations": [
+        "post cost grows with followers",
+        "read cost grows with follows",
+        "hybrid threshold by audience size",
+        "visibility lag from asynchronous fan-out"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR post tweets",
+        "FR read timeline",
+        "latency"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "scope.assumptions_clarifications",
+        "arch.timeline_build_strategy",
+        "arch.requirement_support",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "celebrity_fanout",
+      "category": "Celebrity accounts & hot posts",
+      "relevance": "A single account with millions of followers turns one post into millions of timeline inserts. Unhandled, one very-large-audience post starves the fan-out pipeline and delays every normal post behind it.",
+      "design_signals": [
+        "Unconditional fan-out for every account",
+        "Audience-size threshold skips fan-out",
+        "Large-audience tweets merged at serve time",
+        "No very-large-audience handling"
+      ],
+      "probe_seeds": [
+        "celebrity_post_blast",
+        "fanout_starvation",
+        "serve_time_merge",
+        "merge_ordering"
+      ],
+      "expected_considerations": [
+        "bounded work per post",
+        "normal posts not starved",
+        "merge large-audience tweets when serving",
+        "order kept while merging"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR post tweets",
+        "throughput"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "arch.timeline_build_strategy",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "timeline_read_latency",
+      "category": "Timeline read path & caching",
+      "relevance": "Timeline reads dominate traffic and carry the read latency budget. A cold timeline that touches the follow graph and tweet storage for every followed account spends that budget on assembly instead of serving.",
+      "design_signals": [
+        "Precomputed timeline served from cache",
+        "Storage query on every read",
+        "Bounded rebuild on cache miss",
+        "No cache tier"
+      ],
+      "probe_seeds": [
+        "first_page_hit",
+        "cache_miss_rebuild",
+        "pagination_cost",
+        "tweet_object_fetch"
+      ],
+      "expected_considerations": [
+        "hot first page in cache",
+        "bounded rebuild cost",
+        "cursor pagination",
+        "tweet bodies fetched by id"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR read timeline",
+        "latency",
+        "availability"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "data.contract_semantics",
+        "arch.requirement_support",
+        "arch.failure_behavior"
+      ]
+    },
+    {
+      "id": "fanout_pipeline_backpressure",
+      "category": "Fan-out pipeline & lag",
+      "relevance": "Posts are acknowledged before fan-out completes, so fan-out runs through a pipeline whose backlog is the follower's visibility lag. A surge or a hot author grows that backlog until the visibility bound is breached.",
+      "design_signals": [
+        "Synchronous fan-out before acknowledgement",
+        "Queue with scaling workers",
+        "Unbounded queue",
+        "Lag monitored against the bound"
+      ],
+      "probe_seeds": [
+        "backlog_growth",
+        "worker_scaling",
+        "hot_author_partition",
+        "lag_disclosure"
+      ],
+      "expected_considerations": [
+        "consumer lag measured",
+        "workers scale on lag",
+        "hot author isolated",
+        "lag bound exceeded is disclosed"
+      ],
+      "related_requirement_nfr_areas": [
+        "visibility lag",
+        "throughput"
+      ],
+      "rubric_criterion_ids": [
+        "scope.nfr_measurability",
+        "arch.failure_behavior",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "timeline_ordering_follow",
+      "category": "Ordering, follows & coherence",
+      "relevance": "The timeline is strictly newest-first across tweets from many accounts, and follows and unfollows change its membership. Merged, backfilled, and unfollowed entries must keep the order coherent without duplicates or stale accounts.",
+      "design_signals": [
+        "Render by tweet creation time",
+        "Append-only per-user timeline",
+        "Backfill on follow",
+        "No entry deduplication"
+      ],
+      "probe_seeds": [
+        "out_of_order_arrival",
+        "follow_backfill",
+        "unfollow_removal",
+        "duplicate_entry"
+      ],
+      "expected_considerations": [
+        "deterministic newest-first order",
+        "backfill recent tweets on follow",
+        "unfollowed accounts removed or masked",
+        "at most one entry per tweet"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR follow accounts",
+        "consistency"
+      ],
+      "rubric_criterion_ids": [
+        "data.entities",
+        "data.api_coverage",
+        "data.contract_semantics",
+        "arch.requirement_support",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "storage_scaling",
+      "category": "Tweet storage & timeline state",
+      "relevance": "Tweets and per-user timeline state grow without bound at the declared posting rate, and hot accounts concentrate writes and reads on single partitions. Growth and concentration decide partitioning and what state is kept warm.",
+      "design_signals": [
+        "Single unpartitioned store",
+        "Partition by tweet or user id",
+        "Bounded per-user timeline window",
+        "No state expiry or rebuild"
+      ],
+      "probe_seeds": [
+        "storage_growth",
+        "timeline_state_size",
+        "hot_partition",
+        "inactive_user_state"
+      ],
+      "expected_considerations": [
+        "partition key choice",
+        "bounded timeline window",
+        "rebuild for inactive users",
+        "growth computed per year"
+      ],
+      "related_requirement_nfr_areas": [
+        "capacity",
+        "retention"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "data.entities",
+        "arch.bottleneck_scaling",
+        "arch.consistency"
+      ]
+    }
+  ],
+  "rubric_criteria": [
+    {
+      "id": "scope.requirement_focus",
+      "dimension": "Scoping & NFRs",
+      "description": "Functional requirements are prioritized, caller-visible, and cover posting, timeline reading, and following.",
+      "evidence_expected": "FR IDs, priorities, text; clarifications.",
+      "pass_looks_like": "Prioritized FRs cover posting a tweet, reading the home timeline, and following or unfollowing accounts, with every user-visible prompt capability present or explicitly deprioritized, stated as capabilities rather than technologies.",
+      "partial_looks_like": "Posting and timeline reading are present, but follow or unfollow behavior is missing, or priorities are missing or ambiguous.",
+      "fail_looks_like": "Reading the home timeline is absent, fewer than two FRs exist, or the requirements prescribe implementation details instead of capabilities."
+    },
+    {
+      "id": "scope.nfr_measurability",
+      "dimension": "Scoping & NFRs",
+      "description": "NFRs quantify read latency, post acknowledgement, visibility lag, availability, and scale.",
+      "evidence_expected": "NFR rows.",
+      "pass_looks_like": "Timeline read latency, post acknowledgement latency, follower visibility lag, read availability, and peak read and post traffic each have a target with units and scope.",
+      "partial_looks_like": "At least one of the listed five items is vague or missing.",
+      "fail_looks_like": "No measurable target."
+    },
+    {
+      "id": "scope.assumptions_clarifications",
+      "dimension": "Scoping & NFRs",
+      "description": "Assumptions are explicit where the problem is unspecified and do not contradict declared facts.",
+      "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
+      "pass_looks_like": "The assumptions state a position on retention, backfill depth or paging, and region scope; clarifications cite supporting facts or say not specified; nothing contradicts a declared fact; asking no clarification questions is acceptable.",
+      "partial_looks_like": "Assumptions are present and none contradicts a declared fact, but retention, backfill or paging, or region scope is not stated in the assumptions.",
+      "fail_looks_like": "An assumption or clarification contradicts a declared fact or treats an unspecified area as a given fact."
+    },
+    {
+      "id": "scope.capacity",
+      "dimension": "Scoping & NFRs",
+      "description": "Capacity estimates are arithmetically consistent and tied to design decisions.",
+      "evidence_expected": "Estimate rows; graph annotations.",
+      "pass_looks_like": "Estimates cover fan-out write amplification and read or storage volume, the arithmetic is correct, and at least one justifies a concrete design choice such as the construction strategy or cache tier.",
+      "partial_looks_like": "Estimates are correct within an order of magnitude but omit fan-out amplification or read volume, or are not tied to a design choice.",
+      "fail_looks_like": "No meaningful estimate exists, or a stated estimate is wrong by a factor of 10 or more or contradicts a declared fact."
+    },
+    {
+      "id": "data.entities",
+      "dimension": "Data Model & APIs",
+      "description": "Tweets, follows, and timeline state are modelled with keys and lifetime.",
+      "evidence_expected": "Entity definitions.",
+      "pass_looks_like": "A tweet entity is immutable with an author and creation time, a follow entity links follower to followed account with a unique key, and per-user timeline state is keyed by owner with a stated window and rebuild or expiry lifecycle.",
+      "partial_looks_like": "Tweet and follow entities exist, but keys, per-user timeline state, or lifecycle are missing or vague.",
+      "fail_looks_like": "No entity can represent a tweet, a follow relationship, or a user's timeline."
+    },
+    {
+      "id": "data.api_coverage",
+      "dimension": "Data Model & APIs",
+      "description": "Operations cover posting, timeline reading, and following, and record supports_requirement_ids.",
+      "evidence_expected": "API operation definitions and support fields.",
+      "pass_looks_like": "Post, home timeline read, and follow and unfollow operations exist, each records supports_requirement_ids, and every FR is supported.",
+      "partial_looks_like": "Post and timeline read operations exist and at least one support link is recorded, but follow or unfollow is missing or some operation or FR lacks a link.",
+      "fail_looks_like": "No home timeline read operation exists, or no operation records any supports_requirement_ids."
+    },
+    {
+      "id": "data.contract_semantics",
+      "dimension": "Data Model & APIs",
+      "description": "Contracts define acknowledgement durability, pagination, idempotency, and timeline ordering.",
+      "evidence_expected": "API operation definitions.",
+      "pass_looks_like": "Posting acknowledges only after durable storage and deduplicates retries, timeline reads use cursor pagination with a newest-first ordering statement, and error outcomes are defined.",
+      "partial_looks_like": "At least one of those semantics is omitted or only partly stated, but nothing stated is unsafe.",
+      "fail_looks_like": "A stated behavior contradicts a declared fact, such as acknowledging before storage, serving tweets oldest first, or an unbounded page."
+    },
+    {
+      "id": "arch.requirement_support",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "The architecture shows the post path, the read path, and the follow path and how they connect.",
+      "evidence_expected": "Nodes, edges, annotations, data flow.",
+      "pass_looks_like": "Graph paths show a post stored durably and reaching timeline state asynchronously, a timeline read served from precomputed state with tweet bodies fetched, and a follow change reaching the timeline.",
+      "partial_looks_like": "The post and read paths are shown, but the follow path or the fan-out step is unclear.",
+      "fail_looks_like": "No graph path lets a posted tweet reach a reader's timeline, or timeline reads have no data source."
+    },
+    {
+      "id": "arch.timeline_build_strategy",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "The timeline construction strategy is chosen and its costs are stated.",
+      "evidence_expected": "Graph, annotations, estimates, Deep Dive turns.",
+      "pass_looks_like": "Fan-out on write, on read, or a hybrid is chosen with its post cost, read cost, and visibility lag stated, and accounts with very large audiences are handled without unbounded per-post work.",
+      "partial_looks_like": "A strategy exists, but its costs, visibility lag, or very-large-audience handling are not addressed.",
+      "fail_looks_like": "No construction strategy is identifiable, or the strategy contradicts the read latency or visibility requirements."
+    },
+    {
+      "id": "arch.failure_behavior",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "Cache or pipeline failure keeps timeline reads available with a stated degradation.",
+      "evidence_expected": "Graph, annotations, assumptions, Deep Dive turns.",
+      "pass_looks_like": "Behavior is defined for timeline cache loss and fan-out pipeline lag or outage, including a rebuild or serve-stale path, and the visibility or completeness trade-off is acknowledged.",
+      "partial_looks_like": "Redundancy or a fallback is mentioned, but cache loss, queue lag, or the trade-off are not addressed.",
+      "fail_looks_like": "A single component loss blocks all timeline reads, or no behavior at all is stated for it."
+    },
+    {
+      "id": "arch.bottleneck_scaling",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "Very large audiences, read spikes, and growth are identified and addressed.",
+      "evidence_expected": "Graph, annotations, capacity estimates, Deep Dive answers.",
+      "pass_looks_like": "Addresses very-large-audience posts, read traffic growth, and tweet or timeline state growth, each with a concrete mitigation.",
+      "partial_looks_like": "Addresses only one or two of large audiences, read growth, or state growth, or names a mitigation without saying what it relieves.",
+      "fail_looks_like": "No awareness of fan-out amplification or read concentration, or a mitigation contradicts the read latency budget."
+    },
+    {
+      "id": "arch.deep_dive_reasoning",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
+      "evidence_expected": "Candidate Deep Dive turns; graph changes.",
+      "pass_looks_like": "Answers walk through a concrete scenario, state the trade-off, and keep the design consistent.",
+      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
+      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+    },
+    {
+      "id": "arch.consistency",
+      "dimension": "Architecture, Timelines & Trade-offs",
+      "description": "Artifacts agree across phases.",
+      "evidence_expected": "Cross-artifact comparisons.",
+      "pass_looks_like": "Referenced IDs resolve, every core FR is supported, and requirements, API, entities, and graph describe the same ordering, visibility lag, and follow behavior.",
+      "partial_looks_like": "At least one non-core mismatch exists, but no core behavior is contradicted.",
+      "fail_looks_like": "Two artifacts make opposite claims about ordering, visibility, or follow behavior, or a requirement contradicts a declared fact."
+    }
+  ],
+  "allowed_quantities": [
+    {
+      "source_id": "F_TWEET_LENGTH",
+      "quantity": "280",
+      "unit": "characters",
+      "notes": "Maximum tweet length"
+    },
+    {
+      "source_id": "F_TIMELINE_PAGE",
+      "quantity": "100",
+      "unit": "tweets",
+      "notes": "Tweets per timeline request"
+    },
+    {
+      "source_id": "F_READ_LATENCY",
+      "quantity": "200",
+      "unit": "ms",
+      "notes": "p99 timeline read latency"
+    },
+    {
+      "source_id": "F_POST_LATENCY",
+      "quantity": "100",
+      "unit": "ms",
+      "notes": "p99 post acknowledgement"
+    },
+    {
+      "source_id": "F_VISIBILITY_LAG",
+      "quantity": "10",
+      "unit": "s",
+      "notes": "Follower visibility bound"
+    },
+    {
+      "source_id": "F_ACTIVE_USERS",
+      "quantity": "100000000",
+      "unit": "users",
+      "notes": "Daily active users"
+    },
+    {
+      "source_id": "F_AVG_FOLLOWS",
+      "quantity": "100",
+      "unit": "accounts",
+      "notes": "Average follows per user"
+    },
+    {
+      "source_id": "F_MAX_FOLLOWS",
+      "quantity": "5000",
+      "unit": "accounts",
+      "notes": "Maximum follows per user"
+    },
+    {
+      "source_id": "F_CELEBRITY_FOLLOWERS",
+      "quantity": "10000000",
+      "unit": "followers",
+      "notes": "Largest audience"
+    },
+    {
+      "source_id": "F_TWEET_RATE",
+      "quantity": "10000",
+      "unit": "tweets/s",
+      "notes": "Peak posting rate"
+    },
+    {
+      "source_id": "F_READ_RATE",
+      "quantity": "200000",
+      "unit": "timeline_reads/s",
+      "notes": "Peak timeline reads"
+    },
+    {
+      "source_id": "F_AVAILABILITY",
+      "quantity": "99.9",
+      "unit": "percent",
+      "notes": "Read path availability"
+    },
+    {
+      "source_id": "F_TWEET_BYTES",
+      "quantity": "200",
+      "unit": "bytes",
+      "notes": "Stored tweet record size"
+    },
+    {
+      "source_id": "SS_CELEBRITY_BLAST",
+      "quantity": "100000000",
+      "unit": "followers",
+      "notes": "Hypothetical every-user audience"
+    },
+    {
+      "source_id": "SS_READ_SPIKE",
+      "quantity": "2000000",
+      "unit": "timeline_reads/s",
+      "notes": "Hypothetical read spike"
+    },
+    {
+      "source_id": "SS_POST_STORM",
+      "quantity": "100000",
+      "unit": "tweets/s",
+      "notes": "Hypothetical posting surge"
+    }
+  ],
+  "reference_solution": {
+    "requirements_restated": "Post text tweets with a durable acknowledgement, follow and unfollow accounts, and read a strictly newest-first home timeline of the followed accounts' tweets: reads within 200 ms at p99, posts acknowledged within 100 ms at p99, follower visibility within 10 seconds, 99.9 percent read availability, at 200000 timeline reads/s and 10000 tweets/s peak.",
+    "sections": [
+      {
+        "key": "posting_path",
+        "title": "Posting path",
+        "content": "Validate the text and authenticate the user, deduplicate retries with a client-supplied tweet id, append the immutable tweet to durable storage partitioned by tweet id, publish a post event, and acknowledge after the durable append. The acknowledgement never waits for fan-out; that is what keeps posting fast for any audience size and makes the visibility lag a property of the fan-out pipeline rather than the post."
+      },
+      {
+        "key": "fanout_strategy",
+        "title": "Timeline construction",
+        "content": "Fan out on write for normal accounts: workers consume post events, read the author's audience from the follow graph's reverse index, and insert the tweet id into each follower's precomputed timeline, partitioned by follower id. Post cost grows with the audience while a read becomes one lookup plus a tweet-object multiget. Keep a hot window of a few hundred entries per user; older pages fall back to reconstruction from the tweet store. The consumer lag of this pipeline is the visibility lag and is monitored against the stated bound."
+      },
+      {
+        "key": "celebrity_handling",
+        "title": "Very large audiences",
+        "content": "Above an audience-size threshold, skip fan-out and mark the post for a serve-time merge. A read merges the followed very-large-audience accounts' recent tweets with the precomputed timeline in the same newest-first order, deduplicating by tweet id. Cache each such account's recent-tweets list so the merge cost is shared across all of that account's readers. One post's work stays bounded, and the pipeline keeps serving normal posts instead of pausing behind tens of millions of inserts."
+      },
+      {
+        "key": "read_path",
+        "title": "Timeline read path",
+        "content": "Serve the first page from the precomputed timeline in one cache round trip, fetch tweet bodies by id with a multiget against a tweet object cache, fill misses from the tweet store, and page by cursor. A cache miss or a returning inactive user triggers a bounded rebuild: fetch the followed accounts, take each account's most recent tweets, merge to a page, and cache it. Reads degrade to a slower first page, never an error."
+      },
+      {
+        "key": "ordering_and_follows",
+        "title": "Ordering, follows, and backfill",
+        "content": "The timeline is strictly newest-first by tweet creation time. Precomputed entries arrive in pipeline order but are rendered by creation time, and serve-time merges keep that order and deduplicate by tweet id, so the result is deterministic however it was assembled. Following an account backfills its recent tweets into the follower's timeline through the same pipeline; unfollowing masks that account's entries at read time or removes them lazily, so an unfollow takes effect immediately without rewriting history."
+      },
+      {
+        "key": "failure_and_degradation",
+        "title": "Failures and degradation",
+        "content": "If the timeline cache loses data, reads rebuild rather than fail, and rebuild traffic is throttled so a cold cluster recovers progressively instead of stampeding the tweet store. If the fan-out pipeline falls behind, the visibility bound is breached before anything else: monitor consumer lag against the bound, scale workers, batch inserts per partition, and disclose the staleness rather than dropping acknowledged posts. The tweet store is the source of truth; precomputed timelines are rebuildable cache, which is what makes both degradations safe."
+      },
+      {
+        "key": "capacity",
+        "title": "Capacity",
+        "content": "Peak posting of 10000 tweets/s with an average audience of 100 followers is about 1000000 timeline inserts per second. One post from a 10000000-follower audience equals about ten seconds of the whole fleet's insert work at that rate, which is why very large audiences merge at serve time. Reads dominate: 200000 reads/s returning 100 tweets each is 20000000 tweet deliveries per second, so the first page must come from cache. Tweet storage at the peak rate is about 2 MB/s of append-only records."
+      }
+    ],
+    "alternatives": [
+      {
+        "decision": "Timeline construction",
+        "option_a": "Fan out on write",
+        "option_b": "Assemble on read",
+        "trade_off": "Writes do per-follower work and reads are one lookup, but post cost grows with the audience and per-user state is large; assembling on read keeps writes cheap and stateless, but every read merges all followed accounts and spends the read budget on the merge."
+      },
+      {
+        "decision": "Very large audiences",
+        "option_a": "Skip fan-out, merge at serve time",
+        "option_b": "Fan out every post",
+        "trade_off": "Skipping bounds one post's work and protects the pipeline, but those readers pay a merge on every read; fanning out everything gives uniformly cheap reads until one very-large-audience post starves the queue behind a huge batch of inserts."
+      },
+      {
+        "decision": "Timeline entry contents",
+        "option_a": "Tweet ids only",
+        "option_b": "Embed tweet records",
+        "trade_off": "Ids keep the hot window small and share one tweet object cache, at the cost of a multiget per page; embedding serves a page in one hop but multiplies storage by every follower and only stays correct because tweets are immutable."
+      }
+    ],
+    "strong_deep_dive": [
+      "Traces one very-large-audience post end to end and bounds the work it causes, including what normal posts do meanwhile.",
+      "Follows the fan-out pipeline through a posting surge: what lags, how lag is measured against the visibility bound, and what is scaled or shed.",
+      "Walks a timeline cache miss or returning user: what is rebuilt, what it costs, and how the first page stays inside the read budget.",
+      "Explains what a new follow adds to the timeline and how the newest-first order stays deterministic across precomputed and merged entries.",
+      "Quantifies the write amplification of the chosen strategy against the declared averages instead of asserting that it scales."
+    ]
+  },
+  "calibration_manifest": [
+    {
+      "fixture_id": "tw_strong",
+      "fixture_class": "Strong",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Strong fixture for the Twitter Timeline calibration set; not yet authored."
+    },
+    {
+      "fixture_id": "tw_mediocre",
+      "fixture_class": "Mediocre",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Mediocre fixture; not yet authored."
+    },
+    {
+      "fixture_id": "tw_broken",
+      "fixture_class": "Broken",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Broken fixture; not yet authored."
+    },
+    {
+      "fixture_id": "tw_unconventional",
+      "fixture_class": "Unconventional but valid",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Unconventional but valid fixture; not yet authored."
+    },
+    {
+      "fixture_id": "tw_adversarial",
+      "fixture_class": "Adversarial",
+      "deep_dive_coverage": "Held out; not authored in repository",
+      "held_out": true,
+      "notes": "Held-out fixture recorded by ID and class only; its content lives outside the repository and agent workspaces and the board runs acceptance."
+    }
+  ]
+}

@@ -16,9 +16,11 @@ from groundwork.catalog.profile import (
     parse_problem_profile,
 )
 from groundwork.catalog.service import DATA_DIR, get_problem
+from groundwork.deep_dives.validation import extract_quantities
 
 PAYLOAD_PATH = DATA_DIR / "url_shortener.json"
 REAL_TIME_CHAT_PAYLOAD_PATH = DATA_DIR / "real_time_chat.json"
+TWITTER_PAYLOAD_PATH = DATA_DIR / "twitter.json"
 
 PUBLIC_CATALOG_FIELDS = {
     "id",
@@ -83,6 +85,66 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
     ]
 
 
+def test_bundled_catalog_contains_twitter() -> None:
+    profile = get_problem("twitter")
+    assert profile.title == "Twitter Timeline"
+    assert profile.difficulty.value == "medium"
+    assert profile.problem_version == "1.0-draft"
+    assert profile.knowledge_profile_id == "twitter-kp"
+    assert profile.knowledge_profile_version == "1.0-draft"
+    assert profile.rubric_id == "twitter-rubric"
+    assert profile.rubric_version == "2.0-draft"
+    assert profile.interviewer_profile_id == "standard"
+    assert profile.interviewer_profile_version == "1"
+    assert len(profile.concerns) == 6
+    assert len(profile.rubric_criteria) == 13
+    assert {scenario.id for scenario in profile.stress_scenarios} == {
+        "SS_CELEBRITY_BLAST",
+        "SS_READ_SPIKE",
+        "SS_POST_STORM",
+    }
+    assert [section.key for section in profile.reference_solution.sections] == [
+        "posting_path",
+        "fanout_strategy",
+        "celebrity_handling",
+        "read_path",
+        "ordering_and_follows",
+        "failure_and_degradation",
+        "capacity",
+    ]
+    assert [entry.fixture_id for entry in profile.calibration_manifest] == [
+        "tw_strong",
+        "tw_mediocre",
+        "tw_broken",
+        "tw_unconventional",
+        "tw_adversarial",
+    ]
+    assert [
+        entry.fixture_id for entry in profile.calibration_manifest if entry.held_out
+    ] == ["tw_adversarial"]
+
+
+@pytest.mark.parametrize("problem_id", ["twitter"])
+def test_stress_quantities_are_recognised_by_the_deep_dive_lint(
+    problem_id: str,
+) -> None:
+    # Plain counts (such as followers) are never checked; rates and durations are.
+    for scenario in get_problem(problem_id).stress_scenarios:
+        if scenario.unit in ("s", "ms") or scenario.unit.endswith("/s"):
+            text = f"{scenario.stressed_value:.0f} {scenario.unit}"
+            assert extract_quantities(text), scenario.id
+
+
+@pytest.mark.parametrize("problem_id", ["twitter"])
+async def test_a_session_can_start_on_each_new_problem(
+    api_client: AsyncClient, problem_id: str
+) -> None:
+    response = await api_client.post("/api/sessions", json={"problem_id": problem_id})
+
+    assert response.status_code == 201
+    assert response.json()["problem_id"] == problem_id
+
+
 def test_archived_rubric_versions_resolve_for_pinned_sessions() -> None:
     for problem_id, knowledge_profile_id, rubric_id, criteria_count in [
         ("url-shortener", "url-shortener-kp", "url-shortener-rubric", 11),
@@ -130,6 +192,18 @@ def test_real_time_chat_rejects_a_scenario_below_its_multiplier() -> None:
     with pytest.raises(CatalogValidationError) as error:
         parse_problem_profile(payload)
     assert "SS_LARGE_CHANNEL" in str(error.value)
+    assert "does not exceed baseline" in str(error.value)
+
+
+def test_twitter_rejects_a_scenario_below_its_multiplier() -> None:
+    payload = _payload(TWITTER_PAYLOAD_PATH)
+    scenarios = payload["stress_scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[0]["stressed_value"] = 50_000_000  # baseline 10000000 * declared 10x = 100000000
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "SS_CELEBRITY_BLAST" in str(error.value)
     assert "does not exceed baseline" in str(error.value)
 
 
@@ -329,12 +403,19 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     listing = await api_client.get("/api/catalog/problems")
     assert listing.status_code == 200
     payload = listing.json()
-    assert [item["id"] for item in payload] == ["real-time-chat", "url-shortener"]
+    assert [item["id"] for item in payload] == [
+        "real-time-chat",
+        "twitter",
+        "url-shortener",
+    ]
     assert all(set(item) == PUBLIC_CATALOG_FIELDS for item in payload)
     assert payload[0]["public_prompt"].startswith(
         "Design a real-time chat service where users can join channels"
     )
     assert payload[1]["public_prompt"].startswith(
+        "Design a Twitter-like service where users post short text tweets"
+    )
+    assert payload[2]["public_prompt"].startswith(
         "Design a service that turns long URLs"
     )
     for item in payload:
@@ -380,6 +461,26 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert "arch.fanout_scaling" not in chat_text
     assert "reference_solution" not in chat_text
 
+    twitter_detail = await api_client.get("/api/catalog/problems/twitter")
+    assert twitter_detail.status_code == 200
+    twitter_body = twitter_detail.json()
+    assert set(twitter_body) == PUBLIC_CATALOG_FIELDS
+    assert twitter_body["id"] == "twitter"
+    assert twitter_body["title"] == "Twitter Timeline"
+    assert twitter_body["difficulty"] == "medium"
+    assert twitter_body["problem_version"] == "1.0-draft"
+    assert twitter_body["knowledge_profile_id"] == "twitter-kp"
+    assert twitter_body["knowledge_profile_version"] == "1.0-draft"
+    assert twitter_body["rubric_id"] == "twitter-rubric"
+    assert twitter_body["rubric_version"] == "2.0-draft"
+    twitter_text = twitter_detail.text
+    assert "The most-followed accounts have up to 10000000 followers" not in (
+        twitter_text
+    )
+    assert "SS_CELEBRITY_BLAST" not in twitter_text
+    assert "arch.timeline_build_strategy" not in twitter_text
+    assert "reference_solution" not in twitter_text
+
 
 async def test_catalog_unknown_problem_is_structured_404(
     api_client: AsyncClient,
@@ -390,6 +491,10 @@ async def test_catalog_unknown_problem_is_structured_404(
 
 
 def test_catalog_data_file_is_versioned_application_data() -> None:
-    for path in (PAYLOAD_PATH, REAL_TIME_CHAT_PAYLOAD_PATH):
+    for path in (
+        PAYLOAD_PATH,
+        REAL_TIME_CHAT_PAYLOAD_PATH,
+        TWITTER_PAYLOAD_PATH,
+    ):
         assert Path(path).is_file()
         assert Path(path).parent.name == "data"

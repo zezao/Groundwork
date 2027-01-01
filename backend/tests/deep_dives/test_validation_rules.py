@@ -39,6 +39,7 @@ from groundwork.deep_dives.validation import (
     Quantity,
     artifact_exists,
     collect_allowed_quantities,
+    extract_quantities,
     validate_follow_up_result,
     validate_probe_result,
 )
@@ -281,6 +282,22 @@ def test_data_flow_step_text_sources_quantities() -> None:
     projection = _projection_with_data_flow()
     allowed = collect_allowed_quantities(projection)
     assert Quantity(0.02, "s") in allowed
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("100 tweets", Quantity(100.0, "tweets")),
+        ("10000 tweets/s", Quantity(10000.0, "tweets/s")),
+        ("200000 timeline reads/s", Quantity(200000.0, "timeline_reads/s")),
+        ("200000 timeline_reads/s", Quantity(200000.0, "timeline_reads/s")),
+        ("100000000 users", Quantity(100000000.0, "users")),
+        ("10000000 followers", Quantity(10000000.0, "followers")),
+        ("5000 accounts", Quantity(5000.0, "accounts")),
+    ],
+)
+def test_profile_quantity_units_are_recognized(text: str, expected: Quantity) -> None:
+    assert extract_quantities(text) == [expected]
 
 
 def test_verdict_vocabulary_is_rejected() -> None:

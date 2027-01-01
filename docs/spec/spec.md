@@ -3,8 +3,8 @@
 **Brand wordmark:** Groundwork
 **Canonical product name:** Groundwork
 **Document status:** V1 implementation baseline — desktop-only; light and dark themes; multi-provider LLM gateway (LiteLLM); judge calibration gate
-**Revision:** v3.15
-**Last updated:** December 28, 2026
+**Revision:** v3.16
+**Last updated:** January 1, 2027
 
 ---
 
@@ -1384,13 +1384,14 @@ The UI must not reveal a full key after save. Settings endpoints receive the sam
 
 ## 14. Initial problem catalog and knowledge profiles
 
-Groundwork ships with three curated problems:
+Groundwork V1 requires three curated problems (URL Shortener, Real-Time Chat, and Distributed Lock Service). Twitter Timeline is an additional practice problem: it is not part of the V1 release requirements (§16, §18) and ships `unverified` without a fixture set (§14.3).
 
 | Problem | Difficulty | Primary learning focus |
 |---|---|---|
 | URL Shortener | Easy | API design, key generation, redirect latency, caching, read/write trade-offs. |
 | Real-Time Chat | Medium | Persistent connections, message ordering, fan-out, delivery semantics, presence, backpressure. |
 | Distributed Lock Service | Hard | Coordination, leases, fencing tokens, consistency, failure handling, and availability trade-offs. |
+| Twitter Timeline | Medium | Timeline construction (push versus pull), very large audiences and fan-out amplification, timeline caching and rebuild, ordering and follow coherence. |
 
 Each problem is versioned and includes a **knowledge profile** that guides both clarification and Deep Dive behavior. Profiles are checked-in YAML/JSON or equivalent versioned application data in V1; a database-backed question-management UI is not required.
 
@@ -1442,6 +1443,15 @@ These are initial concern areas, not a mandatory sequence or a fixed set of ques
 - Coordinator/storage failure, failover, and consistency trade-offs.
 - Client pauses, network timeouts, clock assumptions, and retries.
 - Availability versus safety under partitions or uncertain outcomes.
+
+**Twitter Timeline**
+
+- Timeline construction: fan-out on write versus on read, and the hybrid boundary.
+- Very large audiences and the work one of their posts causes.
+- Timeline read latency, caching, and bounded rebuild on miss.
+- Fan-out pipeline lag, backpressure, and the visibility bound.
+- Ordering and coherence across follows, unfollows, and backfill.
+- Storage growth of tweets and per-user timeline state.
 
 Problem profiles keep declared facts and stress scenarios in separate structures. A generated Deep Dive may introduce only a profile-defined stress scenario; the application labels it as hypothetical, and it never changes the session's requirements. For example, if Real-Time Chat declares a maximum of 10,000 members per channel, a valid stress scenario is a channel of 100,000 members, not 10,000.
 
@@ -1885,6 +1895,8 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 ---
 
 ## Revision history
+
+- **v3.16 — January 1, 2027:** Added Twitter Timeline to §14 and §14.1 as an additional practice problem outside the V1 release requirements. It ships `unverified` without calibration fixtures. No contract, gate, or release criterion changed.
 
 - **v3.15 — December 28, 2026:** Removed the release-checklist contradiction with the calibration milestones, found while resolving the Milestone 2 ordering-gate divergence: §18 item 21 required the URL Shortener fixture set to exist "with a held-out fixture," while Milestone 2 explicitly allows proceeding without a board-authored held-out fixture (the report states that none was used and the result is `unverified`). Item 21 now defers held-out handling to §10.11, the authoritative section: a set without a board-authored held-out fixture ships `unverified` rather than blocking release. Updated §18 item 21. Unchanged: the §10.11 gates, metrics, and class requirements as revised in v3.14, the verified-model registry, and everything else in v3.14.
 

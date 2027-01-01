@@ -8,15 +8,23 @@ Problem profiles are versioned JSON files under
 model. Drafts may live under `docs/problem-authoring/drafts/` until they are
 ready to be activated in the catalog; drafts are not loaded at runtime.
 
-The catalog currently ships two profiles:
+The catalog currently ships three profiles:
 
 - `url_shortener.json` — URL Shortener, easy, problem and knowledge profile
   versions `1.0-draft`, rubric version `2.0-draft` (ADR 0008).
 - `real_time_chat.json` — Real-Time Chat, medium, problem and knowledge
   profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored
   profile; fixture set board-reviewed 2026-12-29; ADR 0008).
+- `twitter.json` — Twitter Timeline, medium, problem and knowledge profile
+  versions `1.0-draft`, rubric version `2.0-draft` (agent-authored draft;
+  additional practice problem outside V1 release requirements; calibration
+  fixtures not yet authored).
 
 The third V1 problem, Distributed Lock Service, is not yet in the catalog.
+
+The Twitter Timeline calibration manifest is scaffolded at
+`calibration/fixtures/twitter/manifest.md`; its authorable fixture files are
+not yet authored. Every evaluation on the set is `unverified`.
 
 ## Profile schema version 2
 
@@ -141,3 +149,71 @@ make calibration ARGS="validate calibration/fixtures/real-time-chat"
 make calibration ARGS="convert calibration/fixtures/real-time-chat"
 make calibration-check
 ```
+
+## Twitter Timeline authoring inputs (§14.3)
+
+The Twitter Timeline profile is
+`backend/src/groundwork/catalog/data/twitter.json`. It is an agent-authored
+draft; the board has not reviewed it. It is an additional practice problem
+outside the V1 release requirements (spec §14). The problem is scoped to the
+classic home-timeline triangle — post, follow, read — with search, media,
+engagement, and notifications explicitly out of scope; the serve-time merge
+for very large audiences is the intended hard center.
+
+- **Identity and versions.** `problem_id: twitter`, title `Twitter Timeline`,
+  difficulty `medium`; `problem_version` and `knowledge_profile_version` are
+  `1.0-draft`, and `knowledge_profile_id` is `twitter-kp`; `rubric_id` is
+  `twitter-rubric` with `rubric_version` `2.0-draft` (ADR 0008); interviewer
+  profile `standard` version `1`.
+- **Public prompt.** Design a Twitter-like service where users post short text
+  tweets, follow other accounts, and read a home timeline of the newest tweets
+  from everyone they follow. Reading the timeline should stay fast at scale,
+  and posting should stay fast even for accounts with millions of followers.
+- **Private facts and baseline anchors.** Text-only UTF-8 tweets of at most 280
+  characters, immutable after posting with deletion out of scope; an existing
+  identity service; a strictly reverse-chronological home timeline with
+  ranking out of scope; search, direct messages, notifications, likes,
+  reposts, replies, ads, recommendations, and analytics out of scope; a new
+  follow adds that account's recent tweets to the timeline and an unfollow
+  removes them. Numeric anchors: `F_TIMELINE_PAGE` (100 tweets per request),
+  `F_READ_LATENCY` (200 ms p99), `F_POST_LATENCY` (100 ms p99 acknowledgement),
+  `F_VISIBILITY_LAG` (10 s from posting to appearing), `F_ACTIVE_USERS`
+  (100000000 users active per day), `F_AVG_FOLLOWS` (100 accounts),
+  `F_MAX_FOLLOWS` (5000 accounts), `F_CELEBRITY_FOLLOWERS` (10000000
+  followers), `F_TWEET_RATE` (10000 tweets/s), `F_READ_RATE` (200000
+  timeline reads/s), `F_AVAILABILITY` (99.9 percent), and `F_TWEET_BYTES`
+  (200 bytes per stored tweet).
+- **Deliberately unspecified areas.** Multi-region deployment, retention of
+  tweets and timeline state, paging past the first page, how far back a newly
+  followed account's tweets appear, moderation and visibility rules, and
+  whether inactive users' timelines stay warm (`U_MULTI_REGION`, `U_RETENTION`,
+  `U_PAGINATION`, `U_BACKFILL_DEPTH`, `U_MODERATION`, `U_INACTIVE_USERS`).
+  Clarification answers these with "not specified" and lets the candidate
+  state an assumption.
+- **Stress scenarios (§9, §14).** `SS_CELEBRITY_BLAST` (baseline
+  `F_CELEBRITY_FOLLOWERS`, stressed 100000000 followers, declared minimum
+  10x); `SS_READ_SPIKE` (baseline `F_READ_RATE`, stressed 2000000
+  timeline reads/s, declared minimum 10x); `SS_POST_STORM` (baseline
+  `F_TWEET_RATE`, stressed 100000 tweets/s, declared minimum 10x). The
+  deterministic validator rejects any scenario that does not exceed its
+  baseline by its declared multiplier in the baseline's unit.
+- **Concerns and rubric.** Six concerns (`timeline_build_strategy`,
+  `celebrity_fanout`, `timeline_read_latency`,
+  `fanout_pipeline_backpressure`, `timeline_ordering_follow`,
+  `storage_scaling`) each carry relevance, design signals, concept-level probe
+  seeds, expected considerations, related requirement/NFR areas, and rubric
+  criterion IDs. Thirteen rubric criteria cover Scoping & NFRs, Data Model &
+  APIs, and Architecture, Timelines & Trade-offs; every criterion is covered
+  by at least one concern. `allowed_quantities` is sourced from the declared
+  facts and stress scenarios.
+- **Reference solution.** Ordered sections `posting_path`, `fanout_strategy`,
+  `celebrity_handling`, `read_path`, `ordering_and_follows`,
+  `failure_and_degradation`, and `capacity`, plus alternatives and strong Deep
+  Dive coverage. It is educational material, not a canonical architecture; the
+  rubric judges reasoning, not conformity to it.
+- **Calibration fixture manifest.** `calibration_manifest` and
+  `calibration/fixtures/twitter/manifest.md` record the complete class matrix
+  (`tw_strong`, `tw_mediocre`, `tw_broken`, `tw_unconventional`, and held-out
+  `tw_adversarial`). The authorable fixture content is not yet authored; the
+  held-out fixture content lives outside the repository. Every evaluation on
+  this set is `unverified`.

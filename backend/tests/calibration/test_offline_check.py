@@ -6,7 +6,13 @@ import socket
 from pathlib import Path
 
 import pytest
-from helpers import EXAMPLE, REAL_SET, REAL_TIME_CHAT_SET, make_authored_set
+from helpers import (
+    EXAMPLE,
+    REAL_SET,
+    REAL_TIME_CHAT_SET,
+    TWITTER_SET,
+    make_authored_set,
+)
 
 from groundwork.calibration import (
     check_sets,
@@ -28,10 +34,15 @@ def test_repository_fixture_directory_passes_the_ci_check(tmp_path: Path):
 def test_all_repository_fixture_sets_pass_the_ci_check_offline(tmp_path: Path):
     result = check_sets(REAL_SET.parent, tmp_path / "generated")
     assert result.ok, "\n".join(issue.render() for issue in result.issues)
-    assert set(result.sets) == {REAL_SET, REAL_TIME_CHAT_SET}
+    assert set(result.sets) == {REAL_SET, REAL_TIME_CHAT_SET, TWITTER_SET}
     assert len(result.converted) == 8
     destinations = {path.parent.name for path in result.converted}
     assert destinations == {"url-shortener", "real-time-chat"}
+    assert any(
+        issue.code == "fixture.not_authored_yet"
+        and TWITTER_SET in issue.path.parents
+        for issue in result.issues
+    )
     for destination in result.converted:
         RevisionSnapshot.model_validate_json(
             destination.read_text(encoding="utf-8")
