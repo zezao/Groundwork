@@ -16,13 +16,15 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 
 import type { GraphDocument, GraphLayout, NodePosition } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import {
   EMPTY_SELECTION,
   applySelectionTarget,
+  canvasElementTarget,
+  computePortLayout,
   keyboardSelectionTarget,
   preserveEdgeSelection,
   toFlowEdges,
@@ -30,7 +32,13 @@ import {
   type CanvasFlowEdge,
   type CanvasNode,
   type CanvasSelectionState,
+  type CanvasSelectionTarget,
+  type NodeSizeMap,
 } from "./adapter";
+import {
+  CanvasSpotlightContext,
+  spotlightForTarget,
+} from "./canvasSpotlight";
 import { FlowEdge } from "./FlowEdge";
 import { NodeCard } from "./NodeCard";
 
@@ -83,6 +91,23 @@ function samePositions(
   });
 }
 
+function sameNodeSizes(left: NodeSizeMap, right: NodeSizeMap): boolean {
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) {
+    return false;
+  }
+  return leftKeys.every((id) => {
+    const first = left[id];
+    const second = right[id];
+    return (
+      first !== undefined &&
+      second !== undefined &&
+      first.width === second.width &&
+      first.height === second.height
+    );
+  });
+}
+
 function CanvasInner({
   document,
   layout,
@@ -95,9 +120,26 @@ function CanvasInner({
   onDeleteEdges,
 }: ArchitectureCanvasProps) {
   const store = useStoreApi();
+  const [nodeSizes, setNodeSizes] = useState<NodeSizeMap>({});
+  const [hovered, setHovered] = useState<CanvasSelectionTarget | null>(null);
+  const [focused, setFocused] = useState<CanvasSelectionTarget | null>(null);
+  /*
+   * Port handles stay keyed to the committed layout while a node is dragged:
+   * React Flow moves the handle DOM with the node, so edges follow the drag
+   * without switching to handles that are not rendered yet. The new layout
+   * re-slots ports once the drag commits.
+   */
+  const portLayout = useMemo(
+    () => computePortLayout(document, layout, nodeSizes),
+    [document, layout, nodeSizes],
+  );
   const derivedNodes = useMemo(
-    () => toFlowNodes(document, layout, null, highlight, selection.nodes),
-    [document, layout, selection.nodes, highlight],
+    () =>
+      toFlowNodes(document, layout, null, highlight, selection.nodes, {
+        nodeSizes,
+        portLayout,
+      }),
+    [document, layout, selection.nodes, highlight, nodeSizes, portLayout],
   );
   const [flowNodes, setFlowNodes] = useState<CanvasNode[]>(derivedNodes);
   const [livePositions, setLivePositions] = useState(() =>
@@ -112,8 +154,15 @@ function CanvasInner({
   );
   const derivedEdges = useMemo(
     () =>
-      toFlowEdges(document, null, highlight, selection.edges, liveLayout),
-    [document, liveLayout, selection.edges, highlight],
+      toFlowEdges(
+        document,
+        null,
+        highlight,
+        selection.edges,
+        liveLayout,
+        { nodeSizes, portLayout },
+      ),
+    [document, liveLayout, selection.edges, highlight, nodeSizes, portLayout],
   );
   const [flowEdges, setFlowEdges] = useState<CanvasFlowEdge[]>(derivedEdges);
   /*
@@ -123,6 +172,45 @@ function CanvasInner({
    * `selection.edges` commit replaces the edges wholesale.
    */
   const selectionEdgesRef = useRef(selection.edges);
+  const selectionFocus = useMemo<CanvasSelectionTarget | null>(() => {
+    if (selection.nodes.length + selection.edges.length !== 1) {
+      return null;
+    }
+    if (selection.nodes.length === 1) {
+      return { kind: "node", id: selection.nodes[0] as string };
+    }
+    return { kind: "edge", id: selection.edges[0] as string };
+  }, [selection.nodes, selection.edges]);
+  const activeFocus = hovered ?? focused ?? selectionFocus;
+  const spotlight = useMemo(
+    () => spotlightForTarget(document, activeFocus),
+    [document, activeFocus],
+  );
+
+  useEffect(() => {
+    const readNodeSizes = () => {
+      const lookup = store.getState().nodeLookup;
+      const next: NodeSizeMap = {};
+      for (const node of document.nodes) {
+        const measured = lookup.get(node.id)?.measured;
+        const width = measured?.width;
+        const height = measured?.height;
+        if (
+          typeof width === "number" &&
+          width > 0 &&
+          typeof height === "number" &&
+          height > 0
+        ) {
+          next[node.id] = { width, height };
+        }
+      }
+      setNodeSizes((current) =>
+        sameNodeSizes(current, next) ? current : next,
+      );
+    };
+    readNodeSizes();
+    return store.subscribe(readNodeSizes);
+  }, [store, document.nodes]);
 
   useEffect(() => {
     setFlowNodes(derivedNodes);
@@ -237,6 +325,33 @@ function CanvasInner({
     [onSelectionChange, selection],
   );
 
+  const handleFocusCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      const target = canvasElementTarget(event.target);
+      if (target !== null) {
+        setFocused(target);
+      }
+    },
+    [],
+  );
+
+  const handleBlurCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      const target = canvasElementTarget(event.target);
+      if (target === null) {
+        return;
+      }
+      setFocused((current) =>
+        current !== null &&
+        current.kind === target.kind &&
+        current.id === target.id
+          ? null
+          : current,
+      );
+    },
+    [],
+  );
+
   useEffect(() => {
     const clearStaleSelectionRect = () => {
       if (store.getState().userSelectionRect) {
@@ -286,60 +401,92 @@ function CanvasInner({
   );
 
   return (
-    <ReactFlow<CanvasNode, CanvasFlowEdge>
-      nodes={flowNodes}
-      edges={flowEdges}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      onNodesChange={handleNodesChange}
-      onEdgesChange={handleEdgesChange}
-      onKeyDownCapture={handleKeyDownCapture}
-      onNodeClick={handleNodeClick}
-      onEdgeClick={handleEdgeClick}
-      onPaneClick={() => onSelectionChange(EMPTY_SELECTION)}
-      onSelectionEnd={handleSelectionEnd}
-      onNodeDragStart={handleNodeDragStart}
-      onNodeDragStop={handleNodeDragStop}
-      onConnect={handleConnect}
-      onNodesDelete={(nodes) => onDeleteNodes(nodes.map((node) => node.id))}
-      onEdgesDelete={(edges) => onDeleteEdges(edges.map((edge) => edge.id))}
-      isValidConnection={(connection) =>
-        Boolean(
-          connection.source &&
-            connection.target &&
-            connection.source !== connection.target,
-        )
-      }
-      fitView
-      fitViewOptions={{ padding: 0.3 }}
-      minZoom={0.25}
-      maxZoom={1.75}
-      deleteKeyCode={["Backspace", "Delete"]}
-      /* Clicking selects; dragging a node moves it without opening the
-       * Selection Inspector. Separate click from drag with a small threshold. */
-      selectNodesOnDrag={false}
-      nodeDragThreshold={4}
-      nodeClickDistance={4}
-      /* Two-finger trackpad scrolling pans; pinch or Ctrl/Cmd+scroll zooms.
-       * Left-drag box-selects; the middle mouse button pans. */
-      panOnScroll
-      panOnDrag={[1]}
-      selectionOnDrag
-      selectionMode={SelectionMode.Partial}
-      selectionKeyCode={null}
-      multiSelectionKeyCode={["Control", "Meta"]}
-      nodesDraggable
-      nodesConnectable
-      elementsSelectable
-      className="gw-flow"
-    >
-      <Background
-        variant={BackgroundVariant.Dots}
-        gap={24}
-        size={1}
-        color="var(--gw-outline-variant)"
-      />
-      <Controls showInteractive={false} position="bottom-right" />
-    </ReactFlow>
+    <CanvasSpotlightContext.Provider value={spotlight}>
+      <ReactFlow<CanvasNode, CanvasFlowEdge>
+        nodes={flowNodes}
+        edges={flowEdges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={handleNodesChange}
+        onEdgesChange={handleEdgesChange}
+        onKeyDownCapture={handleKeyDownCapture}
+        onFocusCapture={handleFocusCapture}
+        onBlurCapture={handleBlurCapture}
+        onNodeClick={handleNodeClick}
+        onEdgeClick={handleEdgeClick}
+        onNodeMouseEnter={(_event, node) =>
+          setHovered({ kind: "node", id: node.id })
+        }
+        onNodeMouseLeave={(_event, node) =>
+          setHovered((current) =>
+            current !== null &&
+            current.kind === "node" &&
+            current.id === node.id
+              ? null
+              : current,
+          )
+        }
+        onEdgeMouseEnter={(_event, edge) =>
+          setHovered({ kind: "edge", id: edge.id })
+        }
+        onEdgeMouseLeave={(_event, edge) =>
+          setHovered((current) =>
+            current !== null &&
+            current.kind === "edge" &&
+            current.id === edge.id
+              ? null
+              : current,
+          )
+        }
+        onPaneClick={() => {
+          setFocused(null);
+          setHovered(null);
+          onSelectionChange(EMPTY_SELECTION);
+        }}
+        onSelectionEnd={handleSelectionEnd}
+        onNodeDragStart={handleNodeDragStart}
+        onNodeDragStop={handleNodeDragStop}
+        onConnect={handleConnect}
+        onNodesDelete={(nodes) => onDeleteNodes(nodes.map((node) => node.id))}
+        onEdgesDelete={(edges) => onDeleteEdges(edges.map((edge) => edge.id))}
+        isValidConnection={(connection) =>
+          Boolean(
+            connection.source &&
+              connection.target &&
+              connection.source !== connection.target,
+          )
+        }
+        fitView
+        fitViewOptions={{ padding: 0.3 }}
+        minZoom={0.25}
+        maxZoom={1.75}
+        deleteKeyCode={["Backspace", "Delete"]}
+        /* Clicking selects; dragging a node moves it without opening the
+         * Selection Inspector. Separate click from drag with a small threshold. */
+        selectNodesOnDrag={false}
+        nodeDragThreshold={4}
+        nodeClickDistance={4}
+        /* Two-finger trackpad scrolling pans; pinch or Ctrl/Cmd+scroll zooms.
+         * Left-drag box-selects; the middle mouse button pans. */
+        panOnScroll
+        panOnDrag={[1]}
+        selectionOnDrag
+        selectionMode={SelectionMode.Partial}
+        selectionKeyCode={null}
+        multiSelectionKeyCode={["Control", "Meta"]}
+        nodesDraggable
+        nodesConnectable
+        elementsSelectable
+        className="gw-flow"
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={24}
+          size={1}
+          color="var(--gw-outline-variant)"
+        />
+        <Controls showInteractive={false} position="bottom-right" />
+      </ReactFlow>
+    </CanvasSpotlightContext.Provider>
   );
 }

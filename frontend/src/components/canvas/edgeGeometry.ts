@@ -44,6 +44,177 @@ export interface EdgePathGeometry {
   midY: number;
 }
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface NodeObstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EdgeLabelRequest extends EdgePathInput {
+  id: string;
+  label: string;
+}
+
+export interface LabelRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export const EDGE_LABEL_HEIGHT = 20;
+export const EDGE_LABEL_CHAR_WIDTH = 7.2;
+export const EDGE_LABEL_PADDING_X = 12;
+
+const LABEL_CHIP_OFFSET_Y = 14;
+const LABEL_GAP = 4;
+const NODE_LABEL_CLEARANCE = 8;
+const LABEL_PERPENDICULAR_OFFSETS = [
+  0, -24, 24, -48, 48, -72, 72, -96, 96,
+];
+const MAX_LABEL_ALONG_OFFSET = 0.45;
+
+/** Box of a rendered edge label chip, centered on its anchor. */
+export function labelRect(label: string, anchor: Point): LabelRect {
+  const width =
+    label.length * EDGE_LABEL_CHAR_WIDTH + EDGE_LABEL_PADDING_X;
+  const height = EDGE_LABEL_HEIGHT;
+  return {
+    left: anchor.x - width / 2,
+    right: anchor.x + width / 2,
+    top: anchor.y - height / 2,
+    bottom: anchor.y + height / 2,
+  };
+}
+
+function expandRect(rect: LabelRect, amount: number): LabelRect {
+  return {
+    left: rect.left - amount,
+    right: rect.right + amount,
+    top: rect.top - amount,
+    bottom: rect.bottom + amount,
+  };
+}
+
+function overlapArea(a: LabelRect, b: LabelRect): number {
+  const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return width > 0 && height > 0 ? width * height : 0;
+}
+
+function obstacleRect(obstacle: NodeObstacle): LabelRect {
+  return expandRect(
+    {
+      left: obstacle.x,
+      right: obstacle.x + obstacle.width,
+      top: obstacle.y,
+      bottom: obstacle.y + obstacle.height,
+    },
+    NODE_LABEL_CLEARANCE,
+  );
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+interface LabelCandidate extends Point {
+  order: number;
+  displacement: number;
+}
+
+/**
+ * Places each labeled edge's chip near its midpoint, moving along and across
+ * the edge only when the default anchor would overlap a node card or a
+ * previously placed label. Placement is purely visual and deterministic for
+ * the same edge order and geometry.
+ */
+export function placeEdgeLabels(
+  requests: EdgeLabelRequest[],
+  obstacles: NodeObstacle[],
+): Map<string, Point> {
+  const nodeBoxes = obstacles.map(obstacleRect);
+  const placed: LabelRect[] = [];
+  const anchors = new Map<string, Point>();
+  const ordered = [...requests].sort((a, b) => compareStrings(a.id, b.id));
+
+  for (const request of ordered) {
+    const label = request.label;
+    if (label.trim().length === 0) {
+      continue;
+    }
+    const geometry = edgePath(request);
+    const base = {
+      x: geometry.labelX,
+      y: geometry.labelY - LABEL_CHIP_OFFSET_Y,
+    };
+    const dx = request.targetX - request.sourceX;
+    const dy = request.targetY - request.sourceY;
+    const length = Math.hypot(dx, dy);
+    const unitX = length === 0 ? 1 : dx / length;
+    const unitY = length === 0 ? 0 : dy / length;
+    const normalX = -unitY;
+    const normalY = unitX;
+    const step = Math.min(72, Math.max(10, length * 0.14));
+    const maxAlong = length * MAX_LABEL_ALONG_OFFSET;
+    const alongValues = [0, step, -step, 2 * step, -2 * step, 3 * step, -3 * step]
+      .filter((along) => along === 0 || Math.abs(along) <= maxAlong);
+
+    const candidates: LabelCandidate[] = [];
+    for (const along of alongValues) {
+      for (const perpendicular of LABEL_PERPENDICULAR_OFFSETS) {
+        candidates.push({
+          x:
+            base.x +
+            unitX * along +
+            normalX * perpendicular,
+          y:
+            base.y +
+            unitY * along +
+            normalY * perpendicular,
+          displacement: Math.hypot(along, perpendicular),
+          order: candidates.length,
+        });
+      }
+    }
+    candidates.sort(
+      (a, b) => a.displacement - b.displacement || a.order - b.order,
+    );
+
+    let chosen = candidates[0] as LabelCandidate;
+    let chosenPenalty = Number.POSITIVE_INFINITY;
+    for (const candidate of candidates) {
+      const rect = expandRect(labelRect(label, candidate), LABEL_GAP);
+      let penalty = 0;
+      for (const nodeBox of nodeBoxes) {
+        penalty += overlapArea(rect, nodeBox) * 8;
+      }
+      for (const previous of placed) {
+        penalty += overlapArea(rect, previous) * 4;
+      }
+      if (penalty === 0) {
+        chosen = candidate;
+        chosenPenalty = 0;
+        break;
+      }
+      if (penalty < chosenPenalty) {
+        chosen = candidate;
+        chosenPenalty = penalty;
+      }
+    }
+    placed.push(expandRect(labelRect(label, chosen), LABEL_GAP));
+    anchors.set(request.id, { x: chosen.x, y: chosen.y });
+  }
+
+  return anchors;
+}
+
 /**
  * Spread edges that share the same source and target into distinct lanes, so
  * their paths and labels stay readable instead of being drawn exactly on top of

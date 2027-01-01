@@ -1,5 +1,6 @@
 import {
   MarkerType,
+  Position,
   type Edge,
   type Node,
 } from "@xyflow/react";
@@ -11,15 +12,65 @@ import type {
   GraphLayout,
   GraphNode,
   InteractionPattern,
-  NodePosition,
 } from "../../contracts";
 import type { CanvasHighlight } from "../../lib/graph";
 import { displayRole } from "../../lib/graph";
-import { parallelLaneOffset, type LaneNormal } from "./edgeGeometry";
+import {
+  placeEdgeLabels,
+  parallelLaneOffset,
+  type EdgeLabelRequest,
+  type LaneNormal,
+  type Point,
+} from "./edgeGeometry";
+
+export const DEFAULT_NODE_WIDTH = 208;
+export const DEFAULT_NODE_HEIGHT = 112;
+
+export interface NodeSize {
+  width?: number;
+  height?: number;
+}
+
+export type NodeSizeMap = Record<string, NodeSize | undefined>;
+
+export interface NodeBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PortHandle {
+  id: string;
+  type: "source" | "target";
+  side: HandleSide;
+  offset: number;
+}
+
+export interface EdgePortAssignment {
+  sourceSide: HandleSide;
+  targetSide: HandleSide;
+  sourceOffset: number;
+  targetOffset: number;
+  sourceHandleId: string;
+  targetHandleId: string;
+}
+
+export interface PortLayout {
+  nodePorts: Map<string, PortHandle[]>;
+  edgePorts: Map<string, EdgePortAssignment>;
+  boxes: Map<string, NodeBox>;
+}
+
+export interface CanvasDerivationOptions {
+  nodeSizes?: NodeSizeMap;
+  portLayout?: PortLayout;
+}
 
 export interface CanvasNodeData extends Record<string, unknown> {
   node: GraphNode;
   highlighted: boolean;
+  ports: PortHandle[];
 }
 
 export interface CanvasEdgeData extends Record<string, unknown> {
@@ -28,6 +79,7 @@ export interface CanvasEdgeData extends Record<string, unknown> {
   parallelOffset: number;
   labelOffset: number;
   laneNormal: LaneNormal | null;
+  labelPlacement: Point | null;
 }
 
 export type CanvasNode = Node<CanvasNodeData, "groundwork">;
@@ -68,12 +120,30 @@ export function edgeDashArray(
 
 export type HandleSide = "left" | "right" | "top" | "bottom";
 
-export function sourceHandleId(side: HandleSide): string {
-  return `source-${side}`;
+const FLOW_POSITION: Record<HandleSide, Position> = {
+  left: Position.Left,
+  right: Position.Right,
+  top: Position.Top,
+  bottom: Position.Bottom,
+};
+
+const SIDE_ORDER: Record<HandleSide, number> = {
+  left: 0,
+  right: 1,
+  top: 2,
+  bottom: 3,
+};
+
+export function positionForSide(side: HandleSide): Position {
+  return FLOW_POSITION[side];
 }
 
-export function targetHandleId(side: HandleSide): string {
-  return `target-${side}`;
+export function sourceHandleId(side: HandleSide, slot?: number): string {
+  return slot === undefined ? `source-${side}` : `source-${side}-${slot}`;
+}
+
+export function targetHandleId(side: HandleSide, slot?: number): string {
+  return slot === undefined ? `target-${side}` : `target-${side}-${slot}`;
 }
 
 export function edgeStrokeColor(
@@ -99,15 +169,26 @@ export function edgeStrokeColor(
   return "var(--gw-on-surface-variant)";
 }
 
+const DEFAULT_HANDLE_SIDES: { source: HandleSide; target: HandleSide } = {
+  source: "right",
+  target: "left",
+};
+
+function boxCenter(box: NodeBox): Point {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 export function edgeHandleSides(
-  source: NodePosition | undefined,
-  target: NodePosition | undefined,
+  source: NodeBox | undefined,
+  target: NodeBox | undefined,
 ): { source: HandleSide; target: HandleSide } {
   if (source === undefined || target === undefined) {
-    return { source: "right", target: "left" };
+    return DEFAULT_HANDLE_SIDES;
   }
-  const dx = target.x - source.x;
-  const dy = target.y - source.y;
+  const sourceCenter = boxCenter(source);
+  const targetCenter = boxCenter(target);
+  const dx = targetCenter.x - sourceCenter.x;
+  const dy = targetCenter.y - sourceCenter.y;
   if (Math.abs(dx) >= Math.abs(dy)) {
     return dx >= 0
       ? { source: "right", target: "left" }
@@ -116,6 +197,203 @@ export function edgeHandleSides(
   return dy >= 0
     ? { source: "bottom", target: "top" }
     : { source: "top", target: "bottom" };
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function positiveDimension(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+}
+
+function nodeBoxFor(
+  nodeId: string,
+  layout: GraphLayout,
+  nodeSizes: NodeSizeMap | undefined,
+): NodeBox {
+  const position = layout.positions[nodeId] ?? { x: 0, y: 0 };
+  const size = nodeSizes?.[nodeId];
+  return {
+    x: position.x,
+    y: position.y,
+    width: positiveDimension(size?.width, DEFAULT_NODE_WIDTH),
+    height: positiveDimension(size?.height, DEFAULT_NODE_HEIGHT),
+  };
+}
+
+interface PortGroupEntry {
+  edgeId: string;
+  role: "source" | "target";
+  nodeId: string;
+  side: HandleSide;
+  lane: number;
+  tie: number;
+}
+
+interface EndpointPort {
+  side: HandleSide;
+  offset: number;
+  handleId: string;
+}
+
+function computeNodeBoxes(
+  document: GraphDocument,
+  layout: GraphLayout,
+  nodeSizes: NodeSizeMap | undefined,
+): Map<string, NodeBox> {
+  const boxes = new Map<string, NodeBox>();
+  for (const node of document.nodes) {
+    boxes.set(node.id, nodeBoxFor(node.id, layout, nodeSizes));
+  }
+  return boxes;
+}
+
+/**
+ * Assigns every edge endpoint a distinct port along the node side it leaves
+ * from or enters. Ports are ordered by the other endpoint's center so lines
+ * fanning out of one node do not cross each other at the node boundary.
+ */
+export function computePortLayout(
+  document: GraphDocument,
+  layout: GraphLayout,
+  nodeSizes?: NodeSizeMap,
+): PortLayout {
+  const boxes = computeNodeBoxes(document, layout, nodeSizes);
+
+  const groups = new Map<string, PortGroupEntry[]>();
+  const sidesByEdge = new Map<
+    string,
+    { source: HandleSide; target: HandleSide }
+  >();
+
+  const addGroupEntry = (entry: PortGroupEntry): void => {
+    const key = `${entry.nodeId}\u0000${entry.side}`;
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [entry]);
+    } else {
+      group.push(entry);
+    }
+  };
+
+  for (const edge of document.edges) {
+    const sourceBox = boxes.get(edge.source_node_id);
+    const targetBox = boxes.get(edge.target_node_id);
+    if (sourceBox === undefined || targetBox === undefined) {
+      continue;
+    }
+    const sides = edgeHandleSides(sourceBox, targetBox);
+    sidesByEdge.set(edge.id, sides);
+    const sourceCenter = boxCenter(sourceBox);
+    const targetCenter = boxCenter(targetBox);
+    const horizontalSource = sides.source === "left" || sides.source === "right";
+    const horizontalTarget = sides.target === "left" || sides.target === "right";
+    addGroupEntry({
+      edgeId: edge.id,
+      role: "source",
+      nodeId: edge.source_node_id,
+      side: sides.source,
+      lane: horizontalSource ? targetCenter.y : targetCenter.x,
+      tie: horizontalSource ? targetCenter.x : targetCenter.y,
+    });
+    addGroupEntry({
+      edgeId: edge.id,
+      role: "target",
+      nodeId: edge.target_node_id,
+      side: sides.target,
+      lane: horizontalTarget ? sourceCenter.y : sourceCenter.x,
+      tie: horizontalTarget ? sourceCenter.x : sourceCenter.y,
+    });
+  }
+
+  const nodePorts = new Map<string, PortHandle[]>();
+  const endpoints = new Map<string, EndpointPort>();
+
+  for (const entries of groups.values()) {
+    entries.sort(
+      (a, b) =>
+        a.lane - b.lane ||
+        a.tie - b.tie ||
+        compareStrings(a.edgeId, b.edgeId),
+    );
+    const count = entries.length;
+    const roleCounts: Record<"source" | "target", number> = {
+      source: 0,
+      target: 0,
+    };
+    entries.forEach((entry, index) => {
+      const offset = (index + 1) / (count + 1);
+      const roleIndex = roleCounts[entry.role];
+      roleCounts[entry.role] = roleIndex + 1;
+      const handleId =
+        entry.role === "source"
+          ? sourceHandleId(entry.side, roleIndex)
+          : targetHandleId(entry.side, roleIndex);
+      const ports = nodePorts.get(entry.nodeId) ?? [];
+      ports.push({
+        id: handleId,
+        type: entry.role,
+        side: entry.side,
+        offset,
+      });
+      nodePorts.set(entry.nodeId, ports);
+      endpoints.set(`${entry.edgeId}\u0000${entry.role}`, {
+        side: entry.side,
+        offset,
+        handleId,
+      });
+    });
+  }
+
+  for (const ports of nodePorts.values()) {
+    ports.sort(
+      (a, b) =>
+        SIDE_ORDER[a.side] - SIDE_ORDER[b.side] ||
+        a.offset - b.offset ||
+        compareStrings(a.type, b.type) ||
+        compareStrings(a.id, b.id),
+    );
+  }
+
+  const edgePorts = new Map<string, EdgePortAssignment>();
+  for (const edge of document.edges) {
+    const sides = sidesByEdge.get(edge.id);
+    const source = endpoints.get(`${edge.id}\u0000source`);
+    const target = endpoints.get(`${edge.id}\u0000target`);
+    if (sides === undefined || source === undefined || target === undefined) {
+      continue;
+    }
+    edgePorts.set(edge.id, {
+      sourceSide: sides.source,
+      targetSide: sides.target,
+      sourceOffset: source.offset,
+      targetOffset: target.offset,
+      sourceHandleId: source.handleId,
+      targetHandleId: target.handleId,
+    });
+  }
+
+  return { nodePorts, edgePorts, boxes };
+}
+
+function portPoint(
+  box: NodeBox,
+  side: HandleSide,
+  offset: number,
+): Point {
+  switch (side) {
+    case "left":
+      return { x: box.x, y: box.y + box.height * offset };
+    case "right":
+      return { x: box.x + box.width, y: box.y + box.height * offset };
+    case "top":
+      return { x: box.x + box.width * offset, y: box.y };
+    case "bottom":
+      return { x: box.x + box.width * offset, y: box.y + box.height };
+  }
 }
 
 const INTERACTION_LABEL: Record<InteractionPattern, string> = {
@@ -132,19 +410,27 @@ export function toFlowNodes(
   selection: CanvasSelection | null,
   highlight: CanvasHighlight,
   selectedNodeIds?: string[],
+  options?: CanvasDerivationOptions,
 ): CanvasNode[] {
   const highlighted = new Set(highlight.nodes);
   const selected = new Set(
     selectedNodeIds ??
       (selection?.kind === "node" ? [selection.id] : []),
   );
+  const portLayout =
+    options?.portLayout ??
+    computePortLayout(document, layout, options?.nodeSizes);
   return document.nodes.map((node) => {
     const position = layout.positions[node.id] ?? { x: 0, y: 0 };
     return {
       id: node.id,
       type: "groundwork" as const,
       position: { x: position.x, y: position.y },
-      data: { node, highlighted: highlighted.has(node.id) },
+      data: {
+        node,
+        highlighted: highlighted.has(node.id),
+        ports: portLayout.nodePorts.get(node.id) ?? [],
+      },
       selected: selected.has(node.id),
       ariaLabel: `Component: ${node.label}. Role: ${displayRole(node)}.`,
       className: "gw-node",
@@ -209,6 +495,7 @@ export function toFlowEdges(
   highlight: CanvasHighlight,
   selectedEdgeIds?: string[],
   layout?: GraphLayout,
+  options?: CanvasDerivationOptions,
 ): CanvasFlowEdge[] {
   const highlighted = new Set(highlight.edges);
   const selected = new Set(
@@ -251,26 +538,99 @@ export function toFlowEdges(
       laneNormalByEdgeId.set(edge.id, reference);
     });
   }
-  return document.edges.map((edge) => {
-    const isHighlighted = highlighted.has(edge.id);
-    const isSelected = selected.has(edge.id);
-    const sides = edgeHandleSides(
-      layout?.positions[edge.source_node_id],
-      layout?.positions[edge.target_node_id],
+  const portLayout =
+    options?.portLayout ??
+    computePortLayout(
+      document,
+      layout ?? { schema_version: 1, positions: {} },
+      options?.nodeSizes,
     );
+  const liveBoxes =
+    layout === undefined
+      ? portLayout.boxes
+      : computeNodeBoxes(document, layout, options?.nodeSizes);
+  const prepared = document.edges.map((edge) => {
+    const assignment = portLayout.edgePorts.get(edge.id);
+    const sourceSide = assignment?.sourceSide ?? "right";
+    const targetSide = assignment?.targetSide ?? "left";
+    let labelRequest: EdgeLabelRequest | null = null;
+    if (
+      layout !== undefined &&
+      edge.label !== null &&
+      edge.label.trim().length > 0 &&
+      assignment !== undefined
+    ) {
+      const sourceBox = liveBoxes.get(edge.source_node_id);
+      const targetBox = liveBoxes.get(edge.target_node_id);
+      if (sourceBox !== undefined && targetBox !== undefined) {
+        const sourcePoint = portPoint(
+          sourceBox,
+          sourceSide,
+          assignment.sourceOffset,
+        );
+        const targetPoint = portPoint(
+          targetBox,
+          targetSide,
+          assignment.targetOffset,
+        );
+        const laneNormal = laneNormalByEdgeId.get(edge.id) ?? null;
+        labelRequest = {
+          id: edge.id,
+          label: edge.label,
+          sourceX: sourcePoint.x,
+          sourceY: sourcePoint.y,
+          sourcePosition: positionForSide(sourceSide),
+          targetX: targetPoint.x,
+          targetY: targetPoint.y,
+          targetPosition: positionForSide(targetSide),
+          laneOffset: laneByEdgeId.get(edge.id) ?? 0,
+          labelOffset: labelByEdgeId.get(edge.id) ?? 0,
+          laneNormal: laneNormal ?? undefined,
+        };
+      }
+    }
+    return {
+      edge,
+      assignment,
+      sourceSide,
+      targetSide,
+      labelRequest,
+      isHighlighted: highlighted.has(edge.id),
+      isSelected: selected.has(edge.id),
+    };
+  });
+  const labelPlacements =
+    layout === undefined
+      ? new Map<string, Point>()
+      : placeEdgeLabels(
+          prepared
+            .map((entry) => entry.labelRequest)
+            .filter((request): request is EdgeLabelRequest => request !== null),
+          [...liveBoxes.values()],
+        );
+  return prepared.map((entry) => {
+    const {
+      edge,
+      assignment,
+      sourceSide,
+      targetSide,
+      isHighlighted,
+      isSelected,
+    } = entry;
     return {
       id: edge.id,
       type: "groundwork" as const,
       source: edge.source_node_id,
       target: edge.target_node_id,
-      sourceHandle: sourceHandleId(sides.source),
-      targetHandle: targetHandleId(sides.target),
+      sourceHandle: assignment?.sourceHandleId ?? sourceHandleId(sourceSide, 0),
+      targetHandle: assignment?.targetHandleId ?? targetHandleId(targetSide, 0),
       data: {
         edge,
         highlighted: isHighlighted,
         parallelOffset: laneByEdgeId.get(edge.id) ?? 0,
         labelOffset: labelByEdgeId.get(edge.id) ?? 0,
         laneNormal: laneNormalByEdgeId.get(edge.id) ?? null,
+        labelPlacement: labelPlacements.get(edge.id) ?? null,
       },
       selected: isSelected,
       ariaLabel: edgeAriaLabel(edge, document),
@@ -370,6 +730,30 @@ export function applySelectionTarget(
 }
 
 /**
+ * Maps a focused element inside the canvas to the node or edge wrapper that
+ * owns it. Used by both keyboard activation and focus spotlighting so they
+ * agree on what counts as focusing a canvas element.
+ */
+export function canvasElementTarget(
+  target: EventTarget | null,
+): CanvasSelectionTarget | null {
+  if (!(target instanceof Element)) {
+    return null;
+  }
+  const nodeWrapper = target.closest(".react-flow__node");
+  if (nodeWrapper !== null) {
+    const id = nodeWrapper.getAttribute("data-id");
+    return id === null ? null : { kind: "node", id };
+  }
+  const edgeWrapper = target.closest(".react-flow__edge");
+  if (edgeWrapper !== null) {
+    const id = edgeWrapper.getAttribute("data-id");
+    return id === null ? null : { kind: "edge", id };
+  }
+  return null;
+}
+
+/**
  * Maps Enter/Space pressed on a focused canvas element to the node or edge
  * that activation targets. React Flow makes node and edge wrappers focusable
  * and toggles its own selection flags for these keys, but the Selection
@@ -386,19 +770,5 @@ export function keyboardSelectionTarget(
   if (event.key !== "Enter" && event.key !== " ") {
     return null;
   }
-  const target = event.target;
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  const nodeWrapper = target.closest(".react-flow__node");
-  if (nodeWrapper !== null) {
-    const id = nodeWrapper.getAttribute("data-id");
-    return id === null ? null : { kind: "node", id };
-  }
-  const edgeWrapper = target.closest(".react-flow__edge");
-  if (edgeWrapper !== null) {
-    const id = edgeWrapper.getAttribute("data-id");
-    return id === null ? null : { kind: "edge", id };
-  }
-  return null;
+  return canvasElementTarget(event.target);
 }

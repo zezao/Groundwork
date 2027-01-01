@@ -13,7 +13,7 @@ import {
   toFlowEdges,
   toFlowNodes,
 } from "./adapter";
-import { PARALLEL_EDGE_SPACING, edgePath } from "./edgeGeometry";
+import { PARALLEL_EDGE_SPACING, edgePath, labelRect } from "./edgeGeometry";
 
 const service: GraphNode = {
   id: "node_1",
@@ -335,8 +335,8 @@ describe("React Flow adapter", () => {
       undefined,
       layout,
     )[0];
-    expect(forward?.sourceHandle).toBe("source-right");
-    expect(forward?.targetHandle).toBe("target-left");
+    expect(forward?.sourceHandle).toBe("source-right-0");
+    expect(forward?.targetHandle).toBe("target-left-0");
 
     const backward = toFlowEdges(
       document,
@@ -348,8 +348,8 @@ describe("React Flow adapter", () => {
         positions: { node_1: { x: 400, y: 60 }, node_2: { x: 40, y: 60 } },
       },
     )[0];
-    expect(backward?.sourceHandle).toBe("source-left");
-    expect(backward?.targetHandle).toBe("target-right");
+    expect(backward?.sourceHandle).toBe("source-left-0");
+    expect(backward?.targetHandle).toBe("target-right-0");
 
     const downward = toFlowEdges(
       document,
@@ -361,8 +361,8 @@ describe("React Flow adapter", () => {
         positions: { node_1: { x: 40, y: 0 }, node_2: { x: 40, y: 400 } },
       },
     )[0];
-    expect(downward?.sourceHandle).toBe("source-bottom");
-    expect(downward?.targetHandle).toBe("target-top");
+    expect(downward?.sourceHandle).toBe("source-bottom-0");
+    expect(downward?.targetHandle).toBe("target-top-0");
 
     const upward = toFlowEdges(
       document,
@@ -374,8 +374,221 @@ describe("React Flow adapter", () => {
         positions: { node_1: { x: 40, y: 400 }, node_2: { x: 40, y: 0 } },
       },
     )[0];
-    expect(upward?.sourceHandle).toBe("source-top");
-    expect(upward?.targetHandle).toBe("target-bottom");
+    expect(upward?.sourceHandle).toBe("source-top-0");
+    expect(upward?.targetHandle).toBe("target-bottom-0");
+  });
+
+  it("uses node centers and measured sizes rather than top-left corners", () => {
+    const layoutWithOffset = {
+      schema_version: 1,
+      positions: { node_1: { x: 0, y: 0 }, node_2: { x: 80, y: 120 } },
+    };
+    // Top-left comparison treats this as vertical; centers make it horizontal.
+    const sizes = {
+      node_1: { width: 208, height: 200 },
+      node_2: { width: 208, height: 20 },
+    };
+    const centered = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      layoutWithOffset,
+      { nodeSizes: sizes },
+    )[0];
+    expect(centered?.sourceHandle).toBe("source-right-0");
+    expect(centered?.targetHandle).toBe("target-left-0");
+
+    const fallback = toFlowEdges(
+      document,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      layoutWithOffset,
+    )[0];
+    expect(fallback?.sourceHandle).toBe("source-bottom-0");
+    expect(fallback?.targetHandle).toBe("target-top-0");
+  });
+
+  it("spreads incident edges into ordered ports along a shared side", () => {
+    const hub: GraphNode = {
+      ...service,
+      id: "hub",
+      label: "Hub",
+    };
+    const upper: GraphNode = {
+      ...database,
+      id: "upper",
+      label: "Upper",
+    };
+    const middle: GraphNode = {
+      ...database,
+      id: "middle",
+      label: "Middle",
+    };
+    const lower: GraphNode = {
+      ...database,
+      id: "lower",
+      label: "Lower",
+    };
+    const makeEdge = (
+      id: string,
+      target: string,
+      label: string,
+    ): GraphEdge => ({
+      ...edge,
+      id,
+      source_node_id: "hub",
+      target_node_id: target,
+      label,
+    });
+    const graph: GraphDocument = {
+      schema_version: 1,
+      nodes: [hub, upper, middle, lower],
+      edges: [
+        makeEdge("edge_lower", "lower", "To lower"),
+        makeEdge("edge_upper", "upper", "To upper"),
+        makeEdge("edge_middle", "middle", "To middle"),
+      ],
+    };
+    const portLayout = {
+      schema_version: 1,
+      positions: {
+        hub: { x: 0, y: 200 },
+        upper: { x: 400, y: 0 },
+        middle: { x: 400, y: 200 },
+        lower: { x: 400, y: 400 },
+      },
+    };
+    const edges = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      portLayout,
+    );
+    const byId = new Map(edges.map((entry) => [entry.id, entry]));
+    expect(byId.get("edge_upper")?.sourceHandle).toBe("source-right-0");
+    expect(byId.get("edge_middle")?.sourceHandle).toBe("source-right-1");
+    expect(byId.get("edge_lower")?.sourceHandle).toBe("source-right-2");
+    expect(byId.get("edge_upper")?.targetHandle).toBe("target-left-0");
+    expect(byId.get("edge_middle")?.targetHandle).toBe("target-left-0");
+    expect(byId.get("edge_lower")?.targetHandle).toBe("target-left-0");
+
+    const nodes = toFlowNodes(graph, portLayout, null, NO_HIGHLIGHT);
+    const hubPorts = nodes.find((node) => node.id === "hub")?.data.ports ?? [];
+    expect(hubPorts).toEqual([
+      { id: "source-right-0", type: "source", side: "right", offset: 0.25 },
+      { id: "source-right-1", type: "source", side: "right", offset: 0.5 },
+      { id: "source-right-2", type: "source", side: "right", offset: 0.75 },
+    ]);
+    expect(nodes.find((node) => node.id === "upper")?.data.ports).toEqual([
+      { id: "target-left-0", type: "target", side: "left", offset: 0.5 },
+    ]);
+  });
+
+  it("keeps incoming and outgoing ports on the same side distinct", () => {
+    const hub: GraphNode = { ...service, id: "hub", label: "Hub" };
+    const incoming: GraphNode = { ...database, id: "incoming", label: "In" };
+    const outgoing: GraphNode = { ...database, id: "outgoing", label: "Out" };
+    const graph: GraphDocument = {
+      schema_version: 1,
+      nodes: [hub, incoming, outgoing],
+      edges: [
+        {
+          ...edge,
+          id: "edge_in",
+          source_node_id: "incoming",
+          target_node_id: "hub",
+        },
+        {
+          ...edge,
+          id: "edge_out",
+          source_node_id: "hub",
+          target_node_id: "outgoing",
+        },
+      ],
+    };
+    const positions: GraphLayout = {
+      schema_version: 1,
+      positions: {
+        incoming: { x: 0, y: 0 },
+        hub: { x: 400, y: 200 },
+        outgoing: { x: 0, y: 400 },
+      },
+    };
+    const edges = toFlowEdges(graph, null, NO_HIGHLIGHT, undefined, positions);
+    const byId = new Map(edges.map((entry) => [entry.id, entry]));
+    expect(byId.get("edge_in")?.targetHandle).toBe("target-left-0");
+    expect(byId.get("edge_out")?.sourceHandle).toBe("source-left-0");
+    const hubPorts =
+      toFlowNodes(graph, positions, null, NO_HIGHLIGHT).find(
+        (node) => node.id === "hub",
+      )?.data.ports ?? [];
+    expect(hubPorts).toEqual([
+      {
+        id: "target-left-0",
+        type: "target",
+        side: "left",
+        offset: 1 / 3,
+      },
+      {
+        id: "source-left-0",
+        type: "source",
+        side: "left",
+        offset: 2 / 3,
+      },
+    ]);
+  });
+
+  it("places edge labels clear of node boxes and other labels", () => {
+    const source: GraphNode = { ...service, id: "source", label: "Source" };
+    const target: GraphNode = { ...database, id: "target", label: "Target" };
+    const obstacle: GraphNode = { ...database, id: "obstacle", label: "Blocker" };
+    const graph: GraphDocument = {
+      schema_version: 1,
+      nodes: [source, target, obstacle],
+      edges: [
+        {
+          ...edge,
+          id: "edge_1",
+          source_node_id: "source",
+          target_node_id: "target",
+          label: "Long label",
+        },
+      ],
+    };
+    const positions: GraphLayout = {
+      schema_version: 1,
+      positions: {
+        source: { x: 0, y: 0 },
+        target: { x: 500, y: 0 },
+        obstacle: { x: 200, y: 0 },
+      },
+    };
+    const [placed] = toFlowEdges(
+      graph,
+      null,
+      NO_HIGHLIGHT,
+      undefined,
+      positions,
+    );
+    const placement = placed?.data?.labelPlacement;
+    expect(placement).not.toBeNull();
+    expect(placement).toBeDefined();
+    const box = labelRect("Long label", placement as { x: number; y: number });
+    const obstacleRect = {
+      left: 200,
+      right: 408,
+      top: 0,
+      bottom: 112,
+    };
+    const overlapsObstacle =
+      box.left < obstacleRect.right &&
+      obstacleRect.left < box.right &&
+      box.top < obstacleRect.bottom &&
+      obstacleRect.top < box.bottom;
+    expect(overlapsObstacle).toBe(false);
   });
 
   it("colors the edge marker for pattern, selection, and contextual highlight", () => {

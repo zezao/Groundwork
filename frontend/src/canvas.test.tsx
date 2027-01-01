@@ -466,4 +466,45 @@ describe("architecture canvas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete 2 selected" }));
     expect(screen.queryByLabelText("Selection inspector")).toBeNull();
   });
+
+  it("spotlights a selected or hovered element and dims unrelated nodes and edges", async () => {
+    installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
+    fireEvent.click(within(palette).getByRole("button", { name: "Cache" }));
+
+    const service = await screen.findByTestId("gw-node-node_1");
+    const database = await screen.findByTestId("gw-node-node_2");
+    const cache = await screen.findByTestId("gw-node-node_3");
+
+    // The newly selected Cache node is the focus; the unrelated pair dims.
+    expect(cache).not.toHaveAttribute("data-dimmed");
+    expect(service).toHaveAttribute("data-dimmed", "true");
+    expect(database).toHaveAttribute("data-dimmed", "true");
+
+    fireEvent.mouseOver(database);
+    await waitFor(() => {
+      expect(database).not.toHaveAttribute("data-dimmed");
+      expect(service).not.toHaveAttribute("data-dimmed");
+      expect(cache).toHaveAttribute("data-dimmed", "true");
+    });
+
+    fireEvent.click(database);
+    const outgoing = await screen.findByRole("button", {
+      name: /Open outgoing connection to Service/,
+    });
+    fireEvent.click(outgoing);
+    await waitFor(() => {
+      expect(service).not.toHaveAttribute("data-dimmed");
+      expect(database).not.toHaveAttribute("data-dimmed");
+      expect(cache).toHaveAttribute("data-dimmed", "true");
+    });
+  });
 });
