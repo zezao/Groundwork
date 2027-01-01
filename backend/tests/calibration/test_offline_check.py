@@ -39,9 +39,13 @@ def test_all_repository_fixture_sets_pass_the_ci_check_offline(tmp_path: Path):
         REAL_TIME_CHAT_SET,
         DISTRIBUTED_LOCK_SERVICE_SET,
     }
-    assert len(result.converted) == 8
+    assert len(result.converted) == 9
     destinations = {path.parent.name for path in result.converted}
-    assert destinations == {"url-shortener", "real-time-chat"}
+    assert destinations == {
+        "url-shortener",
+        "real-time-chat",
+        "distributed-lock-service",
+    }
     assert any(
         issue.code == "fixture.not_authored_yet"
         and DISTRIBUTED_LOCK_SERVICE_SET in issue.path.parents

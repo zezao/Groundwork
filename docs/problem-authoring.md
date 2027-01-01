@@ -17,11 +17,13 @@ The catalog currently ships three profiles:
   profile; fixture set board-reviewed 2026-12-29; ADR 0008).
 - `distributed_lock_service.json` — Distributed Lock Service, hard, problem and
   knowledge profile versions `1.0-draft`, rubric version `2.0-draft`
-  (agent-authored draft; calibration fixtures scheduled for Milestone 4).
+  (agent-authored draft; Strong fixture draft authored, other classes
+  pending).
 
 The Distributed Lock Service calibration manifest is scaffolded at
-`calibration/fixtures/distributed-lock-service/manifest.md`; its authorable
-fixture files are not yet authored. Every evaluation on the set is `unverified`.
+`calibration/fixtures/distributed-lock-service/manifest.md`; the set has an
+agent-authored Strong fixture draft and still needs the remaining authorable
+classes. Every evaluation on the set is `unverified`.
 
 ## Profile schema version 2
 
@@ -202,7 +204,7 @@ agent-authored draft; the board has not reviewed it.
 - **Calibration fixture manifest.** `calibration_manifest` and
   `calibration/fixtures/distributed-lock-service/manifest.md` both record the
   complete class matrix (`dls_strong`, `dls_mediocre`, `dls_broken`,
-  `dls_unconventional`, and held-out `dls_adversarial`). The authorable fixture
-  content is not yet authored and is scheduled for Milestone 4; the held-out
-  fixture content lives outside the repository. Every evaluation on this set is
-  `unverified`.
+  `dls_unconventional`, and held-out `dls_adversarial`). An agent-authored
+  Strong fixture draft (`dls_strong`) is checked in and not board-reviewed; the
+  remaining authorable fixtures are pending. The held-out fixture content lives
+  outside the repository. Every evaluation on this set is `unverified`.

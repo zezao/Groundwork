@@ -681,9 +681,9 @@
     {
       "fixture_id": "dls_strong",
       "fixture_class": "Strong",
-      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned Strong fixture for the Distributed Lock Service calibration set; scheduled for Milestone 4."
+      "notes": "Agent-authored Strong fixture draft; not board-reviewed."
     },
     {
       "fixture_id": "dls_mediocre",
