@@ -109,6 +109,7 @@
   - graph_edge:e_insert
   - graph_edge:e_timeline_read
   - graph_edge:e_follow_write
+  - graph_edge:e_backfill_fetch
 - must_not_claim:
   - A posted tweet has no asynchronous path to follower timeline state.
   - Timeline reads have no precomputed source.
@@ -119,6 +120,7 @@
 - acceptable_statuses: pass, partial
 - evidence_should_cite:
   - graph_node:fanout_worker:annotations[1]
+  - graph_node:recent_lists:annotations[1]
   - estimate:E2
   - deep_dive_turn:turn_probe_1_2
   - api_operation:api_get_home_timeline:ordering

@@ -155,7 +155,7 @@ Design a Twitter-like service where users post short text tweets, follow other a
 | Step ID | Description |
 | --- | --- |
 | DF1 | A post is authenticated, its text validated against the 280-character limit, and deduplicated by the client tweet_id; the tweet is appended durably to the tweet store, a post event is published, and the acknowledgement returns after the append. |
-| DF2 | Fan-out workers consume each post event, read the author's audience size from the follow graph, insert the tweet id into every follower's precomputed timeline for normal authors, and mark very-large-audience posts for a serve-time merge instead. |
+| DF2 | Fan-out workers consume each post event, read the author's audience size from the follow graph, insert the tweet id into every follower's precomputed timeline for normal authors, and append very-large-audience posts to the author's recent-tweet list for the serve-time merge instead. |
 | DF3 | A timeline read fetches the cursor page from the precomputed timeline, merges any followed very-large-audience accounts at serve time, multigets tweet bodies by id, and fills object-cache misses from the tweet store. |
 | DF4 | A follow writes the edge durably and then backfills the followed account's recent tweets into the follower's timeline; an unfollow masks that account's entries at read time and removes them lazily. |
 | DF5 | A cache miss or a user returning after inactivity rebuilds the first page: fetch the followed accounts, take each account's most recent tweets, merge newest first, deduplicate by tweet id, and cache the result. |
@@ -175,6 +175,7 @@ Nodes:
 | fanout_queue | message_queue | | Post Event Log | Kafka | Partitioned by author id | | Post and follow events published after the durable write; Consumer lag is the visibility lag and is monitored against the bound |
 | fanout_worker | worker | | Fan-out Workers | Go | Consumer pool over post events | | Fans normal posts out into per-follower timelines partitioned by owner id; Skips fan-out for very-large-audience posts and leaves them to the serve-time merge; Batches inserts per timeline partition |
 | timeline_store | cache | | Timeline Store | Redis Cluster | Precomputed home timelines, partitioned by owner id | | Hot window of about 800 tweet ids per user; Deduplicated by owner and tweet id; Entries beyond the window are dropped and reconstructed; Rebuildable cache, never the source of truth |
+| recent_lists | cache | | Recent-Tweet Lists | Redis | Very-large-audience account lists | | Holds each very-large-audience account's recent tweets, shared across all of its readers; Updated by one append per post instead of fan-out to millions of followers; Read during serve-time merges alongside the precomputed timeline |
 | tweet_cache | cache | | Tweet Object Cache | Redis | Tweet bodies keyed by tweet id | | Multiget serves a whole page of tweet bodies in one round trip; Filled from the tweet store on miss; Tweets are immutable so entries never go stale |
 
 Edges:
@@ -191,11 +192,14 @@ Edges:
 | e_consume | fanout_queue → fanout_worker | Consume events | kafka | | asynchronous | | Drive timeline fan-out and backfill | Consumer lag is monitored against the visibility bound |
 | e_audience | fanout_worker → graph_store | Fetch audience | sql | | synchronous | | Read the author's followers or audience size | The reverse index gives the followers and the size drives the hybrid threshold |
 | e_insert | fanout_worker → timeline_store | Append timeline entries | redis | | asynchronous | | Insert the tweet id into each follower's hot window | Batched per owner partition and deduplicated by owner and tweet id |
+| e_list_append | fanout_worker → recent_lists | Append to recent-tweet list | redis | | asynchronous | | Maintain the serve-time merge list for very-large-audience accounts | One append per post replaces millions of timeline inserts |
+| e_backfill_fetch | fanout_worker → tweet_store | Fetch recent tweets for backfill | custom | CQL | synchronous | | A follow event reads the followed account's recent tweets to backfill the follower's timeline | Shares the author-and-time index with serve-time merges |
 | e_read | client → read_api | Read home timeline | http_rest | | synchronous | | Fetch the newest page of the timeline | |
 | e_auth_r | read_api → identity | Verify token | http_rest | | synchronous | | Authenticate the reading user | |
-| e_timeline_read | read_api → timeline_store | Fetch timeline ids | redis | | synchronous | | One round trip for the page of tweet ids | A miss triggers a bounded rebuild, not an error |
-| e_author_fetch | read_api → tweet_store | Fetch recent tweets by author | custom | CQL | synchronous | | Serve-time merges, backfill, and rebuilds read each author's most recent tweets | Merged entries keep the newest-first order and are deduplicated by tweet id |
-| e_rebuild | read_api → graph_store | Fetch follows | sql | | synchronous | | Rebuild: read the user's followed accounts | Combined with the per-author fetch to rebuild a cold timeline |
+| e_timeline_read | read_api → timeline_store | Fetch timeline ids | redis | | synchronous | | One round trip for the page of tweet ids | A miss triggers a bounded rebuild, not an error; Rebuilt pages are written back to the hot window |
+| e_list_read | read_api → recent_lists | Read recent-tweet lists | redis | | synchronous | | Merge followed very-large-audience accounts' recent tweets at serve time | |
+| e_author_fetch | read_api → tweet_store | Fetch tweet records | custom | CQL | synchronous | | Serve-time merges and rebuilds fetch recent tweets by author; object-cache misses fetch by tweet id | Merged entries keep the newest-first order and are deduplicated by tweet id |
+| e_rebuild | read_api → graph_store | Fetch follows | sql | | synchronous | | Read the user's followed accounts for rebuilds and unfollow masking | Combined with the per-author fetch to rebuild a cold timeline |
 | e_multiget | read_api → tweet_cache | Multiget tweet bodies | redis | | synchronous | | Fetch the page's tweet records by id | Misses are filled from the tweet store and tweets are immutable so entries never go stale |
 
 ## Deep Dive transcript
@@ -206,7 +210,7 @@ Edges:
 - topic: Celebrity posts & fan-out
 - category: Celebrity accounts & hot posts
 - stress_scenario_id: SS_CELEBRITY_BLAST
-- references: graph_node:fanout_worker; graph_edge:e_insert; estimate:E2; graph_node:fanout_queue
+- references: graph_node:fanout_worker; graph_node:recent_lists; graph_edge:e_list_append; estimate:E2; graph_node:fanout_queue
 - status: completed
 
 > **INTERVIEWER:** An account followed by 100000000 users — every active user — posts one tweet. Walk me through what your system does, and what normal posts do meanwhile.

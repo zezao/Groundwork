@@ -1,7 +1,8 @@
 # Twitter Timeline calibration set
 
-> Agent-authored calibration manifest draft (spec §10.11); fixtures are not yet
-> authored. Every result measured on this set is `unverified`. The held-out
+> Agent-authored calibration manifest draft (spec §10.11); only the Strong
+> fixture is authored so far and the remaining authorable classes are pending.
+> Every result measured on this set is `unverified`. The held-out
 > fixture appears here only as an ID and a class; its content lives outside the
 > repository and every agent workspace and is never read by this kit. See
 > `calibration/authoring.md`.
