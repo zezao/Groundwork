@@ -287,17 +287,28 @@ def test_data_flow_step_text_sources_quantities() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("100 tweets", Quantity(100.0, "tweets")),
         ("10000 tweets/s", Quantity(10000.0, "tweets/s")),
         ("200000 timeline reads/s", Quantity(200000.0, "timeline_reads/s")),
         ("200000 timeline_reads/s", Quantity(200000.0, "timeline_reads/s")),
-        ("100000000 users", Quantity(100000000.0, "users")),
-        ("10000000 followers", Quantity(10000000.0, "followers")),
-        ("5000 accounts", Quantity(5000.0, "accounts")),
     ],
 )
 def test_profile_quantity_units_are_recognized(text: str, expected: Quantity) -> None:
     assert extract_quantities(text) == [expected]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "What happens when 2 users follow the same account?",
+        "Suppose 1 follower is offline.",
+        "A user posts 3 tweets before retrying.",
+        "The user follows 20 accounts.",
+    ],
+)
+def test_plain_counts_are_not_treated_as_quantities(text: str) -> None:
+    # Plain count nouns are not units: hypothetical small counts in an
+    # interviewer question must not be rejected as unsourced quantities.
+    assert extract_quantities(text) == []
 
 
 def test_verdict_vocabulary_is_rejected() -> None:
