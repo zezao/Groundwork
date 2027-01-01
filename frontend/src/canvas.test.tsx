@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { installFakeApi } from "./test/fakeApi";
@@ -224,19 +224,21 @@ describe("architecture canvas", () => {
 
     dragNode(service, { trailingClick: true });
 
+    // Node moves are layout-only drafts: the save lands after the idle
+    // window rather than right after the drag.
     await waitFor(
       () => {
         const last = api.graphSaves[api.graphSaves.length - 1];
         expect(last?.layout.positions.node_1).not.toEqual(initialPosition);
       },
-      { timeout: 4000 },
+      { timeout: 6000 },
     );
     expect(screen.queryByLabelText("Selection inspector")).toBeNull();
 
     clickWithJitter(service);
     expect(await screen.findByLabelText("Selection inspector")).toBeInTheDocument();
     expect(screen.getByLabelText("Label")).toHaveValue("Service");
-  });
+  }, 12000);
 
   it("synchronizes selection when dragging an unselected or selected component", async () => {
     const api = installFakeApi();
@@ -271,7 +273,7 @@ describe("architecture canvas", () => {
         const last = api.graphSaves[api.graphSaves.length - 1];
         expect(last?.layout.positions.node_1).not.toEqual(serviceStart);
       },
-      { timeout: 4000 },
+      { timeout: 6000 },
     );
     expect(screen.queryByLabelText("Selection inspector")).toBeNull();
     const afterUnselectedDrag = api.graphSaves[api.graphSaves.length - 1];
@@ -288,14 +290,55 @@ describe("architecture canvas", () => {
         const last = api.graphSaves[api.graphSaves.length - 1];
         expect(last?.layout.positions.node_1).not.toEqual(selectedStart);
       },
-      { timeout: 4000 },
+      { timeout: 6000 },
     );
     expect(screen.getByLabelText("Selection inspector")).toBeInTheDocument();
     expect(screen.getByLabelText("Label")).toHaveValue("Service");
     const afterSelectedDrag = api.graphSaves[api.graphSaves.length - 1];
     expect(afterSelectedDrag?.layout.positions.node_2).toEqual(databaseStart);
     expect(database).toBeInTheDocument();
-  });
+  }, 15000);
+
+  it("keeps node moves client-side and persists the layout after the idle window", async () => {
+    const api = installFakeApi();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+
+    const palette = await screen.findByRole("region", {
+      name: "Component palette",
+    });
+    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+    // Let the add's committed save land before switching to the controlled
+    // clock so the assertions below isolate the drag behavior.
+    await waitFor(() => expect(api.graphSaves.length).toBeGreaterThan(0));
+    const baseline = api.graphSaves.length;
+    const initial =
+      api.graphSaves[baseline - 1]?.layout.positions.node_1;
+    expect(initial).toBeDefined();
+
+    vi.useFakeTimers();
+    try {
+      const service = screen.getByTestId("gw-node-node_1");
+      dragNode(service);
+
+      // Just before the 3 s idle deadline nothing has been sent.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(api.graphSaves.length).toBe(baseline);
+
+      // Crossing the deadline persists exactly one snapshot.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(api.graphSaves.length).toBe(baseline + 1);
+      expect(
+        api.graphSaves[api.graphSaves.length - 1]?.layout.positions.node_1,
+      ).not.toEqual(initial);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
 
   it("keeps node annotations off the resting canvas and reveals them on hover", async () => {
     installFakeApi();

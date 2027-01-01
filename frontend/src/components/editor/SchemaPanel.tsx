@@ -10,7 +10,7 @@ import {
 } from "../../lib/artifacts";
 import { cn } from "../../lib/cn";
 import { gateMessage } from "../../lib/graph";
-import type { Workbench } from "../../lib/useWorkbench";
+import type { SaveScheduleOptions, Workbench } from "../../lib/useWorkbench";
 import { CountPill } from "../Badge";
 import { AddButton, Button } from "../Button";
 import { Text } from "../Text";
@@ -165,10 +165,25 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
   const [apiTab, setApiTab] = useState<"contract" | "guarantees">("contract");
   const [activeStepId, setActiveStepId] = useState<string | null>(null);
 
-  const setEntities = (list: Entity[]) =>
-    updateArtifacts((current) => ({ ...current, entities: list }));
-  const setOperations = (list: ApiOperation[]) =>
-    updateArtifacts((current) => ({ ...current, api_operations: list }));
+  /*
+   * Collapsing or switching away from an open row is the explicit commit
+   * gesture for its draft: persist immediately instead of waiting for the
+   * idle window (spec §5.2).
+   */
+  function commitDrafts(): void {
+    void workbench.flushSave();
+  }
+
+  const setEntities = (
+    list: Entity[],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts((current) => ({ ...current, entities: list }), options);
+  const setOperations = (
+    list: ApiOperation[],
+    options?: SaveScheduleOptions,
+  ) =>
+    updateArtifacts((current) => ({ ...current, api_operations: list }), options);
 
   function addEntity(afterId: string | null = null): void {
     const id = newEntityId(artifacts);
@@ -186,17 +201,27 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
     setFocusTarget(`api-path-${id}`);
   }
 
-  function updateEntity(id: string, patch: Partial<Entity>): void {
+  function updateEntity(
+    id: string,
+    patch: Partial<Entity>,
+    options?: SaveScheduleOptions,
+  ): void {
     setEntities(
       artifacts.entities.map((entity) => (entity.id === id ? { ...entity, ...patch } : entity)),
+      options,
     );
   }
 
-  function updateOperation(id: string, patch: Partial<ApiOperation>): void {
+  function updateOperation(
+    id: string,
+    patch: Partial<ApiOperation>,
+    options?: SaveScheduleOptions,
+  ): void {
     setOperations(
       artifacts.api_operations.map((operation) =>
         operation.id === id ? { ...operation, ...patch } : operation,
       ),
+      options,
     );
   }
 
@@ -218,15 +243,22 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
     }
   }
 
-  function updateStep(id: string, description: string): void {
-    updateArtifacts((current) => ({
-      ...current,
-      data_flow: {
-        steps: (current.data_flow?.steps ?? []).map((step) =>
-          step.id === id ? { ...step, description } : step,
-        ),
-      },
-    }));
+  function updateStep(
+    id: string,
+    description: string,
+    options?: SaveScheduleOptions,
+  ): void {
+    updateArtifacts(
+      (current) => ({
+        ...current,
+        data_flow: {
+          steps: (current.data_flow?.steps ?? []).map((step) =>
+            step.id === id ? { ...step, description } : step,
+          ),
+        },
+      }),
+      options,
+    );
   }
 
   function removeStep(id: string): void {
@@ -361,7 +393,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       />
                       <button
                         type="button"
-                        onClick={() => setActiveEntityId(null)}
+                        onClick={() => {
+                          commitDrafts();
+                          setActiveEntityId(null);
+                        }}
                         className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                       >
                         Done &gt;
@@ -378,7 +413,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                             label={`Entity ${index + 1} name`}
                             hideLabel
                             value={entity.name}
-                            onValueChange={(name) => updateEntity(entity.id, { name })}
+                            onValueChange={(name) =>
+                              updateEntity(entity.id, { name }, {
+                                commit: false,
+                              })
+                            }
                             onKeyDown={(event) =>
                               enterToAdd(
                                 event,
@@ -395,12 +434,16 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                             hideLabel
                             value={entity.keys.join(", ")}
                             onValueChange={(value) =>
-                              updateEntity(entity.id, {
-                                keys: value
-                                  .split(",")
-                                  .map((key) => key.trim())
-                                  .filter((key) => key.length > 0),
-                              })
+                              updateEntity(
+                                entity.id,
+                                {
+                                  keys: value
+                                    .split(",")
+                                    .map((key) => key.trim())
+                                    .filter((key) => key.length > 0),
+                                },
+                                { commit: false },
+                              )
                             }
                             placeholder="PK: entity_id"
                           />
@@ -440,13 +483,18 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                   hideLabel
                                   value={field.name}
                                   onValueChange={(name) =>
-                                    updateEntity(entity.id, {
-                                      fields: entity.fields.map((entry, entryIndex) =>
-                                        entryIndex === fieldIndex
-                                          ? { ...entry, name }
-                                          : entry,
-                                      ),
-                                    })
+                                    updateEntity(
+                                      entity.id,
+                                      {
+                                        fields: entity.fields.map(
+                                          (entry, entryIndex) =>
+                                            entryIndex === fieldIndex
+                                              ? { ...entry, name }
+                                              : entry,
+                                        ),
+                                      },
+                                      { commit: false },
+                                    )
                                   }
                                   placeholder="name"
                                   className="flex-1"
@@ -456,13 +504,18 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                   hideLabel
                                   value={field.type}
                                   onValueChange={(type) =>
-                                    updateEntity(entity.id, {
-                                      fields: entity.fields.map((entry, entryIndex) =>
-                                        entryIndex === fieldIndex
-                                          ? { ...entry, type }
-                                          : entry,
-                                      ),
-                                    })
+                                    updateEntity(
+                                      entity.id,
+                                      {
+                                        fields: entity.fields.map(
+                                          (entry, entryIndex) =>
+                                            entryIndex === fieldIndex
+                                              ? { ...entry, type }
+                                              : entry,
+                                        ),
+                                      },
+                                      { commit: false },
+                                    )
                                   }
                                   placeholder="type"
                                   className="w-24 shrink-0"
@@ -545,14 +598,18 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                                   hideLabel
                                   value={relationship.cardinality}
                                   onValueChange={(cardinality) =>
-                                    updateEntity(entity.id, {
-                                      relationships: entity.relationships.map(
-                                        (entry, entryIndex) =>
-                                          entryIndex === relationshipIndex
-                                            ? { ...entry, cardinality }
-                                            : entry,
-                                      ),
-                                    })
+                                    updateEntity(
+                                      entity.id,
+                                      {
+                                        relationships: entity.relationships.map(
+                                          (entry, entryIndex) =>
+                                            entryIndex === relationshipIndex
+                                              ? { ...entry, cardinality }
+                                              : entry,
+                                        ),
+                                      },
+                                      { commit: false },
+                                    )
                                   }
                                   placeholder="1:N"
                                   className="w-24 shrink-0"
@@ -581,7 +638,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           hideLabel
                           value={entity.purpose ?? ""}
                           onValueChange={(value) =>
-                            updateEntity(entity.id, { purpose: value || null })
+                            updateEntity(
+                              entity.id,
+                              { purpose: value || null },
+                              { commit: false },
+                            )
                           }
                           rows={2}
                         />
@@ -592,7 +653,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           hideLabel
                           value={entity.lifecycle_notes ?? ""}
                           onValueChange={(value) =>
-                            updateEntity(entity.id, { lifecycle_notes: value || null })
+                            updateEntity(
+                              entity.id,
+                              { lifecycle_notes: value || null },
+                              { commit: false },
+                            )
                           }
                           rows={2}
                         />
@@ -606,6 +671,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     type="button"
                     aria-label={`Edit entity ${index + 1}`}
                     onClick={() => {
+                      commitDrafts();
                       setActiveEntityId(entity.id);
                       setEntityTab("schema");
                     }}
@@ -678,7 +744,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       />
                       <button
                         type="button"
-                        onClick={() => setActiveOperationId(null)}
+                        onClick={() => {
+                          commitDrafts();
+                          setActiveOperationId(null);
+                        }}
                         className="font-mono text-mono-xs font-medium text-primary motion-state hover:underline"
                       >
                         Done &gt;
@@ -732,7 +801,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           label="Custom interface name"
                           value={operation.custom_interface_type ?? ""}
                           onValueChange={(value) =>
-                            updateOperation(operation.id, { custom_interface_type: value })
+                            updateOperation(
+                              operation.id,
+                              { custom_interface_type: value },
+                              { commit: false },
+                            )
                           }
                           placeholder="Custom protocol or interface"
                         />
@@ -783,7 +856,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                             hideLabel
                             value={operation.path_or_name}
                             onValueChange={(path) =>
-                              updateOperation(operation.id, { path_or_name: path })
+                              updateOperation(
+                                operation.id,
+                                { path_or_name: path },
+                                { commit: false },
+                              )
                             }
                             onKeyDown={(event) =>
                               enterToAdd(
@@ -809,7 +886,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                             hideLabel
                             value={operation.request ?? ""}
                             onValueChange={(value) =>
-                              updateOperation(operation.id, { request: value || null })
+                              updateOperation(
+                                operation.id,
+                                { request: value || null },
+                                { commit: false },
+                              )
                             }
                             rows={2}
                           />
@@ -820,7 +901,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                             hideLabel
                             value={operation.response ?? ""}
                             onValueChange={(value) =>
-                              updateOperation(operation.id, { response: value || null })
+                              updateOperation(
+                                operation.id,
+                                { response: value || null },
+                                { commit: false },
+                              )
                             }
                             rows={2}
                           />
@@ -879,7 +964,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                           hideLabel
                           value={operation.purpose ?? ""}
                           onValueChange={(value) =>
-                            updateOperation(operation.id, { purpose: value || null })
+                            updateOperation(
+                              operation.id,
+                              { purpose: value || null },
+                              { commit: false },
+                            )
                           }
                           rows={2}
                         />
@@ -901,9 +990,11 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                               hideLabel
                               value={operation[key] ?? ""}
                               onValueChange={(value) =>
-                                updateOperation(operation.id, {
-                                  [key]: value || null,
-                                })
+                                updateOperation(
+                                  operation.id,
+                                  { [key]: value || null },
+                                  { commit: false },
+                                )
                               }
                             />
                           </FieldBox>
@@ -918,6 +1009,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                     type="button"
                     aria-label={`Edit operation ${index + 1}`}
                     onClick={() => {
+                      commitDrafts();
                       setActiveOperationId(operation.id);
                       setApiTab("contract");
                     }}
@@ -984,7 +1076,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       />
                       <button
                         type="button"
-                        onClick={() => setActiveStepId(null)}
+                        onClick={() => {
+                          commitDrafts();
+                          setActiveStepId(null);
+                        }}
                         className="font-mono text-mono-sm font-semibold text-primary motion-state hover:underline"
                       >
                         Done &gt;
@@ -1006,7 +1101,7 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                       hideLabel
                       value={step.description}
                       onValueChange={(description) =>
-                        updateStep(step.id, description)
+                        updateStep(step.id, description, { commit: false })
                       }
                       placeholder="Describe one step."
                     />
@@ -1017,7 +1112,10 @@ export function SchemaPanel({ workbench }: SchemaPanelProps) {
                   <button
                     type="button"
                     aria-label={`Edit data flow step ${index + 1}`}
-                    onClick={() => setActiveStepId(step.id)}
+                    onClick={() => {
+                      commitDrafts();
+                      setActiveStepId(step.id);
+                    }}
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low/60 px-2 py-2 text-left motion-state hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">

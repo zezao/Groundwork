@@ -27,10 +27,32 @@ import {
 } from "./graph";
 
 const SESSION_STORAGE_KEY = "groundwork-session-id";
-const AUTOSAVE_DELAY_MS = 700;
+/**
+ * Debounce for committed changes — discrete actions such as adding or
+ * removing a row, priority clicks, and canvas document edits (spec §5.2).
+ */
+const AUTOSAVE_COMMIT_DELAY_MS = 700;
+/**
+ * Shared idle window for high-frequency changes (spec §5.2). Keystrokes in an
+ * open draft row and canvas node moves schedule no save of their own: one
+ * save fires after this much quiet time, and explicit commits ("Done",
+ * phase changes, interviewer requests, submission) flush sooner.
+ */
+const AUTOSAVE_IDLE_DELAY_MS = 3000;
 
 export type LoadStatus = "loading" | "empty" | "error" | "ready";
-export type SaveStatus = "idle" | "saving" | "saved" | "error";
+export type SaveStatus = "idle" | "unsaved" | "saving" | "saved" | "error";
+
+export interface SaveScheduleOptions {
+  /**
+   * True (the default) for discrete committed actions, which save after the
+   * short debounce. False for in-progress draft input such as keystrokes in a
+   * text field: the change stays client-side and persists through the longer
+   * idle window or the next explicit flush ("Done", a phase change, an
+   * interviewer request, submission — spec §5.2).
+   */
+  commit?: boolean;
+}
 
 export interface ClarificationBudget {
   max: number;
@@ -110,8 +132,12 @@ export interface Workbench {
   retryLoad: () => void;
   updateArtifacts: (
     updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
+    options?: SaveScheduleOptions,
   ) => void;
-  updateGraph: (updater: (current: GraphState) => GraphState) => void;
+  updateGraph: (
+    updater: (current: GraphState) => GraphState,
+    options?: SaveScheduleOptions,
+  ) => void;
   /**
    * Adopt a newer server revision after an operation that bumped it outside the
    * autosave path (for example a committed Deep Dive turn). Never lowers the
@@ -155,6 +181,9 @@ export function useWorkbench(): Workbench {
   const graphVersionRef = useRef(0);
   const layoutVersionRef = useRef(0);
   const scheduleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduledDueRef = useRef<number | null>(null);
+  const commitDueRef = useRef<number | null>(null);
+  const draftDueRef = useRef<number | null>(null);
   const saveRunRef = useRef<Promise<void> | null>(null);
   const forceRevisionRef = useRef(false);
   const saveFailedRef = useRef(false);
@@ -169,6 +198,7 @@ export function useWorkbench(): Workbench {
         clearTimeout(scheduleRef.current);
         scheduleRef.current = null;
       }
+      scheduledDueRef.current = null;
     };
   }, []);
 
@@ -208,6 +238,13 @@ export function useWorkbench(): Workbench {
       artifactsDirtyRef.current = false;
       graphDirtyRef.current = false;
       layoutDirtyRef.current = false;
+      commitDueRef.current = null;
+      draftDueRef.current = null;
+      if (scheduleRef.current !== null) {
+        clearTimeout(scheduleRef.current);
+        scheduleRef.current = null;
+      }
+      scheduledDueRef.current = null;
       changeCounterRef.current = 0;
       graphVersionRef.current = 0;
       layoutVersionRef.current = 0;
@@ -271,135 +308,240 @@ export function useWorkbench(): Workbench {
     };
   }, [applyProblems, adoptSession, loadClarifications, loadNonce]);
 
-  const runSaveRef = useRef<(() => Promise<void>) | null>(null);
+  const runSaveRef = useRef<((drain: boolean) => Promise<void>) | null>(null);
 
-  const runSave = useCallback((): Promise<void> => {
-    if (saveRunRef.current) {
-      return saveRunRef.current;
+  const clearScheduleTimer = useCallback(() => {
+    if (scheduleRef.current !== null) {
+      clearTimeout(scheduleRef.current);
+      scheduleRef.current = null;
     }
-
-    const run = (async () => {
-      while (
-        mountedRef.current &&
-        (artifactsDirtyRef.current ||
-          graphDirtyRef.current ||
-          layoutDirtyRef.current)
-      ) {
-        const current = sessionRef.current;
-        if (!current) {
-          return;
-        }
-        setSaveStatus("saving");
-        setSaveError(null);
-        const expected = forceRevisionRef.current ? null : current.revision;
-        const needsGraph = graphDirtyRef.current || layoutDirtyRef.current;
-        try {
-          if (needsGraph) {
-            const graphVersion = graphVersionRef.current;
-            const layoutVersion = layoutVersionRef.current;
-            const snapshot = serializableGraph(graphRef.current);
-            const updated = await saveGraph(
-              current.id,
-              snapshot.document,
-              snapshot.layout,
-              expected,
-            );
-            sessionRef.current = updated;
-            setSession(updated);
-            forceRevisionRef.current = false;
-            saveFailedRef.current = false;
-            setSaveStatus("saved");
-            if (graphVersionRef.current === graphVersion) {
-              graphDirtyRef.current = false;
-            }
-            if (layoutVersionRef.current === layoutVersion) {
-              layoutDirtyRef.current = false;
-            }
-          } else {
-            const version = changeCounterRef.current;
-            const updated = await saveArtifacts(
-              current.id,
-              serializableArtifacts(artifactsRef.current),
-              expected,
-            );
-            sessionRef.current = updated;
-            setSession(updated);
-            forceRevisionRef.current = false;
-            saveFailedRef.current = false;
-            setSaveStatus("saved");
-            if (changeCounterRef.current === version) {
-              artifactsDirtyRef.current = false;
-            }
-          }
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.code === "session.revision_conflict" &&
-            typeof error.detail.current_revision === "number"
-          ) {
-            const latest = error.detail.current_revision;
-            sessionRef.current = { ...current, revision: latest };
-            forceRevisionRef.current = true;
-            continue;
-          }
-          saveFailedRef.current = true;
-          setSaveStatus("error");
-          setSaveError(errorMessage(error));
-          return;
-        }
-      }
-    })();
-
-    saveRunRef.current = run.finally(() => {
-      saveRunRef.current = null;
-      if (
-        mountedRef.current &&
-        (artifactsDirtyRef.current ||
-          graphDirtyRef.current ||
-          layoutDirtyRef.current) &&
-        !saveFailedRef.current
-      ) {
-        void runSaveRef.current?.();
-      }
-    });
-    return saveRunRef.current;
+    scheduledDueRef.current = null;
   }, []);
+
+  /*
+   * One timer serves every pending save, armed for the earliest deadline.
+   * Committed actions keep a short deadline that later drafts cannot push
+   * back; draft input resets only its own idle deadline (spec §5.2). The
+   * callback goes through `runSaveRef` so the save loop can arm it too.
+   */
+  const armScheduleTimer = useCallback(() => {
+    const commitDue = commitDueRef.current;
+    const draftDue = draftDueRef.current;
+    const due = Math.min(
+      commitDue ?? Number.POSITIVE_INFINITY,
+      draftDue ?? Number.POSITIVE_INFINITY,
+    );
+    if (!Number.isFinite(due)) {
+      clearScheduleTimer();
+      return;
+    }
+    if (scheduleRef.current !== null && scheduledDueRef.current === due) {
+      return;
+    }
+    if (scheduleRef.current !== null) {
+      clearTimeout(scheduleRef.current);
+    }
+    scheduledDueRef.current = due;
+    scheduleRef.current = setTimeout(
+      () => {
+        scheduleRef.current = null;
+        scheduledDueRef.current = null;
+        if (mountedRef.current && !saveFailedRef.current) {
+          void runSaveRef.current?.(false);
+        }
+      },
+      Math.max(0, due - Date.now()),
+    );
+  }, [clearScheduleTimer]);
+
+  const runSave = useCallback(
+    (drain: boolean): Promise<void> => {
+      if (saveRunRef.current) {
+        if (!drain) {
+          return saveRunRef.current;
+        }
+        // An explicit flush waits for the active save and then keeps going
+        // until every pending change, including ones that arrived while it
+        // was in flight, is persisted.
+        const active = saveRunRef.current;
+        return active.then(() => {
+          if (!mountedRef.current || saveFailedRef.current) {
+            return;
+          }
+          if (
+            artifactsDirtyRef.current ||
+            graphDirtyRef.current ||
+            layoutDirtyRef.current
+          ) {
+            return runSaveRef.current?.(true);
+          }
+        });
+      }
+
+      const run = (async () => {
+        while (
+          mountedRef.current &&
+          (artifactsDirtyRef.current ||
+            graphDirtyRef.current ||
+            layoutDirtyRef.current)
+        ) {
+          // Every resource dirty when the pass starts is included in it, so
+          // the deadlines that scheduled the pass are satisfied. Edits that
+          // arrive while the requests are in flight record fresh deadlines
+          // and wait for the next pass.
+          commitDueRef.current = null;
+          draftDueRef.current = null;
+          clearScheduleTimer();
+          setSaveStatus("saving");
+          setSaveError(null);
+
+          const saveGraphNow = graphDirtyRef.current || layoutDirtyRef.current;
+          const saveArtifactsNow = artifactsDirtyRef.current;
+          const graphVersion = graphVersionRef.current;
+          const layoutVersion = layoutVersionRef.current;
+          const graphSnapshot = saveGraphNow
+            ? serializableGraph(graphRef.current)
+            : null;
+          const artifactVersion = changeCounterRef.current;
+          const artifactSnapshot = saveArtifactsNow
+            ? serializableArtifacts(artifactsRef.current)
+            : null;
+
+          try {
+            if (graphSnapshot !== null) {
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
+              const updated = await saveGraph(
+                current.id,
+                graphSnapshot.document,
+                graphSnapshot.layout,
+                forceRevisionRef.current ? null : current.revision,
+              );
+              sessionRef.current = updated;
+              setSession(updated);
+              forceRevisionRef.current = false;
+              saveFailedRef.current = false;
+              if (graphVersionRef.current === graphVersion) {
+                graphDirtyRef.current = false;
+              }
+              if (layoutVersionRef.current === layoutVersion) {
+                layoutDirtyRef.current = false;
+              }
+            }
+            if (artifactSnapshot !== null) {
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
+              const updated = await saveArtifacts(
+                current.id,
+                artifactSnapshot,
+                forceRevisionRef.current ? null : current.revision,
+              );
+              sessionRef.current = updated;
+              setSession(updated);
+              forceRevisionRef.current = false;
+              saveFailedRef.current = false;
+              if (changeCounterRef.current === artifactVersion) {
+                artifactsDirtyRef.current = false;
+              }
+            }
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.code === "session.revision_conflict" &&
+              typeof error.detail.current_revision === "number"
+            ) {
+              const current = sessionRef.current;
+              if (!current) {
+                return;
+              }
+              sessionRef.current = {
+                ...current,
+                revision: error.detail.current_revision,
+              };
+              forceRevisionRef.current = true;
+              continue;
+            }
+            saveFailedRef.current = true;
+            setSaveStatus("error");
+            setSaveError(errorMessage(error));
+            return;
+          }
+
+          const stillDirty =
+            artifactsDirtyRef.current ||
+            graphDirtyRef.current ||
+            layoutDirtyRef.current;
+          // Only claim Saved when the acknowledged snapshots leave nothing
+          // pending; newer in-flight edits stay visibly unsaved until the
+          // pass that persists them completes (spec §5.2).
+          setSaveStatus(stillDirty ? "unsaved" : "saved");
+          if (!drain && stillDirty) {
+            // Whatever arrived in flight already recorded its own deadline;
+            // let that fire instead of writing again right away.
+            armScheduleTimer();
+            return;
+          }
+        }
+      })();
+
+      saveRunRef.current = run.finally(() => {
+        saveRunRef.current = null;
+      });
+      return saveRunRef.current;
+    },
+    [armScheduleTimer, clearScheduleTimer],
+  );
   useEffect(() => {
     runSaveRef.current = runSave;
   }, [runSave]);
 
-  const scheduleSave = useCallback(() => {
-    if (scheduleRef.current !== null) {
-      clearTimeout(scheduleRef.current);
-    }
-    scheduleRef.current = setTimeout(() => {
-      scheduleRef.current = null;
-      if (mountedRef.current) {
-        void runSave();
+  const markDirty = useCallback(
+    (commit: boolean) => {
+      saveFailedRef.current = false;
+      // While a request is in flight the strip keeps reporting Saving; the
+      // pending state is only for edits awaiting a save that has not started.
+      if (saveRunRef.current === null) {
+        setSaveStatus("unsaved");
       }
-    }, AUTOSAVE_DELAY_MS);
-  }, [runSave]);
-
-  const markDirty = useCallback(() => {
-    saveFailedRef.current = false;
-    setSaveStatus("saving");
-    scheduleSave();
-  }, [scheduleSave]);
+      const now = Date.now();
+      if (commit) {
+        const due = now + AUTOSAVE_COMMIT_DELAY_MS;
+        commitDueRef.current =
+          commitDueRef.current === null
+            ? due
+            : Math.min(commitDueRef.current, due);
+      } else {
+        draftDueRef.current = now + AUTOSAVE_IDLE_DELAY_MS;
+      }
+      armScheduleTimer();
+    },
+    [armScheduleTimer],
+  );
 
   const updateArtifacts = useCallback(
-    (updater: (current: SnapshotArtifacts) => SnapshotArtifacts) => {
+    (
+      updater: (current: SnapshotArtifacts) => SnapshotArtifacts,
+      options?: SaveScheduleOptions,
+    ) => {
       const next = updater(artifactsRef.current);
       artifactsRef.current = next;
       setArtifacts(next);
       changeCounterRef.current += 1;
       artifactsDirtyRef.current = true;
-      markDirty();
+      markDirty(options?.commit ?? true);
     },
     [markDirty],
   );
 
   const updateGraph = useCallback(
-    (updater: (current: GraphState) => GraphState) => {
+    (
+      updater: (current: GraphState) => GraphState,
+      options?: SaveScheduleOptions,
+    ) => {
       const previous = graphRef.current;
       const next = updater(previous);
       if (next === previous) {
@@ -407,15 +549,22 @@ export function useWorkbench(): Workbench {
       }
       graphRef.current = next;
       setGraph(next);
-      if (next.document !== previous.document) {
+      let commit = options?.commit ?? true;
+      const documentChanged = next.document !== previous.document;
+      if (documentChanged) {
         graphDirtyRef.current = true;
         graphVersionRef.current += 1;
       }
       if (next.layout !== previous.layout) {
         layoutDirtyRef.current = true;
         layoutVersionRef.current += 1;
+        if (!documentChanged) {
+          // Pure node moves are presentation-only state (§5.4): they never
+          // trigger their own prompt save, only the shared idle window.
+          commit = false;
+        }
       }
-      markDirty();
+      markDirty(commit);
     },
     [markDirty],
   );
@@ -423,7 +572,7 @@ export function useWorkbench(): Workbench {
   const retrySave = useCallback(() => {
     forceRevisionRef.current = false;
     saveFailedRef.current = false;
-    void runSave();
+    void runSave(true);
   }, [runSave]);
 
   const syncRevision = useCallback((revision: number) => {
@@ -446,7 +595,7 @@ export function useWorkbench(): Workbench {
   const flushSave = useCallback(async (): Promise<boolean> => {
     forceRevisionRef.current = false;
     saveFailedRef.current = false;
-    await runSave();
+    await runSave(true);
     return !saveFailedRef.current;
   }, [runSave]);
 
@@ -486,7 +635,7 @@ export function useWorkbench(): Workbench {
       }
       setChangingPhase(true);
       setPhaseError(null);
-      await runSave();
+      await runSave(true);
       if (saveFailedRef.current) {
         setChangingPhase(false);
         setPhaseError("Save your pending changes before changing phase.");
@@ -543,7 +692,7 @@ export function useWorkbench(): Workbench {
       lastQuestionRef.current = { question, key };
       setAskingClarification(true);
       setClarificationError(null);
-      await runSave();
+      await runSave(true);
       if (saveFailedRef.current) {
         setAskingClarification(false);
         setClarificationError(
