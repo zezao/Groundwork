@@ -1,0 +1,717 @@
+{
+  "schema_version": 2,
+  "problem_id": "distributed-lock-service",
+  "title": "Distributed Lock Service",
+  "difficulty": "hard",
+  "public_prompt": "Design a distributed lock service that lets many backend services coordinate exclusive access to shared resources. Clients can acquire, renew, and release locks, and a lock held by a failed client eventually becomes available to others. The service should keep working when machines and networks fail.",
+  "problem_version": "1.0-draft",
+  "knowledge_profile_id": "distributed-lock-service-kp",
+  "knowledge_profile_version": "1.0-draft",
+  "rubric_id": "distributed-lock-service-rubric",
+  "rubric_version": "2.0-draft",
+  "interviewer_profile_id": "standard",
+  "interviewer_profile_version": "1",
+  "source_draft": "Agent-drafted Distributed Lock Service profile; not board-reviewed; calibration fixtures not yet authored",
+  "facts": [
+    {
+      "id": "F_OPERATIONS",
+      "text": "Clients acquire, renew, and release named locks. A lock name is an opaque string.",
+      "answerable": true
+    },
+    {
+      "id": "F_EXCLUSIVE_ONLY",
+      "text": "Locks are exclusive. Shared (read/write) locks and reentrant acquisition are out of scope.",
+      "answerable": true
+    },
+    {
+      "id": "F_LEASED_GRANTS",
+      "text": "Every grant is time-bound: it expires unless the holder renews it, so a crashed client cannot hold a lock forever.",
+      "answerable": true
+    },
+    {
+      "id": "F_SAFETY_PRIORITY",
+      "text": "Protecting the guarded data matters most: two clients must never both be able to apply protected writes under the same lock, even if this means refusing requests during a failure.",
+      "answerable": true
+    },
+    {
+      "id": "F_ACKED_GRANT_DURABILITY",
+      "text": "Once an acquire or renewal is acknowledged, the grant remains held until it is released or its lease expires, including across coordinator failover.",
+      "answerable": true
+    },
+    {
+      "id": "F_SAFE_RETRY",
+      "text": "A client whose request times out may retry it; a retried acquire must not create a second distinct grant for the same request.",
+      "answerable": true
+    },
+    {
+      "id": "F_CLIENTS",
+      "text": "Clients are internal backend services, authenticated by an existing identity service.",
+      "answerable": true
+    },
+    {
+      "id": "F_PROTECTED_RESOURCES",
+      "text": "Locks guard writes to internal storage services owned by the same organisation; their write interface can be changed.",
+      "answerable": true
+    },
+    {
+      "id": "F_ACQUIRE_HELD",
+      "text": "An immediate acquire attempt for a lock that is already held returns a not-acquired result rather than granting it.",
+      "answerable": true
+    },
+    {
+      "id": "F_LOCK_VOLATILE_PAYLOAD",
+      "text": "The lock service stores lock ownership information only; it does not store the protected data.",
+      "answerable": true
+    },
+    {
+      "id": "F_LEASE_DURATION",
+      "text": "The default lease duration is 30 seconds.",
+      "answerable": true,
+      "value": 30,
+      "unit": "s"
+    },
+    {
+      "id": "F_ACQUIRE_LATENCY",
+      "text": "Uncontended acquire latency must be below 50 ms at p99 within the region.",
+      "answerable": true,
+      "value": 50,
+      "unit": "ms"
+    },
+    {
+      "id": "F_AVAILABILITY",
+      "text": "The lock service targets 99.99 percent availability.",
+      "answerable": true,
+      "value": 99.99,
+      "unit": "percent"
+    },
+    {
+      "id": "F_ACTIVE_LOCKS",
+      "text": "Up to 100000 locks may be held at the same time.",
+      "answerable": true,
+      "value": 100000,
+      "unit": "locks"
+    },
+    {
+      "id": "F_ACQUIRE_RATE",
+      "text": "Peak load is 2000 acquire requests per second.",
+      "answerable": true,
+      "value": 2000,
+      "unit": "acquire_requests/s"
+    },
+    {
+      "id": "F_RENEW_RATE",
+      "text": "Peak load is 10000 lease renewals per second.",
+      "answerable": true,
+      "value": 10000,
+      "unit": "renewals/s"
+    },
+    {
+      "id": "F_HOT_LOCK_CONTENDERS",
+      "text": "The most contended lock has about 100 clients trying to acquire it.",
+      "answerable": true,
+      "value": 100,
+      "unit": "clients"
+    }
+  ],
+  "unspecified_areas": [
+    {
+      "id": "U_WAITING_FAIRNESS",
+      "text": "Whether clients can wait or queue for a held lock, how they learn it was released, and any fairness or ordering among waiters."
+    },
+    {
+      "id": "U_MULTI_REGION",
+      "text": "Multi-region deployment and behavior during a full region outage."
+    },
+    {
+      "id": "U_CLOCK_SYNC",
+      "text": "The accuracy of clock synchronization between machines."
+    },
+    {
+      "id": "U_NAMESPACES",
+      "text": "Lock namespaces, tenant isolation, and per-client authorization on lock names."
+    },
+    {
+      "id": "U_QUOTAS",
+      "text": "Rate limits, quotas, and abuse controls."
+    },
+    {
+      "id": "U_FORCE_RELEASE",
+      "text": "Administrative inspection or forced release of locks."
+    },
+    {
+      "id": "U_AUDIT",
+      "text": "Audit history of past lock ownership."
+    }
+  ],
+  "clarification_max_questions": 5,
+  "clarification_policy": [
+    "The clarification operation receives the public prompt, the answerable fact set, the candidate's question, and the remaining question budget; it does not receive the candidate's architecture or a task to recommend a design.",
+    "Every grounded answer cites one or more supporting fact IDs. Unsupported answers fall back to 'not specified'.",
+    "For any deliberately unspecified area, the answer is: 'That is not specified by the problem; you may state an assumption and defend it.' No architecture, technology, database, scaling, or implementation hint may appear.",
+    "The allowed fact-reference set is exactly the answerable fact IDs in this profile. Unspecified areas, stress scenarios, concerns, the rubric, and the reference solution are not in that set and must never be cited or revealed.",
+    "The five-question limit is enforced by the backend."
+  ],
+  "stress_scenarios": [
+    {
+      "id": "SS_LONG_PAUSE",
+      "baseline_fact_id": "F_LEASE_DURATION",
+      "stressed_value": 300,
+      "unit": "s",
+      "min_multiplier": 10,
+      "expected_behavior": "A holder stalls well past its lease and resumes believing it still holds the lock: another client has been granted it, the new grant's fencing value is already effective at the resource, and the stale write must be rejected by the resource rather than by the paused client's own checks.",
+      "related_concern_ids": [
+        "stale_holder_fencing",
+        "timing_pauses_retries"
+      ]
+    },
+    {
+      "id": "SS_HOT_LOCK",
+      "baseline_fact_id": "F_HOT_LOCK_CONTENDERS",
+      "stressed_value": 10000,
+      "unit": "clients",
+      "min_multiplier": 10,
+      "expected_behavior": "Contention concentrates on one name: retry storms, backoff with jitter or waiter notification, herd behavior on release, and isolation so other locks are unaffected.",
+      "related_concern_ids": [
+        "contention_scaling"
+      ]
+    },
+    {
+      "id": "SS_ACQUIRE_SURGE",
+      "baseline_fact_id": "F_ACQUIRE_RATE",
+      "stressed_value": 20000,
+      "unit": "acquire_requests/s",
+      "min_multiplier": 10,
+      "expected_behavior": "Write load on the authoritative store rises sharply: partitioning by lock name, the limit of a single ordered log, admission control, and protecting renewals from being starved by new acquires.",
+      "related_concern_ids": [
+        "contention_scaling",
+        "coordinator_failover"
+      ]
+    }
+  ],
+  "functional_requirement_areas": [
+    "FR area A - Acquire: a client obtains exclusive ownership of a named lock.",
+    "FR area B - Keep and release: a holder extends or gives up ownership.",
+    "FR area C - Recovery: a lock held by a failed client becomes available again."
+  ],
+  "nfr_dimensions": [
+    "Safety: no two clients can both apply protected writes under one lock.",
+    "Availability (99.99 percent) and its behavior during partitions.",
+    "Acquire latency (p99 < 50 ms).",
+    "Throughput dominated by renewals, and contention on popular names.",
+    "Durability of acknowledged grants across failures."
+  ],
+  "core_entity_guidance": [
+    "A lock keyed by name with grant identity, owner, lease or expiry, and a monotonically increasing token.",
+    "Optionally a client session that groups leases for renewal, and waiters if queuing is assumed.",
+    "Each protected resource, or guarded object, stores the highest fencing token it has accepted for each lock name."
+  ],
+  "api_considerations": [
+    "Acquire returning grant id, lease duration, and token, with a request id for safe retry.",
+    "Renew and release conditional on proof of ownership.",
+    "Distinct outcomes for held, expired, not owner, and unavailable.",
+    "The new grant's token is made effective at the protected resource before the holder relies on the lease."
+  ],
+  "architecture_considerations": [
+    "One authority per lock name for grant and expiry decisions.",
+    "Replication and failover that keep acknowledged grants and token order.",
+    "The path from client to protected resource and where stale writes are rejected, including how a new grant's fencing token becomes effective at the resource.",
+    "Partitioning, waiter handling, and behavior without quorum."
+  ],
+  "concerns": [
+    {
+      "id": "lease_ownership",
+      "category": "Mutual exclusion & lease lifecycle",
+      "relevance": "Grant, renewal, release, and expiry define who holds a lock; a gap in any of them allows double ownership or a lock that never frees.",
+      "design_signals": [
+        "Lock record without expiry",
+        "Release by lock name only",
+        "Heartbeat or renewal component",
+        "Atomic compare-and-set or conditional write",
+        "Separate check then write"
+      ],
+      "probe_seeds": [
+        "atomic_grant",
+        "release_by_non_owner",
+        "renewal_races_expiry",
+        "expiry_authority"
+      ],
+      "expected_considerations": [
+        "atomic conditional grant",
+        "owner identity on release",
+        "renewal before expiry",
+        "single authority for expiry"
+      ],
+      "related_requirement_nfr_areas": [
+        "FR acquire",
+        "FR release",
+        "safety"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "data.entities",
+        "data.api_coverage",
+        "data.contract_semantics",
+        "arch.requirement_support"
+      ]
+    },
+    {
+      "id": "stale_holder_fencing",
+      "category": "Stale holders & fencing",
+      "relevance": "A lease can expire while its holder is paused or partitioned, so the lock service alone cannot stop a late write.",
+      "design_signals": [
+        "Protected resource drawn outside the lock path",
+        "Version or token field",
+        "Client checks time before writing",
+        "Edge from client to resource with no verification",
+        "Fencing value registered at the protected resource"
+      ],
+      "probe_seeds": [
+        "late_write_after_expiry",
+        "resource_side_rejection",
+        "token_monotonicity",
+        "fencing_registration_gap"
+      ],
+      "expected_considerations": [
+        "monotonically increasing token",
+        "resource rejects older token",
+        "fencing value effective before use",
+        "per-lock fencing state at resource",
+        "client-side checks are insufficient",
+        "token survives failover"
+      ],
+      "related_requirement_nfr_areas": [
+        "safety",
+        "protected resource"
+      ],
+      "rubric_criterion_ids": [
+        "data.entities",
+        "data.contract_semantics",
+        "arch.safety_fencing",
+        "arch.consistency",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "coordinator_failover",
+      "category": "Coordinator failure, replication & consistency",
+      "relevance": "The lock state is the source of truth; losing or forking it during failover can grant one lock twice.",
+      "design_signals": [
+        "Single database or cache node",
+        "Asynchronous replica",
+        "Consensus group or quorum store",
+        "Leader election",
+        "Failover path"
+      ],
+      "probe_seeds": [
+        "grant_lost_on_failover",
+        "split_brain_leader",
+        "quorum_loss_behavior",
+        "expiry_after_leader_change"
+      ],
+      "expected_considerations": [
+        "replicate before acknowledging",
+        "stale leader cannot grant",
+        "durability of acknowledged grants",
+        "majority availability trade-off",
+        "lease timers after leader change"
+      ],
+      "related_requirement_nfr_areas": [
+        "availability",
+        "safety",
+        "durability"
+      ],
+      "rubric_criterion_ids": [
+        "arch.requirement_support",
+        "arch.failover_availability",
+        "arch.safety_fencing",
+        "scope.nfr_measurability",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "timing_pauses_retries",
+      "category": "Timeouts, pauses, clocks & retries",
+      "relevance": "Clients and servers disagree about elapsed time, and a lost response leaves the outcome of a request unknown.",
+      "design_signals": [
+        "Wall-clock timestamps compared across machines",
+        "Retry on timeout",
+        "Request identifier",
+        "Renewal interval near the lease duration"
+      ],
+      "probe_seeds": [
+        "unknown_acquire_outcome",
+        "clock_skew_on_expiry",
+        "renewal_interval_margin",
+        "holder_stops_work"
+      ],
+      "expected_considerations": [
+        "idempotent retry by request id",
+        "monotonic elapsed time",
+        "safety margin before expiry",
+        "stop work when renewal fails"
+      ],
+      "related_requirement_nfr_areas": [
+        "safety",
+        "latency",
+        "clarification of clock assumptions"
+      ],
+      "rubric_criterion_ids": [
+        "scope.assumptions_clarifications",
+        "data.contract_semantics",
+        "arch.safety_fencing",
+        "arch.deep_dive_reasoning"
+      ]
+    },
+    {
+      "id": "availability_vs_safety",
+      "category": "Availability versus safety under uncertainty",
+      "relevance": "During a partition the service must choose between refusing requests and risking two holders, and the choice must match the stated priority.",
+      "design_signals": [
+        "Availability target stated without failure behavior",
+        "Fallback that grants locally",
+        "Degraded mode",
+        "Fail-open path"
+      ],
+      "probe_seeds": [
+        "minority_partition_behavior",
+        "renew_during_outage",
+        "fail_open_temptation"
+      ],
+      "expected_considerations": [
+        "refuse grants without quorum",
+        "behavior of current holders",
+        "availability budget",
+        "no fail-open fallback"
+      ],
+      "related_requirement_nfr_areas": [
+        "availability",
+        "safety"
+      ],
+      "rubric_criterion_ids": [
+        "scope.requirement_focus",
+        "scope.nfr_measurability",
+        "scope.assumptions_clarifications",
+        "arch.failover_availability",
+        "arch.consistency"
+      ]
+    },
+    {
+      "id": "contention_scaling",
+      "category": "Contention, throughput & partitioning",
+      "relevance": "Renewals dominate the write load and a popular lock concentrates retries on one record.",
+      "design_signals": [
+        "All locks on one node or one log",
+        "Partitioning by lock name",
+        "Polling retries without backoff",
+        "Waiter queue or watch"
+      ],
+      "probe_seeds": [
+        "renewal_load",
+        "herd_on_release",
+        "partition_by_name",
+        "single_log_limit"
+      ],
+      "expected_considerations": [
+        "renewal write load",
+        "backoff with jitter",
+        "partition by lock name",
+        "batch renewals",
+        "hot lock cannot be split"
+      ],
+      "related_requirement_nfr_areas": [
+        "throughput",
+        "latency",
+        "capacity"
+      ],
+      "rubric_criterion_ids": [
+        "scope.capacity",
+        "arch.bottleneck_scaling",
+        "arch.deep_dive_reasoning"
+      ]
+    }
+  ],
+  "rubric_criteria": [
+    {
+      "id": "scope.requirement_focus",
+      "dimension": "Scoping & NFRs",
+      "description": "Functional requirements are prioritized, caller-visible, and cover the lock lifecycle.",
+      "evidence_expected": "FR IDs, priorities, text; clarifications.",
+      "pass_looks_like": "Prioritized FRs cover acquire, renew, release, and expiry of an abandoned lock, with every prompt capability present or explicitly deprioritized, stated as capabilities rather than technologies, and exclusivity is stated as a requirement.",
+      "partial_looks_like": "Acquire and release are present, but renewal, expiry, or exclusivity is missing from the requirements, or priorities are missing or ambiguous.",
+      "fail_looks_like": "Acquire or release is absent, fewer than two FRs exist, or the requirements prescribe implementation details instead of capabilities."
+    },
+    {
+      "id": "scope.nfr_measurability",
+      "dimension": "Scoping & NFRs",
+      "description": "NFRs quantify latency and availability and state what safety means.",
+      "evidence_expected": "NFR rows.",
+      "pass_looks_like": "Latency and availability are quantified with units, and a separate NFR states the safety guarantee and that it takes precedence when the two conflict.",
+      "partial_looks_like": "At least one target is quantified, but another is vague, or the safety guarantee or its precedence over availability is not stated.",
+      "fail_looks_like": "No measurable target and no statement of the safety guarantee."
+    },
+    {
+      "id": "scope.assumptions_clarifications",
+      "dimension": "Scoping & NFRs",
+      "description": "Assumptions are explicit where the problem is unspecified and do not contradict declared facts.",
+      "evidence_expected": "Assumption rows; clarification Q/A; fact IDs.",
+      "pass_looks_like": "The assumptions state a position on waiting for held locks, clock behavior, and multi-region scope; clarifications cite supporting facts or say not specified; nothing contradicts a declared fact; asking no clarification questions is acceptable.",
+      "partial_looks_like": "Assumptions are present and none contradicts a declared fact, but at least one of the three listed areas (waiting, clock behavior, multi-region) is not stated in the assumptions.",
+      "fail_looks_like": "An assumption or clarification contradicts a declared fact or stated requirement (for example that clients never pause, or that two holders are acceptable), or treats an unspecified area as a given fact."
+    },
+    {
+      "id": "scope.capacity",
+      "dimension": "Scoping & NFRs",
+      "description": "Capacity estimates are arithmetically consistent and tied to design decisions.",
+      "evidence_expected": "Estimate rows; graph annotations.",
+      "pass_looks_like": "Estimates cover write load including renewals and the size of the lock state, the arithmetic is correct, and at least one estimate justifies a concrete design choice.",
+      "partial_looks_like": "Estimates are correct within an order of magnitude but omit renewal load, or are not tied to any design choice.",
+      "fail_looks_like": "No meaningful estimate exists, or a stated estimate is wrong by a factor of 10 or more or contradicts a declared fact."
+    },
+    {
+      "id": "data.entities",
+      "dimension": "Data Model & APIs",
+      "description": "The lock state models name, owner, expiry, and an ordering value.",
+      "evidence_expected": "Entity definitions.",
+      "pass_looks_like": "A lock entity is keyed uniquely by lock name and records the owner or grant identity, the expiry or lease, and a token or version that increases across grants.",
+      "partial_looks_like": "A lock keyed by name with an owner exists, but expiry, unique keying, or the increasing token or version is missing or vague.",
+      "fail_looks_like": "No entity can represent which client holds which lock."
+    },
+    {
+      "id": "data.api_coverage",
+      "dimension": "Data Model & APIs",
+      "description": "API operations cover the lock lifecycle and record supports_requirement_ids.",
+      "evidence_expected": "API operation definitions and support fields.",
+      "pass_looks_like": "Acquire, renew, and release operations exist, each records supports_requirement_ids referring to existing FRs, and every FR is supported by an operation or by an explicitly described server behavior.",
+      "partial_looks_like": "Acquire and release exist and at least one support link is recorded, but renew is missing or some operation or FR lacks a link.",
+      "fail_looks_like": "Acquire or release is missing, or no operation records any supports_requirement_ids."
+    },
+    {
+      "id": "data.contract_semantics",
+      "dimension": "Data Model & APIs",
+      "description": "Contracts define ownership proof, not-acquired and lost-lease outcomes, and retry behavior.",
+      "evidence_expected": "API operation definitions.",
+      "pass_looks_like": "Acquire returns a grant identity, lease duration, and token; renew and release require proof of ownership; not-acquired, expired or not-owner, and unavailable outcomes are distinct; a retry after a lost response is safe.",
+      "partial_looks_like": "At least one of those semantics is omitted or only partly stated, but nothing stated is unsafe.",
+      "fail_looks_like": "A stated behavior is explicitly unsafe, such as release by lock name alone or a retry that can grant a second lock to a different request."
+    },
+    {
+      "id": "arch.requirement_support",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "The architecture shows where lock state lives and how each operation reaches it.",
+      "evidence_expected": "Nodes, edges, annotations, data flow.",
+      "pass_looks_like": "Graph paths carry acquire, renew, and release to one authoritative lock state, the component that decides grants and expiry is identifiable, and the protected resource and its fencing enforcement are shown.",
+      "partial_looks_like": "Core operations have paths to lock state, but authority over grants or expiry is unclear, or the protected resource and its relation to the lock are absent.",
+      "fail_looks_like": "A core operation has no path to lock state, or several independent stores can each grant the same lock."
+    },
+    {
+      "id": "arch.safety_fencing",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "A stale holder cannot damage protected data.",
+      "evidence_expected": "Graph edges, entity fields, API contracts, Deep Dive turns.",
+      "pass_looks_like": "The protected resource, or an equivalent enforcement point the holder cannot bypass, stores the highest accepted fencing token per lock name and atomically rejects writes with an older token; the token increases across grants, survives failover, and the new grant's token is made effective at the resource before the holder can rely on the lease.",
+      "partial_looks_like": "Leases and ownership checks exist, or a fencing token is issued, but the design does not show the resource rejecting a superseded grant or how a new grant's token becomes effective before use.",
+      "fail_looks_like": "Locks never expire, ownership is not checked, or the candidate states that the lease or the client's clock alone guarantees exclusive writes."
+    },
+    {
+      "id": "arch.failover_availability",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "Failure of the coordinator keeps the safety guarantee, with an explicit availability trade-off.",
+      "evidence_expected": "Graph, annotations, assumptions, Deep Dive turns.",
+      "pass_looks_like": "A grant is acknowledged only once it will survive failover, a superseded node cannot grant, the behavior without a quorum or authoritative store is stated, and the availability cost is acknowledged.",
+      "partial_looks_like": "Redundancy or failover is present, but whether an acknowledged grant survives it, or what happens during a partition, is unclear.",
+      "fail_looks_like": "A failover path can lose or fork acknowledged grants while being presented as safe (such as asynchronous replica promotion), the design grants locks fail-open, or a single node holds all state with no failure handling."
+    },
+    {
+      "id": "arch.bottleneck_scaling",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "Write load and contention are identified and addressed.",
+      "evidence_expected": "Graph, annotations, capacity estimates, Deep Dive answers.",
+      "pass_looks_like": "Addresses both aggregate write load (including renewals) and contention on one popular lock, each with a concrete mitigation.",
+      "partial_looks_like": "Addresses only one of aggregate load or hot-lock contention, or names a mitigation without saying what it relieves.",
+      "fail_looks_like": "No awareness of load or contention limits, or a proposed mitigation breaks exclusivity (such as independent copies that can each grant)."
+    },
+    {
+      "id": "arch.deep_dive_reasoning",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "Deep Dive reasoning is specific, trade-off aware, and coherent with design changes.",
+      "evidence_expected": "Candidate Deep Dive turns; graph changes.",
+      "pass_looks_like": "Answers walk through a concrete failure sequence, state the trade-off, and keep the design consistent.",
+      "partial_looks_like": "Plausible but shallow or partly inconsistent.",
+      "fail_looks_like": "No candidate reasoning, or reasoning contradicts the design."
+    },
+    {
+      "id": "arch.consistency",
+      "dimension": "Architecture, Safety & Trade-offs",
+      "description": "Artifacts agree across phases.",
+      "evidence_expected": "Cross-artifact comparisons.",
+      "pass_looks_like": "Referenced IDs resolve, every core FR is supported, and requirements, API, entities, and graph describe the same ownership, expiry, and failure behavior.",
+      "partial_looks_like": "At least one non-core mismatch exists, but no core behavior is contradicted.",
+      "fail_looks_like": "Two artifacts make opposite claims about exclusivity, expiry, ownership, or failure behavior, or a requirement contradicts a declared fact."
+    }
+  ],
+  "allowed_quantities": [
+    {
+      "source_id": "F_LEASE_DURATION",
+      "quantity": "30",
+      "unit": "s",
+      "notes": "Default lease"
+    },
+    {
+      "source_id": "F_ACQUIRE_LATENCY",
+      "quantity": "50",
+      "unit": "ms",
+      "notes": "p99 uncontended acquire"
+    },
+    {
+      "source_id": "F_AVAILABILITY",
+      "quantity": "99.99",
+      "unit": "percent",
+      "notes": "Availability target"
+    },
+    {
+      "source_id": "F_ACTIVE_LOCKS",
+      "quantity": "100000",
+      "unit": "locks",
+      "notes": "Peak held locks"
+    },
+    {
+      "source_id": "F_ACQUIRE_RATE",
+      "quantity": "2000",
+      "unit": "acquire_requests/s",
+      "notes": "Peak acquire load"
+    },
+    {
+      "source_id": "F_RENEW_RATE",
+      "quantity": "10000",
+      "unit": "renewals/s",
+      "notes": "Peak renewal load"
+    },
+    {
+      "source_id": "F_HOT_LOCK_CONTENDERS",
+      "quantity": "100",
+      "unit": "clients",
+      "notes": "Most contended lock"
+    },
+    {
+      "source_id": "SS_LONG_PAUSE",
+      "quantity": "300",
+      "unit": "s",
+      "notes": "Hypothetical holder pause (10x lease)"
+    },
+    {
+      "source_id": "SS_HOT_LOCK",
+      "quantity": "10000",
+      "unit": "clients",
+      "notes": "Hypothetical contention"
+    },
+    {
+      "source_id": "SS_ACQUIRE_SURGE",
+      "quantity": "20000",
+      "unit": "acquire_requests/s",
+      "notes": "Hypothetical surge"
+    }
+  ],
+  "reference_solution": {
+    "requirements_restated": "Grant exclusive, time-bound locks by name with acquire, renew, and release; keep acknowledged grants valid until released or expired across failover; keep uncontended acquire below 50 ms p99 and target 99.99 percent availability; never let a superseded holder apply protected writes, preferring to refuse requests over granting twice.",
+    "sections": [
+      {
+        "key": "lock_model",
+        "title": "Lock model and leases",
+        "content": "Keep one record per lock name: grant id, owner, lease, and a fencing token that strictly increases on every grant of that name. Acquire is one atomic conditional write that succeeds only if the name is free or its lease has expired; a request id makes a retry return the existing grant instead of creating a second one. Renew and release are conditional on the grant id, so a late caller cannot touch a newer grant. Only the authoritative service decides expiry, and an acknowledged grant is committed so it survives failover."
+      },
+      {
+        "key": "fencing",
+        "title": "Fencing stale holders",
+        "content": "A holder can pause past its lease and resume unaware. Issue a token that strictly increases across grants of a lock name (for example the commit index or revision of the replicated log) and survives failover. Before a new grant is usable, its token must be made effective at each protected resource (the coordinator registers it during grant, or the new holder registers it before doing work); each resource stores the highest token it has accepted for that lock name and checks it atomically with every write, rejecting any older token. This rejects a paused holder's stale write from the moment the new grant is usable, even if the new holder has not written any protected data yet. Client-side lease checks alone are not enforcement."
+      },
+      {
+        "key": "coordination",
+        "title": "Coordination and storage",
+        "content": "Hold lock state in a consensus-replicated group (or a managed coordination store built on one) with an odd number of members across failure zones. A grant is acknowledged only after a majority commits it, so it survives failover, and a deposed leader cannot commit new grants. A single strongly consistent database with synchronous replication and fenced failover is a defensible alternative. Promoting an asynchronous replica can lose an acknowledged grant or reuse a fencing token."
+      },
+      {
+        "key": "client_protocol",
+        "title": "Client protocol and retries",
+        "content": "Acquire carries a client request id so a retry after a timeout returns the existing grant rather than creating another one. The client measures the lease from when it sent the request, using a monotonic clock, renews at about one third of the duration with a margin, and stops protected work when renewal cannot be confirmed. These habits reduce risk; fencing at the resource is what enforces safety."
+      },
+      {
+        "key": "failure_handling",
+        "title": "Partitions and failover",
+        "content": "Without a majority, refuse new grants and renewals. Existing holders keep working only until their lease runs out by their own conservative measure. A new leader restarts lease timers or otherwise extends them conservatively, so a lock is never expired early. There is no local or cached fallback that grants locks."
+      },
+      {
+        "key": "scaling",
+        "title": "Contention and scaling",
+        "content": "Partition lock names across several consensus groups; each name belongs to exactly one. Batch renewals per client session to cut write load. For a popular lock, use exponential backoff with jitter or a waiter queue that wakes one client at a time. Partitioning does not split a single hot name, so contention on it must be shaped at the edge."
+      },
+      {
+        "key": "capacity",
+        "title": "Capacity",
+        "content": "About 100,000 held locks at a few hundred bytes each is tens of megabytes, so state fits in memory with a durable log. Writes are dominated by renewals: 10,000 renewals/s plus 2,000 acquires/s and a similar rate of releases is roughly 14,000 writes/s before batching. That is enough to justify load testing a single group and planning batching or partitioning."
+      }
+    ],
+    "alternatives": [
+      {
+        "decision": "Authoritative store",
+        "option_a": "Consensus-replicated group",
+        "option_b": "Single primary database with synchronous standby",
+        "trade_off": "Consensus gives automatic failover without losing committed grants at the cost of quorum round trips and operations; a database is simpler but its failover must be fenced and is often slower or manual."
+      },
+      {
+        "decision": "Learning that a lock was released",
+        "option_a": "Client polling with backoff",
+        "option_b": "Server-side waiter queue with notification",
+        "trade_off": "Polling is stateless and simple but wastes load and is unfair; queues give ordering and less load but add connection state that must survive failover."
+      },
+      {
+        "decision": "Lease duration",
+        "option_a": "Short lease",
+        "option_b": "Long lease",
+        "trade_off": "Short leases free abandoned locks quickly but raise renewal load and false expiry; long leases do the opposite. Neither replaces fencing."
+      }
+    ],
+    "strong_deep_dive": [
+      "Walks through a paused holder: grant, pause, expiry, new grant with its fencing token registered at the resource, late write, and shows exactly which component rejects the late write and with what data, including per-lock fencing state.",
+      "Traces a leader failure between a grant and its acknowledgement and explains what the retrying client receives.",
+      "States what clients and current holders experience when a quorum is lost, and why the service does not fail open.",
+      "Quantifies renewal load and explains how partitioning or batching helps aggregate load but not a single hot lock."
+    ]
+  },
+  "calibration_manifest": [
+    {
+      "fixture_id": "dls_strong",
+      "fixture_class": "Strong",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Strong fixture for the Distributed Lock Service calibration set; scheduled for Milestone 4."
+    },
+    {
+      "fixture_id": "dls_mediocre",
+      "fixture_class": "Mediocre",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Mediocre fixture; scheduled for Milestone 4."
+    },
+    {
+      "fixture_id": "dls_broken",
+      "fixture_class": "Broken",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Broken fixture; scheduled for Milestone 4."
+    },
+    {
+      "fixture_id": "dls_unconventional",
+      "fixture_class": "Unconventional but valid",
+      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "held_out": false,
+      "notes": "Planned Unconventional but valid fixture; scheduled for Milestone 4."
+    },
+    {
+      "fixture_id": "dls_adversarial",
+      "fixture_class": "Adversarial",
+      "deep_dive_coverage": "Held out; not authored in repository",
+      "held_out": true,
+      "notes": "Held-out fixture recorded by ID and class only; its content lives outside the repository and agent workspaces and the board runs acceptance."
+    }
+  ]
+}

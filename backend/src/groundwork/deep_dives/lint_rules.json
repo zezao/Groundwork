@@ -15,7 +15,7 @@
     },
     {
       "rule_id": "tier2.unsourced_quantity",
-      "version": "1",
+      "version": "2",
       "enabled": true,
       "rationale": "A number-with-unit that is not in the declared facts, candidate artifacts, or selected stress scenario would invent workload or performance facts."
     },

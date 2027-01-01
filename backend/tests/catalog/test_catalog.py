@@ -15,10 +15,15 @@ from groundwork.catalog.profile import (
     CatalogValidationError,
     parse_problem_profile,
 )
-from groundwork.catalog.service import DATA_DIR, get_problem
+from groundwork.catalog.service import DATA_DIR, get_problem, list_problems
+from groundwork.deep_dives.context import declared_quantities
+from groundwork.deep_dives.validation import extract_quantities
 
 PAYLOAD_PATH = DATA_DIR / "url_shortener.json"
 REAL_TIME_CHAT_PAYLOAD_PATH = DATA_DIR / "real_time_chat.json"
+DISTRIBUTED_LOCK_SERVICE_PAYLOAD_PATH = (
+    DATA_DIR / "distributed_lock_service.json"
+)
 
 PUBLIC_CATALOG_FIELDS = {
     "id",
@@ -83,6 +88,45 @@ def test_bundled_catalog_contains_real_time_chat() -> None:
     ]
 
 
+def test_bundled_catalog_contains_distributed_lock_service() -> None:
+    profile = get_problem("distributed-lock-service")
+    assert profile.title == "Distributed Lock Service"
+    assert profile.difficulty.value == "hard"
+    assert profile.problem_version == "1.0-draft"
+    assert profile.knowledge_profile_id == "distributed-lock-service-kp"
+    assert profile.knowledge_profile_version == "1.0-draft"
+    assert profile.rubric_id == "distributed-lock-service-rubric"
+    assert profile.rubric_version == "2.0-draft"
+    assert profile.interviewer_profile_id == "standard"
+    assert profile.interviewer_profile_version == "1"
+    assert len(profile.concerns) == 6
+    assert len(profile.rubric_criteria) == 13
+    assert {scenario.id for scenario in profile.stress_scenarios} == {
+        "SS_LONG_PAUSE",
+        "SS_HOT_LOCK",
+        "SS_ACQUIRE_SURGE",
+    }
+    assert [section.key for section in profile.reference_solution.sections] == [
+        "lock_model",
+        "fencing",
+        "coordination",
+        "client_protocol",
+        "failure_handling",
+        "scaling",
+        "capacity",
+    ]
+    assert [entry.fixture_id for entry in profile.calibration_manifest] == [
+        "dls_strong",
+        "dls_mediocre",
+        "dls_broken",
+        "dls_unconventional",
+        "dls_adversarial",
+    ]
+    assert [
+        entry.fixture_id for entry in profile.calibration_manifest if entry.held_out
+    ] == ["dls_adversarial"]
+
+
 def test_archived_rubric_versions_resolve_for_pinned_sessions() -> None:
     for problem_id, knowledge_profile_id, rubric_id, criteria_count in [
         ("url-shortener", "url-shortener-kp", "url-shortener-rubric", 11),
@@ -131,6 +175,41 @@ def test_real_time_chat_rejects_a_scenario_below_its_multiplier() -> None:
         parse_problem_profile(payload)
     assert "SS_LARGE_CHANNEL" in str(error.value)
     assert "does not exceed baseline" in str(error.value)
+
+
+def test_distributed_lock_service_rejects_a_scenario_below_its_multiplier() -> None:
+    payload = _payload(DISTRIBUTED_LOCK_SERVICE_PAYLOAD_PATH)
+    scenarios = payload["stress_scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[0]["stressed_value"] = 200  # baseline 30 * declared 10x = 300
+
+    with pytest.raises(CatalogValidationError) as error:
+        parse_problem_profile(payload)
+    assert "SS_LONG_PAUSE" in str(error.value)
+    assert "does not exceed baseline" in str(error.value)
+
+
+def test_every_bundled_numeric_fact_and_stress_scenario_is_declared() -> None:
+    for profile in list_problems():
+        declared = set(declared_quantities(profile))
+        for fact in profile.facts:
+            if fact.value is None:
+                continue
+            quantities = extract_quantities(f"{fact.value} {fact.unit}")
+            assert quantities, f"{profile.problem_id} {fact.id} has no extractable quantity"
+            assert set(quantities) <= declared, (
+                f"{profile.problem_id} {fact.id} is missing from declared quantities"
+            )
+        for scenario in profile.stress_scenarios:
+            quantities = extract_quantities(
+                f"{scenario.stressed_value} {scenario.unit}"
+            )
+            assert quantities, (
+                f"{profile.problem_id} {scenario.id} has no extractable quantity"
+            )
+            assert set(quantities) <= declared, (
+                f"{profile.problem_id} {scenario.id} is missing from declared quantities"
+            )
 
 
 def test_profile_rejects_a_numeric_fact_without_a_unit() -> None:
@@ -329,12 +408,19 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     listing = await api_client.get("/api/catalog/problems")
     assert listing.status_code == 200
     payload = listing.json()
-    assert [item["id"] for item in payload] == ["real-time-chat", "url-shortener"]
+    assert [item["id"] for item in payload] == [
+        "distributed-lock-service",
+        "real-time-chat",
+        "url-shortener",
+    ]
     assert all(set(item) == PUBLIC_CATALOG_FIELDS for item in payload)
     assert payload[0]["public_prompt"].startswith(
-        "Design a real-time chat service where users can join channels"
+        "Design a distributed lock service that lets many backend services"
     )
     assert payload[1]["public_prompt"].startswith(
+        "Design a real-time chat service where users can join channels"
+    )
+    assert payload[2]["public_prompt"].startswith(
         "Design a service that turns long URLs"
     )
     for item in payload:
@@ -380,6 +466,26 @@ async def test_catalog_endpoints_expose_only_public_problem_content(
     assert "arch.fanout_scaling" not in chat_text
     assert "reference_solution" not in chat_text
 
+    lock_detail = await api_client.get(
+        "/api/catalog/problems/distributed-lock-service"
+    )
+    assert lock_detail.status_code == 200
+    lock_body = lock_detail.json()
+    assert set(lock_body) == PUBLIC_CATALOG_FIELDS
+    assert lock_body["id"] == "distributed-lock-service"
+    assert lock_body["title"] == "Distributed Lock Service"
+    assert lock_body["difficulty"] == "hard"
+    assert lock_body["problem_version"] == "1.0-draft"
+    assert lock_body["knowledge_profile_id"] == "distributed-lock-service-kp"
+    assert lock_body["knowledge_profile_version"] == "1.0-draft"
+    assert lock_body["rubric_id"] == "distributed-lock-service-rubric"
+    assert lock_body["rubric_version"] == "2.0-draft"
+    lock_text = lock_detail.text
+    assert "Protecting the guarded data matters most" not in lock_text
+    assert "SS_LONG_PAUSE" not in lock_text
+    assert "arch.safety_fencing" not in lock_text
+    assert "reference_solution" not in lock_text
+
 
 async def test_catalog_unknown_problem_is_structured_404(
     api_client: AsyncClient,
@@ -390,6 +496,10 @@ async def test_catalog_unknown_problem_is_structured_404(
 
 
 def test_catalog_data_file_is_versioned_application_data() -> None:
-    for path in (PAYLOAD_PATH, REAL_TIME_CHAT_PAYLOAD_PATH):
+    for path in (
+        PAYLOAD_PATH,
+        REAL_TIME_CHAT_PAYLOAD_PATH,
+        DISTRIBUTED_LOCK_SERVICE_PAYLOAD_PATH,
+    ):
         assert Path(path).is_file()
         assert Path(path).parent.name == "data"

@@ -8,15 +8,20 @@ Problem profiles are versioned JSON files under
 model. Drafts may live under `docs/problem-authoring/drafts/` until they are
 ready to be activated in the catalog; drafts are not loaded at runtime.
 
-The catalog currently ships two profiles:
+The catalog currently ships three profiles:
 
 - `url_shortener.json` — URL Shortener, easy, problem and knowledge profile
   versions `1.0-draft`, rubric version `2.0-draft` (ADR 0008).
 - `real_time_chat.json` — Real-Time Chat, medium, problem and knowledge
   profile versions `1.0-draft`, rubric version `2.0-draft` (agent-authored
   profile; fixture set board-reviewed 2026-12-29; ADR 0008).
+- `distributed_lock_service.json` — Distributed Lock Service, hard, problem and
+  knowledge profile versions `1.0-draft`, rubric version `2.0-draft`
+  (agent-authored draft; calibration fixtures scheduled for Milestone 4).
 
-The third V1 problem, Distributed Lock Service, is not yet in the catalog.
+The Distributed Lock Service calibration manifest is scaffolded at
+`calibration/fixtures/distributed-lock-service/manifest.md`; its authorable
+fixture files are not yet authored. Every evaluation on the set is `unverified`.
 
 ## Profile schema version 2
 
@@ -141,3 +146,63 @@ make calibration ARGS="validate calibration/fixtures/real-time-chat"
 make calibration ARGS="convert calibration/fixtures/real-time-chat"
 make calibration-check
 ```
+
+## Distributed Lock Service authoring inputs (§14.3)
+
+The Distributed Lock Service profile is
+`backend/src/groundwork/catalog/data/distributed_lock_service.json`. It is an
+agent-authored draft; the board has not reviewed it.
+
+- **Identity and versions.** `problem_id: distributed-lock-service`, title
+  `Distributed Lock Service`, difficulty `hard`; `problem_version` and
+  `knowledge_profile_version` are `1.0-draft`, and `knowledge_profile_id` is
+  `distributed-lock-service-kp`; `rubric_id` is
+  `distributed-lock-service-rubric` with `rubric_version` `2.0-draft`
+  (ADR 0008); interviewer profile `standard` version `1`.
+- **Public prompt.** Design a distributed lock service that lets many backend
+  services coordinate exclusive access to shared resources. Clients can
+  acquire, renew, and release locks, and a lock held by a failed client
+  eventually becomes available to others. The service should keep working when
+  machines and networks fail.
+- **Private facts and baseline anchors.** Clients are internal services behind
+  an existing identity service; locks are exclusive and non-reentrant; grants
+  are leased and expire unless renewed; acknowledged grants and renewals remain
+  held until released or expired across coordinator failover; retries are safe
+  and do not create a second grant; safety takes precedence over availability;
+  guarded storage-service writes can be changed to support fencing; an
+  immediate acquire for a held lock returns not-acquired; the lock service
+  stores no protected data. Numeric anchors: `F_LEASE_DURATION` (30 s),
+  `F_ACQUIRE_LATENCY` (50 ms p99), `F_AVAILABILITY` (99.99 percent),
+  `F_ACTIVE_LOCKS` (100000 locks), `F_ACQUIRE_RATE` (2000 acquire_requests/s),
+  `F_RENEW_RATE` (10000 renewals/s), and `F_HOT_LOCK_CONTENDERS` (100 clients).
+- **Deliberately unspecified areas.** Waiting/queuing and fairness, multi-region
+  deployment, clock synchronization accuracy, namespaces and per-client
+  authorization, quotas, forced release, and audit history
+  (`U_WAITING_FAIRNESS`, `U_MULTI_REGION`, `U_CLOCK_SYNC`, `U_NAMESPACES`,
+  `U_QUOTAS`, `U_FORCE_RELEASE`, `U_AUDIT`). Clarification answers these with
+  "not specified" and lets the candidate state an assumption.
+- **Stress scenarios (§9, §14).** `SS_LONG_PAUSE` (baseline
+  `F_LEASE_DURATION`, stressed 300 s, declared minimum 10x); `SS_HOT_LOCK`
+  (baseline `F_HOT_LOCK_CONTENDERS`, stressed 10000 clients, declared minimum
+  10x); `SS_ACQUIRE_SURGE` (baseline `F_ACQUIRE_RATE`, stressed 20000
+  acquire_requests/s, declared minimum 10x). The deterministic validator
+  rejects any scenario that does not exceed its baseline by its declared
+  multiplier in the baseline's unit.
+- **Concerns and rubric.** Six concerns (`lease_ownership`,
+  `stale_holder_fencing`, `coordinator_failover`, `timing_pauses_retries`,
+  `availability_vs_safety`, `contention_scaling`) each carry relevance, design
+  signals, concept-level probe seeds, expected considerations, related
+  requirement/NFR areas, and rubric criterion IDs. Thirteen rubric criteria
+  cover Scoping & NFRs, Data Model & APIs, and Architecture, Safety &
+  Trade-offs; every criterion is covered by at least one concern.
+  `allowed_quantities` is sourced from the declared facts and stress scenarios.
+- **Reference solution.** Ordered sections `lock_model`, `fencing`,
+  `coordination`, `client_protocol`, `failure_handling`, `scaling`, and
+  `capacity`, plus alternatives and strong Deep Dive coverage.
+- **Calibration fixture manifest.** `calibration_manifest` and
+  `calibration/fixtures/distributed-lock-service/manifest.md` both record the
+  complete class matrix (`dls_strong`, `dls_mediocre`, `dls_broken`,
+  `dls_unconventional`, and held-out `dls_adversarial`). The authorable fixture
+  content is not yet authored and is scheduled for Milestone 4; the held-out
+  fixture content lives outside the repository. Every evaluation on this set is
+  `unverified`.
