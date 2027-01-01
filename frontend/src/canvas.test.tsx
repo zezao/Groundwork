@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -97,6 +98,121 @@ function clickWithJitter(node: HTMLElement): void {
       clientY: 101,
     });
   });
+}
+
+/*
+ * jsdom has no layout, so React Flow never measures nodes and skips rendering
+ * edges. Give measured nodes and handles fixed dimensions for a canvas test
+ * that asserts edge dimming through the rendered edge DOM.
+ */
+function installCanvasGeometryMock(): () => void {
+  const originalWidth = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "offsetWidth",
+  );
+  const originalHeight = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "offsetHeight",
+  );
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  const originalResizeObserver = Object.getOwnPropertyDescriptor(
+    window,
+    "ResizeObserver",
+  );
+  const rect = (width: number, height: number): DOMRect =>
+    ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: width,
+      bottom: height,
+      width,
+      height,
+      toJSON: () => ({}),
+    }) as DOMRect;
+
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (this.classList.contains("react-flow__node")) {
+        return 208;
+      }
+      if (this.classList.contains("react-flow__handle")) {
+        return 8;
+      }
+      return 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (this.classList.contains("react-flow__node")) {
+        return 112;
+      }
+      if (this.classList.contains("react-flow__handle")) {
+        return 8;
+      }
+      return 0;
+    },
+  });
+  HTMLElement.prototype.getBoundingClientRect = function (
+    this: HTMLElement,
+  ): DOMRect {
+    if (this.classList.contains("react-flow__node")) {
+      return rect(208, 112);
+    }
+    if (this.classList.contains("react-flow__handle")) {
+      return rect(8, 8);
+    }
+    return originalRect.call(this);
+  };
+  class GeometryResizeObserver {
+    private readonly callback: ResizeObserverCallback;
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+    }
+
+    observe(target: Element): void {
+      queueMicrotask(() => {
+        this.callback(
+          [{ target } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      });
+    }
+
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(window, "ResizeObserver", {
+    configurable: true,
+    value: GeometryResizeObserver,
+  });
+
+  return () => {
+    if (originalWidth === undefined) {
+      delete (HTMLElement.prototype as { offsetWidth?: unknown }).offsetWidth;
+    } else {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", originalWidth);
+    }
+    if (originalHeight === undefined) {
+      delete (HTMLElement.prototype as { offsetHeight?: unknown }).offsetHeight;
+    } else {
+      Object.defineProperty(
+        HTMLElement.prototype,
+        "offsetHeight",
+        originalHeight,
+      );
+    }
+    HTMLElement.prototype.getBoundingClientRect = originalRect;
+    if (originalResizeObserver === undefined) {
+      delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    } else {
+      Object.defineProperty(window, "ResizeObserver", originalResizeObserver);
+    }
+  };
 }
 
 beforeEach(() => {
@@ -468,51 +584,77 @@ describe("architecture canvas", () => {
   });
 
   it("spotlights a selected or hovered element and dims unrelated nodes and edges", async () => {
-    installFakeApi();
-    render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    const restoreGeometry = installCanvasGeometryMock();
+    try {
+      installFakeApi();
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
 
-    const palette = await screen.findByRole("region", {
-      name: "Component palette",
-    });
-    fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
-    fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
-    fireEvent.click(within(palette).getByRole("button", { name: "Cache" }));
+      const palette = await screen.findByRole("region", {
+        name: "Component palette",
+      });
+      fireEvent.click(within(palette).getByRole("button", { name: "Service" }));
+      fireEvent.click(within(palette).getByRole("button", { name: "Database" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
+      fireEvent.click(within(palette).getByRole("button", { name: "Cache" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
 
-    const service = await screen.findByTestId("gw-node-node_1");
-    const database = await screen.findByTestId("gw-node-node_2");
-    const cache = await screen.findByTestId("gw-node-node_3");
+      const service = await screen.findByTestId("gw-node-node_1");
+      const database = await screen.findByTestId("gw-node-node_2");
+      const cache = await screen.findByTestId("gw-node-node_3");
+      const databaseToService = await screen.findByTestId(
+        "gw-edge-hit-edge_1",
+      );
+      const cacheToService = await screen.findByTestId("gw-edge-hit-edge_2");
 
-    // The newly selected Cache node is the focus; the unrelated pair dims.
-    expect(cache).not.toHaveAttribute("data-dimmed");
-    expect(service).toHaveAttribute("data-dimmed", "true");
-    expect(database).toHaveAttribute("data-dimmed", "true");
+      fireEvent.click(cache);
+      await waitFor(() => {
+        expect(cache).not.toHaveAttribute("data-dimmed");
+        expect(service).not.toHaveAttribute("data-dimmed");
+        expect(database).toHaveAttribute("data-dimmed", "true");
+        expect(cacheToService).not.toHaveAttribute("data-dimmed");
+        expect(databaseToService).toHaveAttribute("data-dimmed", "true");
+      });
 
-    fireEvent.mouseOver(database);
-    await waitFor(() => {
-      expect(database).not.toHaveAttribute("data-dimmed");
-      expect(service).not.toHaveAttribute("data-dimmed");
-      expect(cache).toHaveAttribute("data-dimmed", "true");
-    });
+      fireEvent.mouseOver(database);
+      await waitFor(() => {
+        expect(database).not.toHaveAttribute("data-dimmed");
+        expect(service).not.toHaveAttribute("data-dimmed");
+        expect(cache).toHaveAttribute("data-dimmed", "true");
+        expect(databaseToService).not.toHaveAttribute("data-dimmed");
+        expect(cacheToService).toHaveAttribute("data-dimmed", "true");
+      });
 
-    fireEvent.mouseOut(database);
-    fireEvent.click(database);
-    const outgoing = await screen.findByRole("button", {
-      name: /Open outgoing connection to Service/,
-    });
-    fireEvent.click(outgoing);
-    await waitFor(() => {
-      expect(service).not.toHaveAttribute("data-dimmed");
-      expect(database).not.toHaveAttribute("data-dimmed");
-      expect(cache).toHaveAttribute("data-dimmed", "true");
-    });
+      fireEvent.mouseOut(database);
+      fireEvent.click(database);
+      await waitFor(() => {
+        expect(database).not.toHaveAttribute("data-dimmed");
+        expect(service).not.toHaveAttribute("data-dimmed");
+        expect(cache).toHaveAttribute("data-dimmed", "true");
+        expect(databaseToService).not.toHaveAttribute("data-dimmed");
+        expect(cacheToService).toHaveAttribute("data-dimmed", "true");
+      });
 
-    fireEvent.keyDown(database, { key: "Escape" });
-    await waitFor(() => {
-      expect(service).not.toHaveAttribute("data-dimmed");
-      expect(database).not.toHaveAttribute("data-dimmed");
-      expect(cache).not.toHaveAttribute("data-dimmed");
-    });
+      fireEvent.click(cacheToService);
+      await waitFor(() => {
+        expect(service).not.toHaveAttribute("data-dimmed");
+        expect(cache).not.toHaveAttribute("data-dimmed");
+        expect(database).toHaveAttribute("data-dimmed", "true");
+        expect(cacheToService).not.toHaveAttribute("data-dimmed");
+        expect(databaseToService).toHaveAttribute("data-dimmed", "true");
+      });
+
+      fireEvent.keyDown(cache, { key: "Escape" });
+      await waitFor(() => {
+        expect(service).not.toHaveAttribute("data-dimmed");
+        expect(database).not.toHaveAttribute("data-dimmed");
+        expect(cache).not.toHaveAttribute("data-dimmed");
+        expect(databaseToService).not.toHaveAttribute("data-dimmed");
+        expect(cacheToService).not.toHaveAttribute("data-dimmed");
+      });
+    } finally {
+      cleanup();
+      restoreGeometry();
+    }
   });
 });
