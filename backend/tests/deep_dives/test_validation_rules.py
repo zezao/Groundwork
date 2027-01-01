@@ -287,11 +287,8 @@ def test_data_flow_step_text_sources_quantities() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("100000 locks", Quantity(100000.0, "locks")),
         ("2000 acquire requests per second", Quantity(2000.0, "acquire_requests/s")),
         ("10000 lease renewals per second", Quantity(10000.0, "renewals/s")),
-        ("100 clients", Quantity(100.0, "clients")),
-        ("500000 concurrent connections", Quantity(500000.0, "connections")),
         ("20000 messages/s", Quantity(20000.0, "messages/s")),
         ("50000 presence updates/s", Quantity(50000.0, "presence updates/s")),
         ("5000 history reads/s", Quantity(5000.0, "history reads/s")),
@@ -301,6 +298,21 @@ def test_data_flow_step_text_sources_quantities() -> None:
 )
 def test_profile_quantity_units_are_recognized(text: str, expected: Quantity) -> None:
     assert extract_quantities(text) == [expected]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "What if 2 clients acquire the same lock?",
+        "Suppose 1 client pauses for a long time.",
+        "The channel has 3 members.",
+        "Only 5 messages are pending.",
+    ],
+)
+def test_plain_counts_are_not_treated_as_quantities(text: str) -> None:
+    # Plain count nouns are not units: hypothetical small counts in an
+    # interviewer question must not be rejected as unsourced quantities.
+    assert extract_quantities(text) == []
 
 
 def test_verdict_vocabulary_is_rejected() -> None:

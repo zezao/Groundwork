@@ -190,22 +190,20 @@ def test_distributed_lock_service_rejects_a_scenario_below_its_multiplier() -> N
 
 
 def test_every_bundled_numeric_fact_and_stress_scenario_is_declared() -> None:
+    # Plain counts are intentionally not units, so only rates, durations, and
+    # sizes extract; anything that extracts must also be in declared quantities.
     for profile in list_problems():
         declared = set(declared_quantities(profile))
         for fact in profile.facts:
             if fact.value is None:
                 continue
             quantities = extract_quantities(f"{fact.value} {fact.unit}")
-            assert quantities, f"{profile.problem_id} {fact.id} has no extractable quantity"
             assert set(quantities) <= declared, (
                 f"{profile.problem_id} {fact.id} is missing from declared quantities"
             )
         for scenario in profile.stress_scenarios:
             quantities = extract_quantities(
                 f"{scenario.stressed_value} {scenario.unit}"
-            )
-            assert quantities, (
-                f"{profile.problem_id} {scenario.id} has no extractable quantity"
             )
             assert set(quantities) <= declared, (
                 f"{profile.problem_id} {scenario.id} is missing from declared quantities"
