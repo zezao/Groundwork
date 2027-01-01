@@ -61,8 +61,14 @@ export function NodeCard({ id, data, selected }: NodeProps<CanvasNode>) {
       onMouseEnter={() => setDetailsOpen(true)}
       onMouseLeave={() => setDetailsOpen(false)}
       className={cn(
-        "relative w-52 rounded-lg bg-surface-container-lowest px-3 py-2 motion-state",
-        dimmed ? "opacity-35" : null,
+        "relative w-52 rounded-lg px-3 py-2 motion-state",
+        /*
+         * Dimmed cards blend into the canvas tone; 90% keeps all text at or
+         * above the 4.5:1 contrast floor in both themes.
+         */
+        dimmed
+          ? "bg-surface-container-low opacity-90"
+          : "bg-surface-container-lowest",
         selected
           ? "border border-primary shadow-md ring-4 ring-primary/15"
           : highlighted

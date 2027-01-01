@@ -163,7 +163,7 @@ describe("FlowEdge hover details", () => {
       "data-dimmed",
       "true",
     );
-    expect(screen.getByText("Publish").style.opacity).toBe("0.22");
+    expect(screen.getByText("Publish").style.opacity).toBe("0.95");
     fireEvent.mouseOver(screen.getByTestId("gw-edge-hit-edge_1"));
     expect(screen.getByText("Purpose")).toBeInTheDocument();
   });

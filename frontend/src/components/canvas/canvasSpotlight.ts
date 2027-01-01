@@ -62,3 +62,24 @@ export function spotlightForTarget(
     edges: new Set([edge.id]),
   };
 }
+
+export interface SpotlightCandidates {
+  hovered: CanvasSpotlightTarget | null;
+  focused: CanvasSpotlightTarget | null;
+  selection: CanvasSpotlightTarget | null;
+}
+
+/**
+ * Resolves the first candidate that still exists in the document, so a stale
+ * hovered ID left behind by a deleted element cannot mask focus or selection.
+ */
+export function resolveSpotlight(
+  document: GraphDocument,
+  candidates: SpotlightCandidates,
+): CanvasSpotlight | null {
+  return (
+    spotlightForTarget(document, candidates.hovered) ??
+    spotlightForTarget(document, candidates.focused) ??
+    spotlightForTarget(document, candidates.selection)
+  );
+}

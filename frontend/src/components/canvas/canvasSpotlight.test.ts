@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { GraphDocument, GraphEdge, GraphNode } from "../../contracts";
-import { spotlightForTarget } from "./canvasSpotlight";
+import {
+  resolveSpotlight,
+  spotlightForTarget,
+} from "./canvasSpotlight";
 
 function node(id: string): GraphNode {
   return {
@@ -63,6 +66,25 @@ describe("spotlightForTarget", () => {
     ).toBeNull();
     expect(
       spotlightForTarget(document, { kind: "edge", id: "missing" }),
+    ).toBeNull();
+  });
+
+  it("falls through stale candidates to the next valid target", () => {
+    const resolved = resolveSpotlight(document, {
+      hovered: { kind: "node", id: "missing" },
+      focused: { kind: "node", id: "a" },
+      selection: { kind: "edge", id: "edge_ab" },
+    });
+    expect(resolved).not.toBeNull();
+    expect([...(resolved?.nodes ?? [])].sort()).toEqual(["a", "b"]);
+    expect([...(resolved?.edges ?? [])]).toEqual(["edge_ab"]);
+
+    expect(
+      resolveSpotlight(document, {
+        hovered: null,
+        focused: null,
+        selection: { kind: "edge", id: "missing" },
+      }),
     ).toBeNull();
   });
 });

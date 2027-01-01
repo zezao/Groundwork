@@ -133,7 +133,11 @@ export function FlowEdge({
             style={{
               transform: `translate(-50%, -50%) translate(${labelCenter.x}px, ${labelCenter.y}px)`,
               color: selected ? undefined : color,
-              opacity: dimmed ? 0.22 : 1,
+              /*
+               * Keep label text at or above 4.5:1 in both themes; the stroke,
+               * marker, and selected halo carry the stronger dimming.
+               */
+              opacity: dimmed ? 0.95 : 1,
               zIndex: dimmed ? 0 : 2,
             }}
           >

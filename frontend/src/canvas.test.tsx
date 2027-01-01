@@ -496,6 +496,7 @@ describe("architecture canvas", () => {
       expect(cache).toHaveAttribute("data-dimmed", "true");
     });
 
+    fireEvent.mouseOut(database);
     fireEvent.click(database);
     const outgoing = await screen.findByRole("button", {
       name: /Open outgoing connection to Service/,
@@ -505,6 +506,13 @@ describe("architecture canvas", () => {
       expect(service).not.toHaveAttribute("data-dimmed");
       expect(database).not.toHaveAttribute("data-dimmed");
       expect(cache).toHaveAttribute("data-dimmed", "true");
+    });
+
+    fireEvent.keyDown(database, { key: "Escape" });
+    await waitFor(() => {
+      expect(service).not.toHaveAttribute("data-dimmed");
+      expect(database).not.toHaveAttribute("data-dimmed");
+      expect(cache).not.toHaveAttribute("data-dimmed");
     });
   });
 });

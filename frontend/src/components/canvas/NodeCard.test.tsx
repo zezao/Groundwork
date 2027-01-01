@@ -11,6 +11,10 @@ import {
 } from "./canvasSpotlight";
 import { NodeCard } from "./NodeCard";
 
+const { updateNodeInternalsMock } = vi.hoisted(() => ({
+  updateNodeInternalsMock: vi.fn(),
+}));
+
 vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
   return {
@@ -30,7 +34,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
         style={style}
       />
     ),
-    useUpdateNodeInternals: () => () => {},
+    useUpdateNodeInternals: () => updateNodeInternalsMock,
   };
 });
 
@@ -45,7 +49,7 @@ const node: GraphNode = {
   annotations: [],
 };
 
-function renderCard(
+function cardElement(
   overrides: Partial<GraphNode> = {},
   ports: CanvasNode["data"]["ports"] = [],
   spotlight: CanvasSpotlight | null = null,
@@ -56,11 +60,19 @@ function renderCard(
     ports,
   };
   const props = { id: "node_1", data, selected: false } as NodeProps<CanvasNode>;
-  return render(
+  return (
     <CanvasSpotlightContext.Provider value={spotlight}>
       <NodeCard {...props} />
-    </CanvasSpotlightContext.Provider>,
+    </CanvasSpotlightContext.Provider>
   );
+}
+
+function renderCard(
+  overrides: Partial<GraphNode> = {},
+  ports: CanvasNode["data"]["ports"] = [],
+  spotlight: CanvasSpotlight | null = null,
+) {
+  return render(cardElement(overrides, ports, spotlight));
 }
 
 describe("NodeCard hover details", () => {
@@ -117,14 +129,49 @@ describe("NodeCard hover details", () => {
     );
   });
 
-  it("dims a node outside the spotlight", () => {
+  it("refreshes node internals only when port handles change", () => {
+    updateNodeInternalsMock.mockClear();
+    const initialPorts: CanvasNode["data"]["ports"] = [
+      { id: "source-right-0", type: "source", side: "right", offset: 0.25 },
+    ];
+    const { rerender } = renderCard({}, initialPorts);
+    expect(updateNodeInternalsMock).not.toHaveBeenCalled();
+
+    rerender(
+      cardElement({}, [
+        {
+          id: "source-right-0",
+          type: "source",
+          side: "right",
+          offset: 0.5,
+        },
+      ]),
+    );
+    expect(updateNodeInternalsMock).toHaveBeenCalledWith("node_1");
+
+    updateNodeInternalsMock.mockClear();
+    rerender(
+      cardElement({}, [
+        {
+          id: "source-right-0",
+          type: "source",
+          side: "right",
+          offset: 0.5,
+        },
+      ]),
+    );
+    expect(updateNodeInternalsMock).not.toHaveBeenCalled();
+  });
+
+  it("dims a node outside the spotlight without dropping text below contrast", () => {
     renderCard({}, [], {
       nodes: new Set(["node_other"]),
       edges: new Set(),
     });
     const card = screen.getByTestId("gw-node-node_1");
     expect(card).toHaveAttribute("data-dimmed", "true");
-    expect(card).toHaveClass("opacity-35");
+    expect(card).toHaveClass("opacity-90");
+    expect(card).toHaveClass("bg-surface-container-low");
   });
 
   it("keeps a spotlighted node at full strength", () => {
@@ -134,6 +181,7 @@ describe("NodeCard hover details", () => {
     });
     const card = screen.getByTestId("gw-node-node_1");
     expect(card).not.toHaveAttribute("data-dimmed");
-    expect(card).not.toHaveClass("opacity-35");
+    expect(card).not.toHaveClass("opacity-90");
+    expect(card).toHaveClass("bg-surface-container-lowest");
   });
 });

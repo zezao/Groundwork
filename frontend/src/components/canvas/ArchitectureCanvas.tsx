@@ -38,7 +38,7 @@ import {
 } from "./adapter";
 import {
   CanvasSpotlightContext,
-  spotlightForTarget,
+  resolveSpotlight,
 } from "./canvasSpotlight";
 import { FlowEdge } from "./FlowEdge";
 import { NodeCard } from "./NodeCard";
@@ -182,10 +182,14 @@ function CanvasInner({
     }
     return { kind: "edge", id: selection.edges[0] as string };
   }, [selection.nodes, selection.edges]);
-  const activeFocus = hovered ?? focused ?? selectionFocus;
   const spotlight = useMemo(
-    () => spotlightForTarget(document, activeFocus),
-    [document, activeFocus],
+    () =>
+      resolveSpotlight(document, {
+        hovered,
+        focused,
+        selection: selectionFocus,
+      }),
+    [document, hovered, focused, selectionFocus],
   );
 
   useEffect(() => {
@@ -308,6 +312,15 @@ function CanvasInner({
    */
   const handleKeyDownCapture = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "Escape") {
+        setHovered(null);
+        setFocused(null);
+        if (selection.nodes.length > 0 || selection.edges.length > 0) {
+          onSelectionChange(EMPTY_SELECTION);
+        }
+        event.stopPropagation();
+        return;
+      }
       const target = keyboardSelectionTarget(event);
       if (target === null) {
         return;
