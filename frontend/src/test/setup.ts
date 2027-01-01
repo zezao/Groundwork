@@ -62,7 +62,12 @@ if (typeof window.ResizeObserver === "undefined") {
  */
 if (typeof window.DOMMatrixReadOnly === "undefined") {
   class DOMMatrixReadOnlyMock {
-    readonly m22 = 1;
+    readonly m22: number;
+
+    constructor(transform?: string) {
+      const scale = /scale\(([-\d.]+)\)/.exec(transform ?? "");
+      this.m22 = scale === null ? 1 : Number(scale[1]);
+    }
   }
   Object.defineProperty(window, "DOMMatrixReadOnly", {
     configurable: true,

@@ -124,6 +124,7 @@ function CanvasInner({
   const [nodeSizes, setNodeSizes] = useState<NodeSizeMap>({});
   const [hovered, setHovered] = useState<CanvasSelectionTarget | null>(null);
   const [focused, setFocused] = useState<CanvasSelectionTarget | null>(null);
+  const pointerDownRef = useRef(false);
   /*
    * Port handles stay keyed to the committed layout while a node is dragged:
    * React Flow moves the handle DOM with the node, so edges follow the drag
@@ -343,7 +344,17 @@ function CanvasInner({
 
   const handleFocusCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
-      const target = canvasElementTarget(event.target);
+      if (pointerDownRef.current) {
+        return;
+      }
+      const element = event.target;
+      if (
+        !(element instanceof Element) ||
+        !element.matches(":focus-visible")
+      ) {
+        return;
+      }
+      const target = canvasElementTarget(element);
       if (target !== null) {
         setFocused(target);
       }
@@ -370,15 +381,24 @@ function CanvasInner({
 
   useEffect(() => {
     const clearStaleSelectionRect = () => {
+      pointerDownRef.current = false;
       if (store.getState().userSelectionRect) {
         store.setState({ userSelectionRect: null, userSelectionActive: false });
       }
     };
     window.addEventListener("pointerup", clearStaleSelectionRect);
     window.addEventListener("pointercancel", clearStaleSelectionRect);
+    window.addEventListener("mouseup", clearStaleSelectionRect);
+    window.addEventListener("touchend", clearStaleSelectionRect);
+    window.addEventListener("touchcancel", clearStaleSelectionRect);
+    window.addEventListener("blur", clearStaleSelectionRect);
     return () => {
       window.removeEventListener("pointerup", clearStaleSelectionRect);
       window.removeEventListener("pointercancel", clearStaleSelectionRect);
+      window.removeEventListener("mouseup", clearStaleSelectionRect);
+      window.removeEventListener("touchend", clearStaleSelectionRect);
+      window.removeEventListener("touchcancel", clearStaleSelectionRect);
+      window.removeEventListener("blur", clearStaleSelectionRect);
     };
   }, [store]);
 
@@ -403,17 +423,22 @@ function CanvasInner({
     [store, onMoveNodes],
   );
 
-  const handleConnect = useCallback(
-    (connection: Connection) => {
-      if (
-        connection.source &&
-        connection.target &&
-        connection.source !== connection.target
-      ) {
-        onConnect(connection.source, connection.target);
+  const connectNodes = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (sourceId !== "" && targetId !== "" && sourceId !== targetId) {
+        onConnect(sourceId, targetId);
       }
     },
     [onConnect],
+  );
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      if (connection.source && connection.target) {
+        connectNodes(connection.source, connection.target);
+      }
+    },
+    [connectNodes],
   );
 
   return (
@@ -428,6 +453,10 @@ function CanvasInner({
         onKeyDownCapture={handleKeyDownCapture}
         onFocusCapture={handleFocusCapture}
         onBlurCapture={handleBlurCapture}
+        onMouseDownCapture={() => {
+          pointerDownRef.current = true;
+          setFocused(null);
+        }}
         onNodeClick={handleNodeClick}
         onEdgeClick={handleEdgeClick}
         onNodeMouseEnter={(_event, node) =>
@@ -463,6 +492,33 @@ function CanvasInner({
         onNodeDragStart={handleNodeDragStart}
         onNodeDragStop={handleNodeDragStop}
         onConnect={handleConnect}
+        onConnectEnd={(_event, state) => {
+          if (state.isValid === true) {
+            return;
+          }
+          const fromNode = state.fromNode;
+          const toNode = state.toNode;
+          const fromHandle = state.fromHandle;
+          if (
+            fromNode === null ||
+            toNode === null ||
+            fromHandle === null ||
+            fromNode.id === toNode.id
+          ) {
+            return;
+          }
+          /*
+           * Hidden routing ports can be the nearest handle within React
+           * Flow's connection radius, which rejects the drop because they are
+           * not connectable. Fall back to the node under the pointer and
+           * preserve the source/target direction from the drag origin.
+           */
+          if (fromHandle.type === "target") {
+            connectNodes(toNode.id, fromNode.id);
+          } else {
+            connectNodes(fromNode.id, toNode.id);
+          }
+        }}
         onNodesDelete={(nodes) => onDeleteNodes(nodes.map((node) => node.id))}
         onEdgesDelete={(edges) => onDeleteEdges(edges.map((edge) => edge.id))}
         isValidConnection={(connection) =>
