@@ -688,9 +688,9 @@
     {
       "fixture_id": "rl_strong",
       "fixture_class": "Strong",
-      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned Strong fixture for the Rate Limiter calibration set; not yet authored."
+      "notes": "Agent-authored Strong fixture draft; not board-reviewed."
     },
     {
       "fixture_id": "rl_mediocre",

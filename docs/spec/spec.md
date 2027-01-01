@@ -1384,7 +1384,7 @@ The UI must not reveal a full key after save. Settings endpoints receive the sam
 
 ## 14. Initial problem catalog and knowledge profiles
 
-Groundwork V1 requires three curated problems (URL Shortener, Real-Time Chat, and Distributed Lock Service). Rate Limiter is an additional practice problem: it is not part of the V1 release requirements (§16, §18) and ships `unverified` without a fixture set (§14.3).
+Groundwork V1 requires three curated problems (URL Shortener, Real-Time Chat, and Distributed Lock Service). Rate Limiter is an additional practice problem: it is not part of the V1 release requirements (§16, §18) and ships `unverified` with an incomplete fixture set (§14.3).
 
 | Problem | Difficulty | Primary learning focus |
 |---|---|---|
@@ -1895,7 +1895,7 @@ Groundwork V1 is ready for a portfolio release when all of the following are tru
 
 ## Revision history
 
-- **v3.16 — December 29, 2026:** Added Rate Limiter to §14 and §14.1 as an additional practice problem outside the V1 release requirements. It ships `unverified` without calibration fixtures. No contract, gate, or release criterion changed.
+- **v3.16 — December 29, 2026:** Added Rate Limiter to §14 and §14.1 as an additional practice problem outside the V1 release requirements. It ships `unverified`; an agent-authored Strong fixture draft is checked in and the remaining classes are pending. No contract, gate, or release criterion changed.
 
 - **v3.15 — December 28, 2026:** Removed the release-checklist contradiction with the calibration milestones, found while resolving the Milestone 2 ordering-gate divergence: §18 item 21 required the URL Shortener fixture set to exist "with a held-out fixture," while Milestone 2 explicitly allows proceeding without a board-authored held-out fixture (the report states that none was used and the result is `unverified`). Item 21 now defers held-out handling to §10.11, the authoritative section: a set without a board-authored held-out fixture ships `unverified` rather than blocking release. Updated §18 item 21. Unchanged: the §10.11 gates, metrics, and class requirements as revised in v3.14, the verified-model registry, and everything else in v3.14.
 
