@@ -35,9 +35,13 @@ def test_all_repository_fixture_sets_pass_the_ci_check_offline(tmp_path: Path):
     result = check_sets(REAL_SET.parent, tmp_path / "generated")
     assert result.ok, "\n".join(issue.render() for issue in result.issues)
     assert set(result.sets) == {REAL_SET, REAL_TIME_CHAT_SET, TWITTER_SET}
-    assert len(result.converted) == 8
+    assert len(result.converted) == 9
     destinations = {path.parent.name for path in result.converted}
-    assert destinations == {"url-shortener", "real-time-chat"}
+    assert destinations == {
+        "url-shortener",
+        "real-time-chat",
+        "twitter",
+    }
     assert any(
         issue.code == "fixture.not_authored_yet"
         and TWITTER_SET in issue.path.parents

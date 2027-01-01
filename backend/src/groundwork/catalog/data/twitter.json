@@ -11,7 +11,7 @@
   "rubric_version": "2.0-draft",
   "interviewer_profile_id": "standard",
   "interviewer_profile_version": "1",
-  "source_draft": "Agent-drafted Twitter Timeline profile; not board-reviewed; calibration fixtures not yet authored",
+  "source_draft": "Agent-drafted Twitter Timeline profile; not board-reviewed; Strong fixture drafted, other classes pending",
   "facts": [
     {
       "id": "F_SCOPE",
@@ -732,9 +732,9 @@
     {
       "fixture_id": "tw_strong",
       "fixture_class": "Strong",
-      "deep_dive_coverage": "Planned; fixture not yet authored",
+      "deep_dive_coverage": "Completed transcript",
       "held_out": false,
-      "notes": "Planned Strong fixture for the Twitter Timeline calibration set; not yet authored."
+      "notes": "Agent-authored Strong fixture draft; not board-reviewed."
     },
     {
       "fixture_id": "tw_mediocre",
