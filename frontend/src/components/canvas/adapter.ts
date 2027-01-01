@@ -17,9 +17,7 @@ import type { CanvasHighlight } from "../../lib/graph";
 import { displayRole } from "../../lib/graph";
 import {
   placeEdgeLabels,
-  parallelLaneOffset,
   type EdgeLabelRequest,
-  type LaneNormal,
   type Point,
 } from "./edgeGeometry";
 
@@ -76,9 +74,6 @@ export interface CanvasNodeData extends Record<string, unknown> {
 export interface CanvasEdgeData extends Record<string, unknown> {
   edge: GraphEdge;
   highlighted: boolean;
-  parallelOffset: number;
-  labelOffset: number;
-  laneNormal: LaneNormal | null;
   labelPlacement: Point | null;
 }
 
@@ -473,40 +468,6 @@ export function edgeAriaLabel(
   return `Connection${name} from ${source} to ${target}, ${pattern}.`;
 }
 
-function pairKey(edge: GraphEdge): string {
-  const [first, second] = [edge.source_node_id, edge.target_node_id].sort();
-  return `${first}\u0000${second}`;
-}
-
-function directionSign(edge: GraphEdge): 1 | -1 {
-  return edge.source_node_id <= edge.target_node_id ? 1 : -1;
-}
-
-function sharedPairNormal(
-  edge: GraphEdge,
-  layout: GraphLayout | undefined,
-): LaneNormal | null {
-  if (layout === undefined) {
-    return null;
-  }
-  const [firstId, secondId] = [edge.source_node_id, edge.target_node_id].sort();
-  const first = firstId === undefined ? undefined : layout.positions[firstId];
-  const second = secondId === undefined ? undefined : layout.positions[secondId];
-  if (first === undefined || second === undefined) {
-    return null;
-  }
-  const dx = second.x - first.x;
-  const dy = second.y - first.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0) {
-    return null;
-  }
-  return {
-    x: dy === 0 ? 0 : -dy / length,
-    y: dx === 0 ? 0 : dx / length,
-  };
-}
-
 export function toFlowEdges(
   document: GraphDocument,
   selection: CanvasSelection | null,
@@ -520,42 +481,6 @@ export function toFlowEdges(
     selectedEdgeIds ??
       (selection?.kind === "edge" ? [selection.id] : []),
   );
-  const parallelGroups = new Map<string, GraphEdge[]>();
-  for (const edge of document.edges) {
-    /*
-     * Group both directions between two nodes. The geometry normal flips with
-     * edge direction, so multiply the lane position by the direction sign to
-     * keep opposite-direction edges on distinct sides instead of overlapping.
-     */
-    const key = pairKey(edge);
-    const group = parallelGroups.get(key);
-    if (group === undefined) {
-      parallelGroups.set(key, [edge]);
-    } else {
-      group.push(edge);
-    }
-  }
-  const laneByEdgeId = new Map<string, number>();
-  const labelByEdgeId = new Map<string, number>();
-  const laneNormalByEdgeId = new Map<string, LaneNormal | null>();
-  for (const group of parallelGroups.values()) {
-    /*
-     * Same-direction groups keep the original lane order. Mixed-direction
-     * groups use a shared node-pair reference normal so lanes and labels stay
-     * on a consistent visual side regardless of handle or node-id ordering.
-     */
-    const mixed = group.some(
-      (edge) => directionSign(edge) !== directionSign(group[0]),
-    );
-    const reference = mixed ? sharedPairNormal(group[0], layout) : null;
-    const labelSign = reference !== null && reference.y < 0 ? -1 : 1;
-    group.forEach((edge, index) => {
-      const visualOffset = parallelLaneOffset(index, group.length);
-      laneByEdgeId.set(edge.id, visualOffset);
-      labelByEdgeId.set(edge.id, visualOffset * labelSign);
-      laneNormalByEdgeId.set(edge.id, reference);
-    });
-  }
   const portLayout =
     options?.portLayout ??
     computePortLayout(
@@ -591,7 +516,6 @@ export function toFlowEdges(
           targetSide,
           assignment.targetOffset,
         );
-        const laneNormal = laneNormalByEdgeId.get(edge.id) ?? null;
         labelRequest = {
           id: edge.id,
           label: edge.label,
@@ -601,9 +525,6 @@ export function toFlowEdges(
           targetX: targetPoint.x,
           targetY: targetPoint.y,
           targetPosition: positionForSide(targetSide),
-          laneOffset: laneByEdgeId.get(edge.id) ?? 0,
-          labelOffset: labelByEdgeId.get(edge.id) ?? 0,
-          laneNormal: laneNormal ?? undefined,
         };
       }
     }
@@ -645,9 +566,6 @@ export function toFlowEdges(
       data: {
         edge,
         highlighted: isHighlighted,
-        parallelOffset: laneByEdgeId.get(edge.id) ?? 0,
-        labelOffset: labelByEdgeId.get(edge.id) ?? 0,
-        laneNormal: laneNormalByEdgeId.get(edge.id) ?? null,
         labelPlacement: labelPlacements.get(edge.id) ?? null,
       },
       selected: isSelected,
