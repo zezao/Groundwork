@@ -27,6 +27,7 @@ import {
   computePortLayout,
   keyboardSelectionTarget,
   preserveEdgeSelection,
+  preserveNodeMeasurements,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -213,7 +214,9 @@ function CanvasInner({
   }, [store, document.nodes]);
 
   useEffect(() => {
-    setFlowNodes(derivedNodes);
+    setFlowNodes((current) =>
+      preserveNodeMeasurements(derivedNodes, current),
+    );
   }, [derivedNodes]);
 
   /*

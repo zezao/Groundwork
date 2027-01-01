@@ -404,6 +404,24 @@ const INTERACTION_LABEL: Record<InteractionPattern, string> = {
   unspecified: "unspecified",
 };
 
+/**
+ * Carries React Flow's measured node dimensions onto freshly derived nodes.
+ * Adopting a node object without `measured` discards the internal size and
+ * handle bounds, which leaves the node hidden until it happens to resize.
+ */
+export function preserveNodeMeasurements(
+  derived: CanvasNode[],
+  current: CanvasNode[],
+): CanvasNode[] {
+  const measuredById = new Map(
+    current.map((node) => [node.id, node.measured] as const),
+  );
+  return derived.map((node) => {
+    const measured = measuredById.get(node.id);
+    return measured === undefined ? node : { ...node, measured };
+  });
+}
+
 export function toFlowNodes(
   document: GraphDocument,
   layout: GraphLayout,

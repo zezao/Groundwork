@@ -8,6 +8,7 @@ import {
   edgeDashArray,
   edgeStrokeColor,
   preserveEdgeSelection,
+  preserveNodeMeasurements,
   applySelectionTarget,
   keyboardSelectionTarget,
   toFlowEdges,
@@ -95,6 +96,18 @@ describe("React Flow adapter", () => {
 
     const edges = toFlowEdges(document, null, NO_HIGHLIGHT, ["edge_1"]);
     expect(edges[0]?.selected).toBe(true);
+  });
+
+  it("keeps measured node dimensions when derived nodes change", () => {
+    const derived = toFlowNodes(document, layout, null, NO_HIGHLIGHT);
+    const measured = { width: 208, height: 124 };
+    const current = derived.map((node, index) =>
+      index === 0 ? { ...node, measured } : node,
+    );
+    const next = preserveNodeMeasurements(derived, current);
+    expect(next[0]?.measured).toEqual(measured);
+    expect(next[1]?.measured).toBeUndefined();
+    expect(next).not.toBe(derived);
   });
 
   it("maps edges with the direction convention in the accessible label", () => {
