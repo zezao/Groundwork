@@ -31,9 +31,13 @@ evaluation on the set is `unverified`.
 
 - The Deep Dive quantity lint reads only the units listed in `_UNIT_FORMS` in
   `backend/src/groundwork/deep_dives/validation.py`. Reuse a supported unit
-  where possible (for example `req/s`); if a problem needs a new unit, add it
-  there and add a test. Keep `allowed_quantities` and every numeric fact and
-  stress scenario in units the lint recognizes.
+  where possible (for example `req/s`); if a problem needs a new rate,
+  duration, or size unit, add it there and add a test. Keep rates, durations,
+  and sizes in `allowed_quantities` in units the lint recognizes.
+- Do not add plain count nouns (for example `users`, `tweets`, `requests`) to
+  the unit table: a hypothetical count in an interviewer question such as
+  "2 users" would be rejected as an unsourced quantity. Count anchors stay
+  documented in facts and `allowed_quantities` without being linted units.
 - A clarification answer may name a term from
   `backend/src/groundwork/interview/technology_terms.py` only when a declared
   fact does. A problem about one of those terms, such as rate limiting, must
