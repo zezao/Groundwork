@@ -28,6 +28,8 @@ import {
   keyboardSelectionTarget,
   preserveEdgeSelection,
   preserveNodeMeasurements,
+  sourceHandleId,
+  targetHandleId,
   toFlowEdges,
   toFlowNodes,
   type CanvasFlowEdge,
@@ -512,7 +514,15 @@ function CanvasInner({
           const oppositeHandleTypes =
             (fromHandle.type === "source" && toHandle.type === "target") ||
             (fromHandle.type === "target" && toHandle.type === "source");
-          if (!oppositeHandleTypes) {
+          const toVisibleHandle =
+            toHandle.id === targetHandleId("left") ||
+            toHandle.id === sourceHandleId("right");
+          /*
+           * Reject same-type drops when React Flow actually found a visible
+           * handle. A hidden routing port on the destination node can be
+           * either type, so for those the drag origin alone decides direction.
+           */
+          if (toVisibleHandle && !oppositeHandleTypes) {
             return;
           }
           /*

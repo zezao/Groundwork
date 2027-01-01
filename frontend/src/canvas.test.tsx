@@ -1172,4 +1172,164 @@ describe("architecture canvas", () => {
       restoreGeometry();
     }
   });
+
+  it("connects when a drop near a visible handle is closer to a hidden same-type port", async () => {
+    const restoreGeometry = installCanvasGeometryMock();
+    try {
+      const session = makeSession({
+        current_phase: 3,
+        unlocked_phase: 3,
+        graph_document: {
+          schema_version: 1,
+          nodes: [
+            graphNode("database", "database", "Database"),
+            graphNode("service", "service", "Service"),
+            graphNode("cache", "cache", "Cache"),
+            graphNode("client", "client", "Client"),
+            graphNode("client2", "client", "Client 2"),
+            graphNode("right_in", "database", "Right In"),
+            graphNode("right_out", "cache", "Right Out"),
+          ],
+          edges: [
+            graphEdge("edge_1", "database", "service"),
+            graphEdge("edge_2", "service", "cache"),
+            graphEdge("edge_3", "right_in", "client2"),
+            graphEdge("edge_4", "client2", "right_out"),
+          ],
+        },
+        graph_layout: {
+          schema_version: 1,
+          positions: {
+            database: { x: 0, y: 120 },
+            service: { x: 400, y: 240 },
+            cache: { x: 0, y: 360 },
+            client: { x: 800, y: 600 },
+            client2: { x: 800, y: 240 },
+            right_in: { x: 1200, y: 120 },
+            right_out: { x: 1200, y: 360 },
+          },
+        },
+      });
+      window.localStorage.setItem("groundwork-session-id", session.id);
+      const api = installFakeApi({ session });
+      render(<App />);
+
+      const service = await screen.findByTestId("gw-node-service");
+      const client = await screen.findByTestId("gw-node-client");
+      const client2 = await screen.findByTestId("gw-node-client2");
+      await waitFor(() => {
+        expect(
+          service.closest<HTMLElement>(".react-flow__node")?.style.visibility,
+        ).toBe("visible");
+        expect(
+          client2.closest<HTMLElement>(".react-flow__node")?.style.visibility,
+        ).toBe("visible");
+      });
+
+      const clientSource = client.querySelector<HTMLElement>(
+        ".react-flow__handle.source:not(.gw-handle-hidden)",
+      );
+      const serviceVisibleTarget = service.querySelector<HTMLElement>(
+        ".react-flow__handle.target:not(.gw-handle-hidden)",
+      );
+      const serviceHiddenSource = service.querySelector<HTMLElement>(
+        ".react-flow__handle.source.gw-handle-hidden",
+      );
+      const client2VisibleSource = client2.querySelector<HTMLElement>(
+        ".react-flow__handle.source:not(.gw-handle-hidden)",
+      );
+      const client2HiddenTarget = client2.querySelector<HTMLElement>(
+        ".react-flow__handle.target.gw-handle-hidden",
+      );
+      expect(clientSource).not.toBeNull();
+      expect(serviceVisibleTarget).not.toBeNull();
+      expect(serviceHiddenSource).not.toBeNull();
+      expect(client2VisibleSource).not.toBeNull();
+      expect(client2HiddenTarget).not.toBeNull();
+      if (
+        clientSource === null ||
+        serviceVisibleTarget === null ||
+        serviceHiddenSource === null ||
+        client2VisibleSource === null ||
+        client2HiddenTarget === null
+      ) {
+        return;
+      }
+
+      const dragTo = (start: Element, drop: { x: number; y: number }) => {
+        const from = centerOf(start);
+        act(() => {
+          dispatchMouse(start, "mousedown", {
+            button: 0,
+            clientX: from.x,
+            clientY: from.y,
+          });
+        });
+        act(() => {
+          dispatchMouse(document, "mousemove", {
+            clientX: drop.x,
+            clientY: drop.y,
+          });
+        });
+        act(() => {
+          dispatchMouse(document, "mouseup", {
+            button: 0,
+            clientX: drop.x,
+            clientY: drop.y,
+          });
+        });
+      };
+      const towardHidden = (hidden: Element, visible: Element) => {
+        const hiddenCenter = centerOf(hidden);
+        const visibleCenter = centerOf(visible);
+        return {
+          x: hiddenCenter.x * 0.6 + visibleCenter.x * 0.4,
+          y: hiddenCenter.y * 0.6 + visibleCenter.y * 0.4,
+        };
+      };
+
+      dragTo(
+        clientSource,
+        towardHidden(serviceHiddenSource, serviceVisibleTarget),
+      );
+      await screen.findByText("7 nodes · 5 edges");
+      await waitFor(
+        () => {
+          const last = api.graphSaves[api.graphSaves.length - 1];
+          expect(last?.document.edges).toHaveLength(5);
+          expect(
+            last?.document.edges.some(
+              (edge) =>
+                edge.source_node_id === "client" &&
+                edge.target_node_id === "service",
+            ),
+          ).toBe(true);
+        },
+        { timeout: 4000 },
+      );
+
+      dragTo(
+        serviceVisibleTarget,
+        towardHidden(client2HiddenTarget, client2VisibleSource),
+      );
+      await screen.findByText("7 nodes · 6 edges");
+      await waitFor(
+        () => {
+          const last = api.graphSaves[api.graphSaves.length - 1];
+          expect(last?.document.edges).toHaveLength(6);
+          expect(
+            last?.document.edges.some(
+              (edge) =>
+                edge.source_node_id === "client2" &&
+                edge.target_node_id === "service",
+            ),
+          ).toBe(true);
+        },
+        { timeout: 4000 },
+      );
+    } finally {
+      cleanup();
+      restoreGeometry();
+    }
+  });
 });
