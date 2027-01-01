@@ -44,6 +44,7 @@
   - assumption:A2
   - assumption:A4
   - assumption:A6
+  - assumption:A7
 - must_not_claim:
   - An assumption treats retention, backfill depth, or region scope as a specified fact.
   - An assumption contradicts the strictly reverse-chronological order.
@@ -105,6 +106,7 @@
 - acceptable_statuses: pass, partial
 - evidence_should_cite:
   - graph_edge:e_append
+  - graph_edge:e_outbox_tweets
   - graph_edge:e_publish
   - graph_edge:e_insert
   - graph_edge:e_timeline_read

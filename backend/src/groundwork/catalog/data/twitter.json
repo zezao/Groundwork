@@ -237,7 +237,8 @@
   "architecture_considerations": [
     "Where the timeline is built: at posting time, at read time, or a hybrid split by audience size.",
     "The fan-out pipeline between posting and timeline state, and its lag against the visibility bound.",
-    "The read path: precomputed timeline, tweet object fetch, and bounded rebuild on miss.",
+    "How committed writes and their events stay consistent — outbox or change-data-capture — so no acknowledged tweet or follow loses its fan-out.",
+    "The read path: precomputed timeline, cached follow-derived state, tweet object fetch, and bounded rebuild on miss.",
     "Accounts with very large audiences and the work one of their posts causes."
   ],
   "concerns": [
@@ -667,37 +668,37 @@
       {
         "key": "posting_path",
         "title": "Posting path",
-        "content": "Validate the text and authenticate the user, deduplicate retries with a client-supplied tweet id, append the immutable tweet to durable storage partitioned by tweet id, publish a post event, and acknowledge after the durable append. The acknowledgement never waits for fan-out; that is what keeps posting fast for any audience size and makes the visibility lag a property of the fan-out pipeline rather than the post."
+        "content": "Validate the text and authenticate the user, deduplicate retries with a per-author client token, let the server assign a time-ordered tweet id, and write the immutable tweet, its author-feed row, and an outbox row in one durable author-partition batch. An outbox relay or change-data-capture publishes the post event and retries until the broker acknowledges, so a crash between storage and queue cannot lose a committed tweet. Acknowledge after the durable batch; the acknowledgement never waits for fan-out, which keeps posting fast for any audience size and makes visibility lag a property of the fan-out pipeline rather than the post."
       },
       {
         "key": "fanout_strategy",
         "title": "Timeline construction",
-        "content": "Fan out on write for normal accounts: workers consume post events, read the author's audience from the follow graph's reverse index, and insert the tweet id into each follower's precomputed timeline, partitioned by follower id. Post cost grows with the audience while a read becomes one lookup plus a tweet-object multiget. Keep a hot window of a few hundred entries per user; older pages fall back to reconstruction from the tweet store. The consumer lag of this pipeline is the visibility lag and is monitored against the stated bound."
+        "content": "Fan out on write for normal accounts: workers consume post events, read the author's audience from the follow graph's reverse index, and insert the tweet id into each follower's precomputed timeline, partitioned by follower id. Post cost grows with the audience while a read becomes one lookup plus a tweet-object multiget. Keep a hot window of a few hundred entries per user; older pages fall back to reconstruction from the tweet store. Set the hybrid threshold from the provisioned insert budget (for example 100000 followers at a 2000000 inserts/s budget, so one post adds at most about 100000 inserts). Consumer lag is the visibility lag and is monitored against the stated bound."
       },
       {
         "key": "celebrity_handling",
         "title": "Very large audiences",
-        "content": "Above an audience-size threshold, skip fan-out and mark the post for a serve-time merge. A read merges the followed very-large-audience accounts' recent tweets with the precomputed timeline in the same newest-first order, deduplicating by tweet id. Cache each such account's recent-tweets list so the merge cost is shared across all of that account's readers. One post's work stays bounded, and the pipeline keeps serving normal posts instead of pausing behind tens of millions of inserts."
+        "content": "Above an audience-size threshold chosen from the write budget — for example 100000 followers, so one post adds at most about 100000 inserts instead of tens of millions — skip fan-out and mark the post for a serve-time merge. A read merges the followed very-large-audience accounts' recent tweets with the precomputed timeline ordered by (created_at, tweet_id), deduplicating by tweet id. Cache each such account's recent-tweets list so the merge cost is shared across all of that account's readers. One post's work stays bounded, and the pipeline keeps serving normal posts instead of pausing behind a huge batch of inserts."
       },
       {
         "key": "read_path",
         "title": "Timeline read path",
-        "content": "Serve the first page from the precomputed timeline in one cache round trip, fetch tweet bodies by id with a multiget against a tweet object cache, fill misses from the tweet store, and page by cursor. A cache miss or a returning inactive user triggers a bounded rebuild: fetch the followed accounts, take each account's most recent tweets, merge to a page, and cache it. Reads degrade to a slower first page, never an error."
+        "content": "Serve the first page from the precomputed timeline in one cache round trip together with the owner's cached follow-derived state — the followed very-large-audience accounts and unfollowed-author masks — so the graph store is not on the steady-state read path. Fetch tweet bodies by id with a multiget against a tweet object cache, fill misses from the tweet store, and page with a cursor over (created_at, tweet_id). A cache miss or a returning inactive user goes through a throttled, coalesced rebuild queue: fetch the followed accounts from the graph store on the miss, take each account's most recent tweets, merge to a page, and cache it. Rebuilds are capped to what the store can serve, and a read that misses while its rebuild is queued gets a partial first page with a retry cursor rather than a synchronous merge; reads degrade to a slower or partial page, never an error."
       },
       {
         "key": "ordering_and_follows",
         "title": "Ordering, follows, and backfill",
-        "content": "The timeline is strictly newest-first by tweet creation time. Precomputed entries arrive in pipeline order but are rendered by creation time, and serve-time merges keep that order and deduplicate by tweet id, so the result is deterministic however it was assembled. Following an account backfills its recent tweets into the follower's timeline through the same pipeline; unfollowing masks that account's entries at read time or removes them lazily, so an unfollow takes effect immediately without rewriting history."
+        "content": "The timeline is strictly newest-first by (created_at, tweet_id), so ties break deterministically and cursors are stable. Precomputed entries arrive in pipeline order but are rendered by that key, and serve-time merges keep the same order and deduplicate by tweet id, so the result is deterministic however it was assembled. Following an account commits the follow edge and its outbox row in one transaction, backfills the account's recent tweets through the same pipeline, and invalidates the follower's cached follow state; unfollowing invalidates that state so the author is masked on the next read and removes entries lazily, so an unfollow takes effect immediately without rewriting history."
       },
       {
         "key": "failure_and_degradation",
         "title": "Failures and degradation",
-        "content": "If the timeline cache loses data, reads rebuild rather than fail, and rebuild traffic is throttled so a cold cluster recovers progressively instead of stampeding the tweet store. If the fan-out pipeline falls behind, the visibility bound is breached before anything else: monitor consumer lag against the bound, scale workers, batch inserts per partition, and disclose the staleness rather than dropping acknowledged posts. The tweet store is the source of truth; precomputed timelines are rebuildable cache, which is what makes both degradations safe."
+        "content": "If the timeline cache loses nodes, shard replicas take over instead of every miss triggering a cold rebuild; cold misses go through a throttled rebuild queue with single-flight coalescing per owner, and a read whose rebuild cannot finish inside the budget gets a partial page and a retry cursor rather than multiplying storage queries. If the fan-out pipeline falls behind, the visibility bound is breached before anything else: monitor consumer lag against the bound, scale workers, batch inserts per partition, and disclose the staleness rather than dropping acknowledged posts. A committed tweet or follow cannot lose its event because its outbox row commits atomically with it and the relay retries until acknowledged. The tweet store is the source of truth; precomputed timelines are rebuildable cache, which is what makes these degradations safe."
       },
       {
         "key": "capacity",
         "title": "Capacity",
-        "content": "Peak posting of 10000 tweets/s with an average audience of 100 followers is about 1000000 timeline inserts per second. One post from a 10000000-follower audience equals about ten seconds of the whole fleet's insert work at that rate, which is why very large audiences merge at serve time. Reads dominate: 200000 reads/s returning 100 tweets each is 20000000 tweet deliveries per second, so the first page must come from cache. Tweet storage at the peak rate is about 2 MB/s of append-only records."
+        "content": "Peak posting of 10000 tweets/s with an average audience of 100 followers is about 1000000 timeline inserts per second. One post from a 10000000-follower audience is 10000000 inserts — ten times the baseline insert workload in one event and five seconds of a provisioned 2000000 inserts/s fan-out budget — which is why very large audiences merge at serve time. Reads dominate: 200000 reads/s returning 100 tweets each is 20000000 tweet deliveries per second, so the first page must come from cache; at the 2000000 reads/s spike, rebuilding a third of misses synchronously would mean hundreds of thousands of rebuilds and tens of millions of author reads per second, which no store serves, so replicas, throttled coalesced rebuilds, and partial-page degradation are required. Tweet storage at the peak rate is about 2 MB/s of append-only records, with an author-partitioned feed table serving backfill and merges directly."
       }
     ],
     "alternatives": [
@@ -718,14 +719,20 @@
         "option_a": "Tweet ids only",
         "option_b": "Embed tweet records",
         "trade_off": "Ids keep the hot window small and share one tweet object cache, at the cost of a multiget per page; embedding serves a page in one hop but multiplies storage by every follower and only stays correct because tweets are immutable."
+      },
+      {
+        "decision": "Publishing post and follow events",
+        "option_a": "Transactional outbox or change-data-capture",
+        "option_b": "Publish directly after the write",
+        "trade_off": "An outbox makes the durable write and its event atomic and costs an extra relay hop plus deduplication of at-least-once events; a direct publish is simpler but can lose the fan-out of an acknowledged tweet when the process dies between storage and the queue."
       }
     ],
     "strong_deep_dive": [
       "Traces one very-large-audience post end to end and bounds the work it causes, including what normal posts do meanwhile.",
       "Follows the fan-out pipeline through a posting surge: what lags, how lag is measured against the visibility bound, and what is scaled or shed.",
-      "Walks a timeline cache miss or returning user: what is rebuilt, what it costs, and how the first page stays inside the read budget.",
-      "Explains what a new follow adds to the timeline and how the newest-first order stays deterministic across precomputed and merged entries.",
-      "Quantifies the write amplification of the chosen strategy against the declared averages instead of asserting that it scales."
+      "Walks a timeline cache or replica loss at the read-spike peak: what fails over, what is rebuilt, and why rebuilds must be throttled and bounded rather than synchronous.",
+      "Explains what a new follow adds to the timeline, how cached follow state stays current, and how the (created_at, tweet_id) order stays deterministic.",
+      "Explains how a committed tweet or follow keeps its event through a crash, and quantifies write amplification against provisioned capacity instead of confusing demand with capacity."
     ]
   },
   "calibration_manifest": [
