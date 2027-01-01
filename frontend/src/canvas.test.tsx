@@ -1026,15 +1026,9 @@ describe("architecture canvas", () => {
       ".react-flow__node",
     );
     const cacheWrapper = cache.closest<HTMLElement>(".react-flow__node");
-    const serviceWrapper = service.closest<HTMLElement>(".react-flow__node");
     expect(databaseWrapper).not.toBeNull();
     expect(cacheWrapper).not.toBeNull();
-    expect(serviceWrapper).not.toBeNull();
-    if (
-      databaseWrapper === null ||
-      cacheWrapper === null ||
-      serviceWrapper === null
-    ) {
+    if (databaseWrapper === null || cacheWrapper === null) {
       return;
     }
 
@@ -1070,12 +1064,112 @@ describe("architecture canvas", () => {
       expect(cache).not.toHaveAttribute("data-dimmed");
     });
 
-    dragNode(service, { focus: true });
-    expect(document.activeElement).toBe(serviceWrapper);
+    dragNode(database, { focus: true });
+    expect(document.activeElement).toBe(databaseWrapper);
     await waitFor(() => {
       expect(service).not.toHaveAttribute("data-dimmed");
       expect(database).not.toHaveAttribute("data-dimmed");
       expect(cache).not.toHaveAttribute("data-dimmed");
     });
+  });
+
+  it("rejects same-type connection drops", async () => {
+    const restoreGeometry = installCanvasGeometryMock();
+    try {
+      const session = makeSession({
+        current_phase: 3,
+        unlocked_phase: 3,
+        graph_document: {
+          schema_version: 1,
+          nodes: [
+            graphNode("client", "client", "Client"),
+            graphNode("service", "service", "Service"),
+          ],
+          edges: [],
+        },
+        graph_layout: {
+          schema_version: 1,
+          positions: {
+            client: { x: 0, y: 120 },
+            service: { x: 400, y: 120 },
+          },
+        },
+      });
+      window.localStorage.setItem("groundwork-session-id", session.id);
+      const api = installFakeApi({ session });
+      render(<App />);
+
+      const client = await screen.findByTestId("gw-node-client");
+      const service = await screen.findByTestId("gw-node-service");
+      await waitFor(() => {
+        expect(
+          client.closest<HTMLElement>(".react-flow__node")?.style.visibility,
+        ).toBe("visible");
+        expect(
+          service.closest<HTMLElement>(".react-flow__node")?.style.visibility,
+        ).toBe("visible");
+      });
+
+      const drag = (start: Element, end: Element) => {
+        const from = centerOf(start);
+        const to = centerOf(end);
+        act(() => {
+          dispatchMouse(start, "mousedown", {
+            button: 0,
+            clientX: from.x,
+            clientY: from.y,
+          });
+        });
+        act(() => {
+          dispatchMouse(document, "mousemove", {
+            clientX: to.x + 2,
+            clientY: to.y,
+          });
+        });
+        act(() => {
+          dispatchMouse(document, "mouseup", {
+            button: 0,
+            clientX: to.x + 2,
+            clientY: to.y,
+          });
+        });
+      };
+
+      const clientSource = client.querySelector<HTMLElement>(
+        ".react-flow__handle.source:not(.gw-handle-hidden)",
+      );
+      const clientTarget = client.querySelector<HTMLElement>(
+        ".react-flow__handle.target:not(.gw-handle-hidden)",
+      );
+      const serviceSource = service.querySelector<HTMLElement>(
+        ".react-flow__handle.source:not(.gw-handle-hidden)",
+      );
+      const serviceTarget = service.querySelector<HTMLElement>(
+        ".react-flow__handle.target:not(.gw-handle-hidden)",
+      );
+      expect(clientSource).not.toBeNull();
+      expect(clientTarget).not.toBeNull();
+      expect(serviceSource).not.toBeNull();
+      expect(serviceTarget).not.toBeNull();
+      if (
+        clientSource === null ||
+        clientTarget === null ||
+        serviceSource === null ||
+        serviceTarget === null
+      ) {
+        return;
+      }
+
+      drag(clientSource, serviceSource);
+      drag(serviceTarget, clientTarget);
+
+      await waitFor(() => {
+        expect(screen.getByText("2 nodes · 0 edges")).toBeInTheDocument();
+      });
+      expect(api.graphSaves).toHaveLength(0);
+    } finally {
+      cleanup();
+      restoreGeometry();
+    }
   });
 });

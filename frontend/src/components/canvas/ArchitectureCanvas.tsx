@@ -499,12 +499,20 @@ function CanvasInner({
           const fromNode = state.fromNode;
           const toNode = state.toNode;
           const fromHandle = state.fromHandle;
+          const toHandle = state.toHandle;
           if (
             fromNode === null ||
             toNode === null ||
             fromHandle === null ||
+            toHandle === null ||
             fromNode.id === toNode.id
           ) {
+            return;
+          }
+          const oppositeHandleTypes =
+            (fromHandle.type === "source" && toHandle.type === "target") ||
+            (fromHandle.type === "target" && toHandle.type === "source");
+          if (!oppositeHandleTypes) {
             return;
           }
           /*
